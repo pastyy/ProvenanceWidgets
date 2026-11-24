@@ -1,5 +1,5 @@
 import { TEMPORAL_B64, AGGREGATE_B64, DISABLED_B64 } from "../shared/logic/footprintIcons.js";
-import { getClippingBadgeColor, CLIPPING_BADGE_BACKGROUND } from "../shared/logic/clippingBadgeColor.js";
+import { CLIPPING_BADGE_COLOR, CLIPPING_BADGE_BACKGROUND } from "../shared/logic/clippingBadgeColor.js";
 import { NO_HIDDEN_RECORDS } from "../shared/logic/scalability/strategies/clipping/clippingNotice.js";
 import { Button } from 'primereact/button/button.esm.js';
 import { useState, useRef, useEffect } from 'react';
@@ -279,7 +279,7 @@ const ProvenanceButton = ({ target }) => {
                             style={{
                                 position: 'absolute', right: -5, bottom: -5,
                                 width: 16, height: 16, padding: 0, borderRadius: '50%',
-                                color: getClippingBadgeColor(), lineHeight: 0,
+                                color: CLIPPING_BADGE_COLOR, lineHeight: 0,
                                 background: CLIPPING_BADGE_BACKGROUND,
                                 border: '2px solid #fff',
                                 boxSizing: 'border-box', cursor: 'pointer', zIndex: 2,

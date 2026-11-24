@@ -1,8 +1,8 @@
 import { resolveSmoothingConfig } from "./config.js";
 import { hasSmoothingTriggered } from "./trigger.js";
 import {
-    buildSliderTemporalSmoothingSeries,
-    getSliderTemporalSmoothingTriggerRecords,
+    buildTemporalSeries,
+    getTriggerRecords,
     smoothSliderTemporalSeries,
 } from "./adapters/sliderTemporalSmoothing.js";
 import { smoothSavgol } from "./savgol.js";
@@ -31,10 +31,10 @@ export function resolveSliderTemporalSmoothing({
     const inactive = { active: false, method: config.method.type, samples: [] };
     if (!config.enabled) return inactive;
 
-    const triggerRecords = getSliderTemporalSmoothingTriggerRecords(entries);
+    const triggerRecords = getTriggerRecords(entries);
     if (!hasSmoothingTriggered(triggerRecords, config.trigger)) return inactive;
 
-    const series = buildSliderTemporalSmoothingSeries({ entries, mode, range });
+    const series = buildTemporalSeries({ entries, mode, range });
     const smooth = temporalSmoothingMethods[config.method.type];
     if (!smooth) return inactive;
     const samples = smoothSliderTemporalSeries({

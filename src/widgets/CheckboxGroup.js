@@ -37,7 +37,7 @@ import { getSelectionTimeDomain } from "../shared/logic/selectionTimeline.js";
 import { resolveTemporalBrushEnabled } from "../shared/logic/sliderTemporal.js";
 import TemporalRangeSlider from "../shared/components/TemporalRangeSlider.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
-import useCheckboxTemporalScalability from "../shared/hooks/useCheckboxTemporalScalability.js";
+import useCategoricalTemporalScalability from "../shared/hooks/useCategoricalTemporalScalability.js";
 
 export { useCheckboxGroup };
 
@@ -198,7 +198,7 @@ const CheckboxGroup = (props) => {
             props.onProvenanceChange ?? props.provenanceChange,
         strategyFactory,
     });
-    const clipping = useCheckboxTemporalScalability({
+    const clipping = useCategoricalTemporalScalability({
         id,
         widget: "checkbox-group",
         scalability: props.scalability,

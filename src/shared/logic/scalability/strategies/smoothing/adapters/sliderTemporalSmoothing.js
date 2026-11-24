@@ -32,7 +32,7 @@ const getRangeValue = record => {
         : null;
 };
 
-export function getSliderTemporalSmoothingTriggerRecords(entries = []) {
+export function getTriggerRecords(entries = []) {
     return entries.map(entry => {
         const record = getRecord(entry);
         return {
@@ -56,7 +56,7 @@ function collapseDuplicatePositions(points) {
  * Adapt Slider history to a numeric temporal series. Interaction mode uses
  * record-order units; time mode uses elapsed seconds and requires valid times.
  */
-export function buildSliderTemporalSmoothingSeries({
+export function buildTemporalSeries({
     entries = [], mode = "interaction", range = false,
 }) {
     const records = entries.map(getRecord);

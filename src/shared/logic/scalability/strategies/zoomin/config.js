@@ -9,11 +9,6 @@ import {
 
 const unique = values => Array.from(new Set(values));
 
-/**
- * Resolve temporal zoom-in configuration without depending on a widget or UI
- * framework. View renderers can use the returned contract to decide which
- * dimension tools to render.
- */
 const normalizeThreshold = (value, fallback) => {
     const threshold = Number(value ?? fallback);
     return Number.isFinite(threshold) && threshold > 0
