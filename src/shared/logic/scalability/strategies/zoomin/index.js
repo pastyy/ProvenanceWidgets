@@ -1,29 +1,29 @@
-export { resolveTemporalZoomIn } from "./config.js";
-export { isTemporalZoomToolVisible } from "./visibility.js";
+export { timeZoomConfig as resolveTemporalZoomIn } from "./config.js";
+export { showTimeZoom as isTemporalZoomToolVisible } from "./visibility.js";
 export {
-    buildSuperTemporalBars,
-    getSuperTemporalAutoZoomRange,
-    resolveSuperTemporalZoom,
+    superTimeBars,
+    superZoomRange,
+    superTimeZoom,
 } from "./superProvenance.js";
 export {
-    hasTemporalZoomTriggerCrossed,
-    getTemporalAutoZoomRange,
-    getRecordZoomTriggerEntries,
-    getRecordAutoZoomRange,
-    temporalTriggerMetric,
-    resolveTemporalZoomActions,
+    crossedZoom,
+    timeZoomRange,
+    recZoomEntries as getRecordZoomTriggerEntries,
+    recordZoomRange as getRecordAutoZoomRange,
+    timeZoomMetric as temporalTriggerMetric,
+    timeZoomActions as resolveTemporalZoomActions,
 } from "./autoZoom.js";
 export {
-    brushSelectionToValueRange,
+    brushToRange as brushSelectionToValueRange,
 } from "./valueRange.js";
 export {
-    getInputTextAutoZoomRange,
-    getInputTextZoomDomain,
-    getInputTextZoomTriggerEntries,
-    resolveInputTextTemporalZoom,
+    textAutoRange,
+    textZoomDomain as getInputTextZoomDomain,
+    textZoomEntries,
+    textTimeZoom as resolveInputTextTemporalZoom,
 } from "./inputText.js";
 export {
-    normalizeRectangle,
-    rectangleContainsPoint,
-    rectangleContainsAnyPoint,
+    normRect,
+    inRect,
+    hasRectPoint,
 } from "./rectangle2d.js";

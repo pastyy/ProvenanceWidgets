@@ -1,52 +1,52 @@
 import {
-    DEFAULT_TEMPORAL_STRATEGY,
-    DEFAULT_TEMPORAL_INTERACTION_THRESHOLD,
-    DEFAULT_TEMPORAL_TIME_THRESHOLD,
-    DEFAULT_TEMPORAL_ZOOM_MODES,
-    DEFAULT_TEMPORAL_ZOOM_TRIGGER_TYPE,
-    DEFAULT_TEMPORAL_ZOOM_VISIBILITY,
+    DEF_TIME_METHOD,
+    DEF_EVENT_LIMIT,
+    DEF_TIME_LIMIT,
+    DEF_ZOOM_MODES,
+    DEF_ZOOM_TYPE,
+    DEF_ZOOM_VIS,
 } from "../../shared/defaults.js";
 
 const unique = values => Array.from(new Set(values));
 
-const normalizeThreshold = (value, fallback) => {
+const normLimit = (value, fallback) => {
     const threshold = Number(value ?? fallback);
     return Number.isFinite(threshold) && threshold > 0
         ? Math.max(1, Math.floor(threshold))
         : fallback;
 };
 
-export const resolveTemporalZoomIn = scalability => {
+export const timeZoomConfig = scalability => {
     const temporalView = scalability?.temporal_view;
-    const strategy = temporalView?.strategy ?? DEFAULT_TEMPORAL_STRATEGY;
+    const strategy = temporalView?.strategy ?? DEF_TIME_METHOD;
     const options = temporalView?.zoom_in_options ?? {};
     const configuredModes = Array.isArray(options.modes)
         ? unique(options.modes)
-        : DEFAULT_TEMPORAL_ZOOM_MODES;
+        : DEF_ZOOM_MODES;
     const modes = configuredModes.filter(value =>
-        DEFAULT_TEMPORAL_ZOOM_MODES.includes(value)
+        DEF_ZOOM_MODES.includes(value)
     );
     const visibility = ["all-active", "after-trigger", "off"].includes(
         options.visibility
     )
         ? options.visibility
-        : DEFAULT_TEMPORAL_ZOOM_VISIBILITY;
+        : DEF_ZOOM_VIS;
     const triggerType = options.trigger?.type === "time"
         ? "time"
-        : DEFAULT_TEMPORAL_ZOOM_TRIGGER_TYPE;
-    const defaultThreshold = triggerType === "time"
-        ? DEFAULT_TEMPORAL_TIME_THRESHOLD
-        : DEFAULT_TEMPORAL_INTERACTION_THRESHOLD;
+        : DEF_ZOOM_TYPE;
+    const defaultLimit = triggerType === "time"
+        ? DEF_TIME_LIMIT
+        : DEF_EVENT_LIMIT;
 
     return {
         enabled: strategy === "zoom_in",
-        modes: modes.length > 0 ? modes : DEFAULT_TEMPORAL_ZOOM_MODES,
+        modes: modes.length > 0 ? modes : DEF_ZOOM_MODES,
         visibility,
         trigger: {
             type: triggerType,
-            threshold: normalizeThreshold(
+            threshold: normLimit(
                 options.trigger?.threshold,
-                defaultThreshold
+                defaultLimit
             ),
             auto_zoom: options.trigger?.auto_zoom === true,
         },

@@ -1,7 +1,7 @@
 import { color } from "d3";
 
 /** Boundary widths are percentages of the track, capped to preserve segment interiors. */
-export function buildSelectionSmoothingBoundaries(bars, radius = 1.2) {
+export function smoothBounds(bars, radius = 1.2) {
     const limit = Number.isFinite(radius) ? Math.max(0, radius) : 1.2;
     const intervals = bars.map(bar => ({
         start: Math.max(0, Math.min(100, parseFloat(bar.left))),

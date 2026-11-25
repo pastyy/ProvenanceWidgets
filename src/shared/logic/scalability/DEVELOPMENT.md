@@ -35,7 +35,7 @@ scalability/
 └── windowing/               # Aggregate scrolling, independent of strategy
     ├── README.md
     ├── config.js
-    └── sliderAggregateWindow.js
+    └── sliderAggWin.js
 ```
 
 | Directory | Public configuration value | Behavior |

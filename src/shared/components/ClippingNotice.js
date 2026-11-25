@@ -1,12 +1,12 @@
 import { useMemo } from "react";
-import { getClippingNotice, resolveClippingNoticePeriods } from "../logic/scalability/index.js";
+import { clipNotice, clipPeriods } from "../logic/scalability/index.js";
 
 /** A widget-local notice; synchronized views produce one announcement. */
 export default function ClippingNotice({ id, records, scalability, width, mode }) {
-    const periods = useMemo(() => resolveClippingNoticePeriods({
+    const periods = useMemo(() => clipPeriods({
         records, scalability, width, mode,
     }), [records, scalability, width, mode]);
-    const message = getClippingNotice(periods);
+    const message = clipNotice(periods);
     if (!message) return null;
     return (
         <div style={{ position: "relative", height: 0, zIndex: 1001 }}>

@@ -1,5 +1,5 @@
 'use strict';
-const {Array1} = require('../jl-array1/jl-array1.js');
+const {Array1} = require('../jl-array1/array1.js');
 const {Matrix, QrDecomposition} = require('ml-matrix');
 
 /**

@@ -1,13 +1,13 @@
-import { buildSelectionTimelineBars } from "../../../selectionTimeline.js";
+import { buildSelectionTimelineBars as selTimeBars } from "../../../selectionTimeline.js";
 
 /** Convert a selection widget's provenance domain to an interaction count. */
-export function getSelectionInteractionCount(provenance) {
+export function selEventCount(provenance) {
     return provenance?.domain?.get?.("index")?.[1] ?? 0;
 }
 
 /** Convert selection records into the clipped temporal timeline contract. */
-export function buildClippedSelectionBars(options) {
-    return buildSelectionTimelineBars(options).filter(bar =>
+export function clipSelBars(options) {
+    return selTimeBars(options).filter(bar =>
         bar.visibleMax > bar.visibleMin &&
         bar.endValue > bar.visibleMin &&
         bar.startValue < bar.visibleMax
@@ -15,7 +15,7 @@ export function buildClippedSelectionBars(options) {
 }
 
 /** Convert a pointer position to the corresponding visible timeline bar. */
-export function findClippedSelectionBar(bars, clientX, bounds) {
+export function findClipSelBar(bars, clientX, bounds) {
     if (!bounds || !Number.isFinite(clientX) || bounds.width <= 0) return null;
     const x = clientX - bounds.left;
     if (x < 0 || x > bounds.width) return null;
@@ -27,7 +27,7 @@ export function findClippedSelectionBar(bars, clientX, bounds) {
 }
 
 /** Convert a bar hit to a valid provenance restore point. */
-export function getClippedSelectionRestorePoint(bar, pointerRatio = null) {
+export function clipRestorePt(bar, pointerRatio = null) {
     const point = Number.isFinite(pointerRatio)
         ? bar.visibleMin + Math.max(0, Math.min(1, pointerRatio)) * (bar.visibleMax - bar.visibleMin)
         : Math.max(bar.startValue, bar.visibleMin);

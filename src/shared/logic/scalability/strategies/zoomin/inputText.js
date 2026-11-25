@@ -1,12 +1,12 @@
 import {
-    getRecordZoomTriggerEntries as getInputTextZoomTriggerEntries,
+    recZoomEntries as textZoomEntries,
 } from "./autoZoom.js";
 export {
-    getRecordZoomTriggerEntries as getInputTextZoomTriggerEntries,
-    getRecordAutoZoomRange as getInputTextAutoZoomRange,
+    recZoomEntries as textZoomEntries,
+    recordZoomRange as textAutoRange,
 } from "./autoZoom.js";
-import { resolveTemporalZoomIn } from "./config.js";
-import { isTemporalZoomToolVisible } from "./visibility.js";
+import { timeZoomConfig } from "./config.js";
+import { showTimeZoom } from "./visibility.js";
 
 const getEntryRecord = entry => entry?.[1]?.[0];
 
@@ -25,14 +25,14 @@ const getEntryTime = entry => {
  * modes do not activate a brush. Trigger visibility counts committed searches
  * rather than the baseline or time-sampling records.
  */
-export const resolveInputTextTemporalZoom = ({
+export const textTimeZoom = ({
     entries = [],
     scalability,
     config,
     temporalBrush = true,
 } = {}) => {
-    const resolvedConfig = config ?? resolveTemporalZoomIn(scalability);
-    const triggerEntries = getInputTextZoomTriggerEntries(
+    const resolvedConfig = config ?? timeZoomConfig(scalability);
+    const triggerEntries = textZoomEntries(
         entries,
         resolvedConfig.trigger.type
     );
@@ -40,7 +40,7 @@ export const resolveInputTextTemporalZoom = ({
         resolvedConfig.modes.includes("interactions") &&
         temporalBrush === true;
     const visible = enabled && entries.length > 1 &&
-        isTemporalZoomToolVisible({
+        showTimeZoom({
             entries: triggerEntries,
             visibility: resolvedConfig.visibility,
             trigger: resolvedConfig.trigger,
@@ -55,7 +55,7 @@ export const resolveInputTextTemporalZoom = ({
 };
 
 /** Domain displayed by the blue axis opposite InputText's full-history axis. */
-export const getInputTextZoomDomain = (
+export const textZoomDomain = (
     entries = [],
     range,
     mode = "interaction"

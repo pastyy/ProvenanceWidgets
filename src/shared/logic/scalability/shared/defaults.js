@@ -1,14 +1,14 @@
-export const DEFAULT_AGGREGATE_STRATEGY = "none";
-export const DEFAULT_TEMPORAL_STRATEGY = "zoom_in";
+export const DEF_AGG_METHOD = "none";
+export const DEF_TIME_METHOD = "zoom_in";
 
 /** Public defaults shared by temporal zoom-in resolvers. */
-export const DEFAULT_TEMPORAL_ZOOM_MODES = [
+export const DEF_ZOOM_MODES = [
     "interactions",
     "values",
     "interactions-values",
 ];
 
-export const DEFAULT_TEMPORAL_ZOOM_VISIBILITY = "all-active";
-export const DEFAULT_TEMPORAL_ZOOM_TRIGGER_TYPE = "interaction";
-export const DEFAULT_TEMPORAL_INTERACTION_THRESHOLD = 50;
-export const DEFAULT_TEMPORAL_TIME_THRESHOLD = 3600;
+export const DEF_ZOOM_VIS = "all-active";
+export const DEF_ZOOM_TYPE = "interaction";
+export const DEF_EVENT_LIMIT = 50;
+export const DEF_TIME_LIMIT = 3600;

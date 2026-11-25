@@ -1,14 +1,14 @@
-import { getRangeBarSegments } from "../../../../rangeSliderBarData.js";
+import { getRangeBarSegments as rangeSegments } from "../../../../rangeSliderBarData.js";
 
 // Bound numerical work independently of DOM width. Larger domains are averaged
 // into data-domain bins; the original provenance and bars are never modified.
-export const MAX_SMOOTHING_SAMPLES = 2049;
+export const MAX_SMOOTH_PTS = 2049;
 
-export function buildSliderAggregateSamples({ provenance, min, max, step = 1, kind = "single" }) {
+export function sliderAggPoints({ provenance, min, max, step = 1, kind = "single" }) {
     if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min ||
         !Number.isFinite(step) || step <= 0) return [];
-    const requestedIntervals = Math.ceil((max - min) / step);
-    const intervals = Math.min(MAX_SMOOTHING_SAMPLES - 1, requestedIntervals);
+    const wantedBins = Math.ceil((max - min) / step);
+    const intervals = Math.min(MAX_SMOOTH_PTS - 1, wantedBins);
     const spacing = (max - min) / intervals;
     const samples = Array.from({ length: intervals + 1 }, (_, index) => ({
         value: min + index * spacing,
@@ -16,8 +16,8 @@ export function buildSliderAggregateSamples({ provenance, min, max, step = 1, ki
     }));
 
     if (kind === "range") {
-        const segments = getRangeBarSegments(provenance, min, max);
-        if (requestedIntervals > intervals) {
+        const segments = rangeSegments(provenance, min, max);
+        if (wantedBins > intervals) {
             for (const sample of samples) {
                 const low = Math.max(min, sample.value - spacing / 2);
                 const high = Math.min(max, sample.value + spacing / 2);

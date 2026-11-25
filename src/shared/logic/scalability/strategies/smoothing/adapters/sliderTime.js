@@ -1,4 +1,4 @@
-const MAX_TEMPORAL_SMOOTHING_SAMPLES = 2049;
+const MAX_TIME_PTS = 2049;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -32,7 +32,7 @@ const getRangeValue = record => {
         : null;
 };
 
-export function getTriggerRecords(entries = []) {
+export function triggerRecords(entries = []) {
     return entries.map(entry => {
         const record = getRecord(entry);
         return {
@@ -42,7 +42,7 @@ export function getTriggerRecords(entries = []) {
     });
 }
 
-function collapseDuplicatePositions(points) {
+function mergeSamePos(points) {
     const collapsed = [];
     for (const point of points) {
         const previous = collapsed.at(-1);
@@ -56,7 +56,7 @@ function collapseDuplicatePositions(points) {
  * Adapt Slider history to a numeric temporal series. Interaction mode uses
  * record-order units; time mode uses elapsed seconds and requires valid times.
  */
-export function buildTemporalSeries({
+export function timeSeries({
     entries = [], mode = "interaction", range = false,
 }) {
     const records = entries.map(getRecord);
@@ -86,7 +86,7 @@ export function buildTemporalSeries({
     if (points.some((point, index) => index > 0 && point.position < points[index - 1].position)) {
         return [];
     }
-    return collapseDuplicatePositions(points);
+    return mergeSamePos(points);
 }
 
 function interpolate(points, field, positions) {
@@ -103,8 +103,8 @@ function interpolate(points, field, positions) {
     });
 }
 
-function uniformPositions(points) {
-    const count = Math.min(points.length, MAX_TEMPORAL_SMOOTHING_SAMPLES);
+function uniformPos(points) {
+    const count = Math.min(points.length, MAX_TIME_PTS);
     const min = points[0].position;
     const max = points.at(-1).position;
     if (count < 2 || !(max > min)) return [];
@@ -113,7 +113,7 @@ function uniformPositions(points) {
 }
 
 function smoothField(points, field, positions, method, smooth) {
-    const uniform = uniformPositions(points);
+    const uniform = uniformPos(points);
     if (uniform.length < 2) return [];
     const values = interpolate(points, field, uniform);
     const samples = uniform.map((position, index) => ({
@@ -140,13 +140,13 @@ function rebuildRange(center, span, min, max) {
  * Smooth an adapted temporal series and return display samples. Large histories
  * are reduced to a bounded uniform grid; source entries are never mutated.
  */
-export function smoothSliderTemporalSeries({
+export function smoothTime({
     series, method, smooth, min, max, range = false,
 }) {
     if (!Array.isArray(series) || series.length < 2 || !(max > min)) return [];
-    const grid = uniformPositions(series);
+    const grid = uniformPos(series);
     if (grid.length < 2) return [];
-    const outputPositions = series.length <= MAX_TEMPORAL_SMOOTHING_SAMPLES
+    const outputPositions = series.length <= MAX_TIME_PTS
         ? series.map(point => point.position)
         : grid;
     const first = series[0].position;
@@ -170,4 +170,4 @@ export function smoothSliderTemporalSeries({
     });
 }
 
-export { MAX_TEMPORAL_SMOOTHING_SAMPLES };
+export { MAX_TIME_PTS as MAX_TEMPORAL_SMOOTHING_SAMPLES };

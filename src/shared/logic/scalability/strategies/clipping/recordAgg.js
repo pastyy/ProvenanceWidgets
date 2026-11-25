@@ -1,13 +1,13 @@
-import { cloneProvenanceValue } from "@provenance-widgets/core";
-import { resolveClippingConfig } from "./config.js";
-import { resolveClippingPeriod } from "./clippingPeriod.js";
+import { cloneProvenanceValue as cloneProvValue } from "@provenance-widgets/core";
+import { clipConfig } from "./config.js";
+import { clipPeriod } from "./period.js";
 
 /** Rebuild only the visible text/numeric frequencies; registered history stays intact. */
-export function resolveRecordAggregateView({
+export function recordAggView({
     records = [], provenance, strategyFactory, scalability, width = 0, mode = "interaction",
 }) {
-    const config = resolveClippingConfig(scalability, { view: "aggregate_view", width });
-    const period = resolveClippingPeriod({ records, config, mode });
+    const config = clipConfig(scalability, { view: "aggregate_view", width });
+    const period = clipPeriod({ records, config, mode });
     if (!period.boundary) return { ...period, aggregateProvenance: provenance };
 
     const display = strategyFactory();
@@ -15,7 +15,7 @@ export function resolveRecordAggregateView({
     display.tooltipIndexOffset = 0;
     const remaining = records.slice(period.cutoff + 1).filter(record => record.kind === "interaction");
     for (const record of remaining) {
-        display.insert(cloneProvenanceValue(record.value), {
+        display.insert(cloneProvValue(record.value), {
             time: new Date(record.timestamp), caller: record.caller,
             kind: record.kind, source: record.source,
         });

@@ -192,7 +192,7 @@ export type SingleSliderScalability = ScalabilityOptions;
 export type CheckboxScalability = ScalabilityOptions;
 
 /** Checkbox defaults to manual drag-to-zoom, using the shared slider trigger defaults. */
-export const DEFAULT_CHECKBOX_SCALABILITY: CheckboxScalability = {
+export const DEF_CHECK_SCALE: CheckboxScalability = {
   temporal_view: {
     strategy: "zoom_in",
     zoom_in_options: {
@@ -206,3 +206,4 @@ export const DEFAULT_CHECKBOX_SCALABILITY: CheckboxScalability = {
     },
   },
 };
+export { DEF_CHECK_SCALE as DEFAULT_CHECKBOX_SCALABILITY };

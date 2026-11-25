@@ -2,7 +2,7 @@
   "name": "js-savgol-filter",
   "version": "1.0.0",
   "description": "Savitzky-Golay filter implementation.",
-  "main": "js-savgol-filter.js",
+  "main": "filter.js",
   "scripts": {
     "test": "mocha --reporter list",
     "pretest": "eslint --ignore-path .gitignore ."

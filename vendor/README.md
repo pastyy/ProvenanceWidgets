@@ -39,10 +39,10 @@ After recording the source revisions, remove only the nested `.git` directories
 inside the two imported folders, keeping the project root `.git`. The sources
 are tracked directly, rather than as nested repositories or submodules.
 
-Maintain this local import in `js-savgol-filter/js-savgol-filter.js`:
+Maintain this local import in `js-savgol-filter/filter.js`:
 
 ```js
-const {Array1} = require('../jl-array1/jl-array1.js');
+const {Array1} = require('../jl-array1/array1.js');
 ```
 
 This replaces `require('jl-array1')`. No change to the upstream package's

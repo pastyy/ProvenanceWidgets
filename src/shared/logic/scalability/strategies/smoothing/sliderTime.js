@@ -1,15 +1,15 @@
-import { resolveSmoothingConfig } from "./config.js";
-import { hasSmoothingTriggered } from "./trigger.js";
+import { smoothConfig } from "./config.js";
+import { shouldSmooth } from "./trigger.js";
 import {
-    buildTemporalSeries,
-    getTriggerRecords,
-    smoothSliderTemporalSeries,
-} from "./adapters/sliderTemporalSmoothing.js";
+    timeSeries,
+    triggerRecords,
+    smoothTime,
+} from "./adapters/sliderTime.js";
 import { smoothSavgol } from "./savgol.js";
 import { smoothGaussian } from "./gaussian.js";
 import { smoothBspline } from "./bspline.js";
 
-const temporalSmoothingMethods = {
+const timeMethods = {
     savgol: smoothSavgol,
     gaussian: smoothGaussian,
     bspline: smoothBspline,
@@ -19,7 +19,7 @@ const temporalSmoothingMethods = {
  * Resolve Slider temporal smoothing independently from aggregate smoothing.
  * The returned samples are display-only and never replace provenance records.
  */
-export function resolveSliderTemporalSmoothing({
+export function timeSmoothView({
     scalability,
     entries = [],
     mode = "interaction",
@@ -27,17 +27,17 @@ export function resolveSliderTemporalSmoothing({
     min,
     max,
 }) {
-    const config = resolveSmoothingConfig(scalability, "temporal_view");
+    const config = smoothConfig(scalability, "temporal_view");
     const inactive = { active: false, method: config.method.type, samples: [] };
     if (!config.enabled) return inactive;
 
-    const triggerRecords = getTriggerRecords(entries);
-    if (!hasSmoothingTriggered(triggerRecords, config.trigger)) return inactive;
+    const triggerRecords = triggerRecords(entries);
+    if (!shouldSmooth(triggerRecords, config.trigger)) return inactive;
 
-    const series = buildTemporalSeries({ entries, mode, range });
-    const smooth = temporalSmoothingMethods[config.method.type];
+    const series = timeSeries({ entries, mode, range });
+    const smooth = timeMethods[config.method.type];
     if (!smooth) return inactive;
-    const samples = smoothSliderTemporalSeries({
+    const samples = smoothTime({
         series,
         method: config.method.options,
         smooth,

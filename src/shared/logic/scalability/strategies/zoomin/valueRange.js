@@ -2,7 +2,7 @@
  * Convert a horizontal brush selection to a snapped numeric domain range.
  * The step argument must match the widget's user-facing value control.
  */
-export const brushSelectionToValueRange = (
+export const brushToRange = (
     selection,
     width,
     min,

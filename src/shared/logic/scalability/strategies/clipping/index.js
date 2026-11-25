@@ -1,19 +1,19 @@
 export {
-    CLIPPING_PIXELS_PER_RECORD,
-    resolveClippingConfig,
+    PX_PER_RECORD,
+    clipConfig,
 } from "./config.js";
-export { getClippingBoundary } from "./trigger.js";
+export { clipBoundary } from "./trigger.js";
 export {
-    axisToInteraction,
+    axisToEvent as axisToInteraction,
 } from "./interactionAxis.js";
-export { resolveSelectionTemporalView } from "./selectionTemporal.js";
+export { selTimeView } from "./selTime.js";
 export {
-    getSelectionInteractionCount,
-    buildClippedSelectionBars,
-    findClippedSelectionBar,
-    getClippedSelectionRestorePoint,
-} from "./selectionTimeline.js";
-export { resolveClippingPeriod } from "./clippingPeriod.js";
-export { resolveRecordTemporalView, getClippedTemporalYPositions } from "./recordTemporal.js";
-export { resolveRecordAggregateView } from "./recordAggregate.js";
-export { getClippingNotice, resolveClippingNoticePeriods } from "./clippingNotice.js";
+    selEventCount,
+    clipSelBars as buildClippedSelectionBars,
+    findClipSelBar as findClippedSelectionBar,
+    clipRestorePt as getClippedSelectionRestorePoint,
+} from "./selTimeline.js";
+export { clipPeriod } from "./period.js";
+export { recordTimeView as resolveRecordTemporalView, clipTimeYs as getClippedTemporalYPositions } from "./recordTime.js";
+export { recordAggView as resolveRecordAggregateView } from "./recordAgg.js";
+export { clipNotice, clipPeriods } from "./notice.js";

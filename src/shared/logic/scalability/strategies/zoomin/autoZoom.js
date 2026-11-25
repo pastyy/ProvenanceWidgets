@@ -6,7 +6,7 @@ const getRecordTime = record => {
     return Number.isFinite(timestamp) ? timestamp : null;
 };
 
-export const temporalTriggerMetric = (entries, triggerType) => {
+export const timeZoomMetric = (entries, triggerType) => {
     if (!Array.isArray(entries)) return 0;
     if (triggerType !== "time") return entries.length;
 
@@ -18,21 +18,21 @@ export const temporalTriggerMetric = (entries, triggerType) => {
     return (Math.max(...timestamps) - Math.min(...timestamps)) / 1000;
 };
 
-const getEntryTimestamp = entry => getRecordTime(entry?.[1]?.[0]);
+const entryTime = entry => getRecordTime(entry?.[1]?.[0]);
 
 /** Shared checkbox/slider policy; renderers retain their own range algorithms. */
-export const resolveTemporalZoomActions = ({
+export const timeZoomActions = ({
     entries = [], trigger = {}, previousMetric = 0, enabled = true,
-    alreadyAutoZoomed = false,
+    alreadyAutoZoomed: autoZoomed = false,
 } = {}) => {
-    const crossed = enabled && hasTemporalZoomTriggerCrossed({ entries, trigger, previousMetric });
-    const shouldAutoZoom = crossed && entries.length > 1 && !alreadyAutoZoomed &&
+    const crossed = enabled && crossedZoom({ entries, trigger, previousMetric });
+    const shouldAutoZoom = crossed && entries.length > 1 && !autoZoomed &&
         trigger.auto_zoom === true;
     return { crossed, shouldAutoZoom };
 };
 
 /** Return the trailing interaction range covered by an auto-zoom trigger. */
-export const getTemporalAutoZoomRange = (entries = [], trigger = {}) => {
+export const timeZoomRange = (entries = [], trigger = {}) => {
     if (!Array.isArray(entries) || entries.length === 0) return null;
 
     const threshold = Number(trigger.threshold);
@@ -45,7 +45,7 @@ export const getTemporalAutoZoomRange = (entries = [], trigger = {}) => {
         return [Math.max(0, entries.length - count), entries.length - 1];
     }
 
-    const timestamps = entries.map(getEntryTimestamp);
+    const timestamps = entries.map(entryTime);
     const validTimestamps = timestamps.filter(value => value !== null);
     if (validTimestamps.length === 0) return [0, entries.length - 1];
 
@@ -57,7 +57,7 @@ export const getTemporalAutoZoomRange = (entries = [], trigger = {}) => {
 };
 
 /** Whether a temporal auto-zoom trigger was crossed by the latest entries. */
-export const hasTemporalZoomTriggerCrossed = ({
+export const crossedZoom = ({
     previousEntries = [],
     previousMetric,
     entries = [],
@@ -68,12 +68,12 @@ export const hasTemporalZoomTriggerCrossed = ({
 
     const priorMetric = Number.isFinite(Number(previousMetric))
         ? Number(previousMetric)
-        : temporalTriggerMetric(previousEntries, trigger.type);
-    const currentMetric = temporalTriggerMetric(entries, trigger.type);
+        : timeZoomMetric(previousEntries, trigger.type);
+    const currentMetric = timeZoomMetric(entries, trigger.type);
     return priorMetric < threshold && currentMetric >= threshold;
 };
 
-const isInteractionEntry = entry => {
+const isEventEntry = entry => {
     const record = entry?.[1]?.[0];
     if (record?.kind !== undefined) {
         return record.kind === "interaction";
@@ -84,23 +84,23 @@ const isInteractionEntry = entry => {
 };
 
 /** Records used by text and slider trigger policies (distinct from displayed rows). */
-export const getRecordZoomTriggerEntries = (
+export const recZoomEntries = (
     entries = [],
     triggerType = "interaction"
 ) => triggerType === "time"
     ? entries
-    : entries.filter(isInteractionEntry);
+    : entries.filter(isEventEntry);
 
 /** Map the shared trigger window back onto the complete record row list. */
-export const getRecordAutoZoomRange = (
+export const recordZoomRange = (
     entries = [],
     trigger = {}
 ) => {
-    const triggerEntries = getRecordZoomTriggerEntries(
+    const triggerEntries = recZoomEntries(
         entries,
         trigger.type
     );
-    const triggerRange = getTemporalAutoZoomRange(triggerEntries, trigger);
+    const triggerRange = timeZoomRange(triggerEntries, trigger);
     if (!triggerRange) return null;
 
     const firstEntry = triggerEntries[triggerRange[0]];

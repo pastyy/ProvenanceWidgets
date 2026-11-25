@@ -1,6 +1,6 @@
 import {
-    DEFAULT_TEMPORAL_INTERACTION_THRESHOLD,
-    DEFAULT_TEMPORAL_TIME_THRESHOLD,
+    DEF_EVENT_LIMIT,
+    DEF_TIME_LIMIT,
 } from "../../shared/defaults.js";
 
 const positive = (value, fallback) =>
@@ -8,15 +8,15 @@ const positive = (value, fallback) =>
         ? value : fallback;
 
 /** Smoothing is opt-in per view. Unsupported methods never fall back to Savgol. */
-export function resolveSmoothingConfig(scalability, view = "aggregate_view") {
+export function smoothConfig(scalability, view = "aggregate_view") {
     const config = scalability?.[view];
     const options = config?.smoothing_options ?? {};
     const method = options.method ?? { type: "savgol", options: {} };
     const methodOptions = method.options ?? {};
     const type = options.trigger?.type === "time" ? "time" : "interaction";
     const threshold = positive(options.trigger?.threshold, type === "time"
-        ? DEFAULT_TEMPORAL_TIME_THRESHOLD : DEFAULT_TEMPORAL_INTERACTION_THRESHOLD);
-    const normalizedMethod = method.type === "gaussian" ? {
+        ? DEF_TIME_LIMIT : DEF_EVENT_LIMIT);
+    const smoothMethod = method.type === "gaussian" ? {
         type: "gaussian",
         options: {
             sigma: positive(methodOptions.sigma, 2),
@@ -45,7 +45,7 @@ export function resolveSmoothingConfig(scalability, view = "aggregate_view") {
     };
     return {
         enabled: config?.strategy === "smoothing" && ["savgol", "gaussian", "bspline"].includes(method.type),
-        method: normalizedMethod,
+        method: smoothMethod,
         trigger: { type, threshold: Math.max(1, Math.floor(threshold)) },
     };
 }

@@ -7,7 +7,7 @@ const getRecordTime = record => {
 };
 
 /** Whether temporal zoom tools are active for the current trigger state. */
-export const isTemporalZoomToolVisible = ({
+export const showTimeZoom = ({
     entries = [],
     visibility = "all-active",
     trigger = {},

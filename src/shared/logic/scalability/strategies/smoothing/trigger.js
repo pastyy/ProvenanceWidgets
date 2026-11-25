@@ -1,5 +1,5 @@
 /** Count commits, not aggregate buckets; time uses recorded history, not wall time. */
-export function hasSmoothingTriggered(records = [], trigger = {}) {
+export function shouldSmooth(records = [], trigger = {}) {
     let count = 0;
     let first = Infinity;
     let last = -Infinity;

@@ -1,14 +1,14 @@
-import { SelectionProvenance } from "@provenance-widgets/core";
-import { resolveClippingConfig } from "./config.js";
-import { resolveClippingPeriod } from "./clippingPeriod.js";
+import { SelectionProvenance as SelProvenance } from "@provenance-widgets/core";
+import { clipConfig } from "./config.js";
+import { clipPeriod } from "./period.js";
 
 /** Pure display projection. Never mutate the controller, source records, or source strategy. */
-function resolveClippedView(records, provenance, config, mode) {
-    const period = resolveClippingPeriod({ records, config, mode });
+function clippedView(records, provenance, config, mode) {
+    const period = clipPeriod({ records, config, mode });
     const { boundary, cutoff, startTime } = period;
     if (!boundary) return { ...period, provenance };
     const remaining = records.slice(cutoff + 1).filter(record => record.kind === "interaction");
-    const display = new SelectionProvenance();
+    const display = new SelProvenance();
 
     // Remember the selected set only to count later selection/deselection deltas.
     // Seed temporal intervals at the window edge; do not count the seed as a new aggregate interaction.
@@ -35,11 +35,11 @@ function resolveClippedView(records, provenance, config, mode) {
 }
 
 /** One configuration/trigger contract for all four categorical selection widgets. */
-export function resolveSelectionTemporalView({
+export function selTimeView({
     scalability, provenance, records = [], mode = "interaction", width = 0,
 }) {
-    const resolveView = view => resolveClippedView(
-        records, provenance, resolveClippingConfig(scalability, { view, width }), mode
+    const resolveView = view => clippedView(
+        records, provenance, clipConfig(scalability, { view, width }), mode
     );
     const temporal = resolveView("temporal_view");
     const aggregate = resolveView("aggregate_view");

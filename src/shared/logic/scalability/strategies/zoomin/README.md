@@ -8,7 +8,7 @@ through [Chart.js](../../../../../widgets/Chart.js) and its brush helpers.
 ## Categorical selection widgets
 
 CheckboxGroup, RadioGroup, SingleSelectDropdown, and MultiSelectDropdown use
-[useCategoricalTemporalScalability.js](../../../../hooks/useCategoricalTemporalScalability.js).
+[catTimeScale.js](../../../../hooks/catTimeScale.js).
 They share the slider `temporal_view.zoom_in_options` contract and support `modes: ["interactions"]`; categorical values do not currently have
 numeric value or two-dimensional brush semantics.
 
@@ -67,8 +67,8 @@ selection uses the four-way move cursor. Two-dimensional selections are unchange
 
 - [config.js](./config.js): modes, visibility, and trigger defaults.
 - [autoZoom.js](./autoZoom.js): automatic zoom decisions.
-- [TemporalZoomBrush.js](../../../../components/TemporalZoomBrush.js): categorical drag selection.
-- [CheckboxZoomAxis.js](../../../../components/CheckboxZoomAxis.js): selected-range axis.
+- [TimeZoomBrush.js](../../../../components/TimeZoomBrush.js): categorical drag selection.
+- [CheckZoomAxis.js](../../../../components/CheckZoomAxis.js): selected-range axis.
 
 InputText supports the `interactions` mode through Chart's vertical history
 brush. It honors `visibility`, interaction/time triggers, `auto_zoom`, and

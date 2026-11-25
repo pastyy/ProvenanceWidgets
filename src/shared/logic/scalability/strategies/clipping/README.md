@@ -83,13 +83,13 @@ history and aggregate frequency adapters remain unchanged.
 
 - `strategies/clipping/config.js`: shared view configuration and width default.
 - `strategies/clipping/trigger.js`: threshold-boundary calculation.
-- `strategies/clipping/clippingPeriod.js`: shared cutoff, cumulative counts, and axis labels.
-- `strategies/clipping/recordTemporal.js`: text/numeric temporal records and axis positions.
-- `strategies/clipping/recordAggregate.js`: text/numeric frequencies for the current period.
-- `strategies/clipping/selectionTemporal.js`: display projections for aggregate and temporal.
-- [useClippingBadge.js](../../../../hooks/useClippingBadge.js): active-view badge message for categorical
+- `strategies/clipping/period.js`: shared cutoff, cumulative counts, and axis labels.
+- `strategies/clipping/recordTime.js`: text/numeric temporal records and axis positions.
+- `strategies/clipping/recordAgg.js`: text/numeric frequencies for the current period.
+- `strategies/clipping/selTime.js`: display projections for aggregate and temporal.
+- [clipBadge.js](../../../../hooks/clipBadge.js): active-view badge message for categorical
   widgets and sliders.
-- [useSelectionTemporalScalability.js](../../../../hooks/useSelectionTemporalScalability.js): width measurement and brush
+- [selTimeScale.js](../../../../hooks/selTimeScale.js): width measurement and brush
   state shared by all four widgets.
 
 Components pass their records and `scalability` attributes into the shared

@@ -1,14 +1,14 @@
-import { resolveClippingConfig } from "./config.js";
-import { resolveClippingPeriod } from "./clippingPeriod.js";
+import { clipConfig } from "./config.js";
+import { clipPeriod } from "./period.js";
 
 /** Adapter for the one-record-per-row histories of text and numeric widgets. */
-export function resolveRecordTemporalView({ entries = [], scalability, width = 0, mode = "interaction" }) {
-    const config = resolveClippingConfig(scalability, { width });
+export function recordTimeView({ entries = [], scalability, width = 0, mode = "interaction" }) {
+    const config = clipConfig(scalability, { width });
     const records = entries.map(([, [record]]) => ({
         timestamp: record.time,
         kind: record.kind ?? (record.sequenceIndex === 0 ? "baseline" : "interaction"),
     }));
-    const period = resolveClippingPeriod({ records, config, mode });
+    const period = clipPeriod({ records, config, mode });
     let count = 0;
     const positions = records.map(record => {
         if (record.kind === "interaction") count += 1;
@@ -27,7 +27,7 @@ export function resolveRecordTemporalView({ entries = [], scalability, width = 0
     };
 }
 
-export function getClippedTemporalYPositions(view, height) {
+export function clipTimeYs(view, height) {
     const span = view.end - view.start;
     return view.positions.map(position => span > 0
         ? 8 + Math.max(0, Math.min(1, (position - view.start) / span)) * (height - 16)
