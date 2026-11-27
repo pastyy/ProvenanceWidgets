@@ -5,6 +5,12 @@
 Sliders support `interactions`, `values`, and `interactions-values` dimensions
 through [Chart.js](../../../../../widgets/Chart.js) and its brush helpers.
 
+In Slider time mode, the vertical history brush shows elapsed seconds from the
+start of the full history, with regular time ticks between its endpoints. The
+blue selected-range axis uses the same time origin and shows the selected elapsed
+seconds rather than interaction sequence numbers. Irregularly spaced timestamps
+retain their time-proportional positions. Interaction mode keeps interaction ticks.
+
 ## Categorical selection widgets
 
 CheckboxGroup, RadioGroup, SingleSelectDropdown, and MultiSelectDropdown use

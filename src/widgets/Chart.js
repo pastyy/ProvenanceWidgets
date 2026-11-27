@@ -17,9 +17,11 @@ import {
 } from '../shared/logic/provenanceTooltip.js';
 import {
     buildTemporalSliderConnections,
+    buildTemporalTimeTicks,
     brushSelectionToPositionRange,
     filterTemporalEntries,
     getTemporalYPositions,
+    getTemporalTimeDomain,
     normalizeTemporalBrush,
     TEMPORAL_LINE_COLOR,
     TEMPORAL_LINE_WIDTH,
@@ -63,6 +65,7 @@ const TEMPORAL_SLIDER_HEIGHT = 250;
 // Text history uses a taller fixed plot without an inner scrollbar.
 const INPUT_TEXT_TEMPORAL_HEIGHT = 440;
 const TEMPORAL_ZOOM_BRUSH_CROSS_AXIS_SIZE = 32;
+const formatTimeTick = value => `${Number(value.toFixed(2))}s`;
 
 const TemporalBrush = ({
     height = TEMPORAL_BRUSH_HEIGHT,
@@ -76,6 +79,7 @@ const TemporalBrush = ({
     range,
     syncRevision = 0,
     target,
+    timeDomain,
     widgetType,
 }) => {
     const brushRef = useRef(null);
@@ -173,16 +177,13 @@ const TemporalBrush = ({
     }, [interactive, positionsKey, syncRevision]);
 
     const tickStride = Math.max(1, Math.ceil(entryCount / 8));
-    const ticks = positions
-        .map((position, index) => ({ position, index, label: mode === "time" ? undefined : interactionLabels?.[index] }))
-        .filter(({ index }) => (
-            mode === "time"
-                ? index === 0 || index === entryCount - 1
-                : (
-                    index % tickStride === 0 ||
-                    index === entryCount - 1
-                )
-        ));
+    const ticks = mode === "time"
+        ? buildTemporalTimeTicks(timeDomain, height).map(({ value, position }, index) => ({
+            position, index, label: formatTimeTick(value),
+        }))
+        : positions
+            .map((position, index) => ({ position, index, label: interactionLabels?.[index] }))
+            .filter(({ index }) => index % tickStride === 0 || index === entryCount - 1);
     return (
         <div
             style={{
@@ -195,7 +196,7 @@ const TemporalBrush = ({
                 aria-label={
                     interactive
                         ? `Drag vertically to zoom ${widgetType} history`
-                        : `Complete ${widgetType} interaction range`
+                        : `Complete ${widgetType} ${mode === "time" ? "time" : "interaction"} range`
                 }
                 data-provenance-temporal-brush={target}
                 width="64"
@@ -205,7 +206,7 @@ const TemporalBrush = ({
                 <title>
                     {interactive
                         ? "Drag vertically to zoom; clear the selection to reset"
-                        : "Complete interaction range"}
+                        : `Complete ${mode === "time" ? "time" : "interaction"} range`}
                 </title>
                 <text
                     x="10"
@@ -243,9 +244,7 @@ const TemporalBrush = ({
                             fontSize="10"
                             textAnchor="end"
                         >
-                            {label ?? (mode === "time"
-                                ? index === 0 ? "t=0" : "now"
-                                : index)}
+                            {label ?? index}
                         </text>
                     </g>
                 ))}
@@ -1108,6 +1107,9 @@ const Chart = ({
             chartData.mode ?? mode,
             temporalPlotHeight
         );
+        const temporalTimeDomain = (chartData.mode ?? mode) === "time"
+            ? getTemporalTimeDomain(allSortedEntries)
+            : null;
         const allInputTextEntries = chartData.inputTextEntries ?? [];
         const inputTextBrushEnabled =
             !clipping.enabled &&
@@ -1151,18 +1153,20 @@ const Chart = ({
         const domainMin = indexDomain ? indexDomain[0] : 0;
         const valueDomainMin = valueBrushRange?.[0] ?? domainMin;
         const valueDomainMax = valueBrushRange?.[1] ?? domainMax;
-        const interactionZoomRange = (
+        const temporalZoomRange = (
             Array.isArray(brushRange) &&
             brushRange.length === 2 &&
             allSortedEntries.length > 0
         )
-            ? [brushRange[0], brushRange[1]].map(index => {
-                const clampedIndex = Math.max(0, Math.min(
-                    allSortedEntries.length - 1,
-                    index
-                ));
-                return allSortedEntries[clampedIndex][1][0].sequenceIndex;
-            })
+            ? (chartData.mode ?? mode) === "time"
+                ? getTemporalTimeDomain(allSortedEntries, brushRange)
+                : [brushRange[0], brushRange[1]].map(index => {
+                    const clampedIndex = Math.max(0, Math.min(
+                        allSortedEntries.length - 1,
+                        index
+                    ));
+                    return allSortedEntries[clampedIndex][1][0].sequenceIndex;
+                })
             : null;
         const usesContinuousDomain =
             chartData.isRangeSlider ||
@@ -1320,6 +1324,9 @@ const Chart = ({
                     onInteractionStart={clearRectangleSelection}
                     onRangeChange={handleBrushRangeChange}
                     positions={inputTextBrushYPositions}
+                    timeDomain={clipping.enabled
+                        ? [clipping.start, clipping.end]
+                        : getTemporalTimeDomain(allInputTextEntries)}
                     target={target}
                     widgetType="input-text"
                 />
@@ -1475,6 +1482,7 @@ const Chart = ({
                              ? ZOOM_AXIS_TOP_SPACE
                              : 0}
                          positions={brushYPositions}
+                         timeDomain={temporalTimeDomain}
                          range={brushRange}
                          syncRevision={brushSyncRevision}
                          target={target}
@@ -1520,16 +1528,21 @@ const Chart = ({
                              : 0}
                      />
                  )}
-                 {brushEnabled && interactionZoomRange && (
+                 {brushEnabled && temporalZoomRange && (
                      <ZoomedRangeAxis
-                         domain={interactionZoomRange}
-                         label="Selected interaction range"
+                         domain={temporalZoomRange}
+                         label={(chartData.mode ?? mode) === "time"
+                             ? "Selected time range"
+                             : "Selected interaction range"}
                          orientation="vertical"
                          pixelLength={temporalPlotHeight}
-                         positionedTicks={sortedEntries.map(([, records], index) => ({
-                             value: records[0].sequenceIndex,
-                             position: temporalYPositions[index],
-                         }))}
+                         positionedTicks={(chartData.mode ?? mode) === "time"
+                             ? buildTemporalTimeTicks(temporalZoomRange, temporalPlotHeight)
+                             : sortedEntries.map(([, records], index) => ({
+                                 value: records[0].sequenceIndex,
+                                 position: temporalYPositions[index],
+                             }))}
+                         formatTick={(chartData.mode ?? mode) === "time" ? formatTimeTick : undefined}
                          step={1}
                          theme={theme}
                          topInset={reserveValueZoomAxisSpace

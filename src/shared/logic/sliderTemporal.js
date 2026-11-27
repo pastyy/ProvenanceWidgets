@@ -1,3 +1,5 @@
+import { ticks } from "d3";
+
 const clamp = (value, min, max) =>
     Math.min(max, Math.max(min, value));
 
@@ -94,6 +96,43 @@ export const brushSelectionToPositionRange = (
 };
 
 const getEntryRecord = entry => entry?.[1]?.[0];
+
+export const getTemporalTimeDomain = (entries, range = null) => {
+    if (!Array.isArray(entries) || entries.length === 0) return null;
+    const timestamps = entries.map(entry => {
+        const record = getEntryRecord(entry);
+        return new Date(record?.time ?? record?.select?.time).getTime();
+    });
+    if (timestamps.some(timestamp => !Number.isFinite(timestamp))) return null;
+
+    let origin = Infinity;
+    for (const timestamp of timestamps) origin = Math.min(origin, timestamp);
+    const visible = range ? timestamps.slice(range[0], range[1] + 1) : timestamps;
+    if (visible.length === 0) return null;
+    let start = Infinity;
+    let end = -Infinity;
+    for (const timestamp of visible) {
+        start = Math.min(start, timestamp);
+        end = Math.max(end, timestamp);
+    }
+    return [(start - origin) / 1000, (end - origin) / 1000];
+};
+
+export const buildTemporalTimeTicks = (domain, height) => {
+    if (!domain) return [];
+    const [start, end] = domain;
+    const values = [...new Set([
+        start,
+        ...ticks(start, end, Math.max(2, Math.floor(height / 55))),
+        end,
+    ])];
+    return values.map(value => ({
+        value,
+        position: end > start
+            ? 8 + ((value - start) / (end - start)) * Math.max(0, height - 16)
+            : height / 2,
+    }));
+};
 
 export const getTemporalYPositions = (
     entries,
