@@ -4,6 +4,7 @@ import { getSelectionTimeDomain as selTimeDomain, normalizeSelectionBrushRange a
 import {
     resolveTemporalZoomIn as timeZoomConfig, isTemporalZoomToolVisible as showTimeZoom, temporalTriggerMetric as timeZoomMetric,
     resolveTemporalZoomActions as timeZoomActions, timeZoomRange,
+    rebaseHistoricalZoomRange,
 } from "../logic/scalability/index.js";
 
 /** Categorical widgets share checkbox zoom controls without axis compression. */
@@ -23,7 +24,9 @@ export default function useCatTimeScale(options) {
     const end = mode === "time" ? (timeDomain[1] - timeDomain[0]) / 1000
         : Math.max(provenance?.domain?.get("index")?.[1] ?? 0, 1);
     const visible = enabled && showTimeZoom({ entries, visibility: config.visibility, trigger: config.trigger });
-    const range = visible && selection?.key === key ? selection.value : [0, 100];
+    const range = visible && selection?.key === key
+        ? rebaseHistoricalZoomRange(selection.value, selection.end, end)
+        : [0, 100];
     const autoRange = () => {
         const indexes = timeZoomRange(entries, config.trigger);
         if (!indexes) return [0, 100];
@@ -44,7 +47,7 @@ export default function useCatTimeScale(options) {
         if (reset) {
             setSelection(null);
         }
-        if (actions.shouldAutoZoom) setSelection({ key, value: autoRange() });
+        if (actions.shouldAutoZoom) setSelection({ key, value: autoRange(), end });
         previous.current = { key, metric,
             autoZoomed: actions.shouldAutoZoom || (!reset && prior.autoZoomed) };
     }, [key, metric]);
@@ -59,7 +62,7 @@ export default function useCatTimeScale(options) {
             : null,
         zoomProps: {
             domain: [0, end], value: range,
-            onChange: value => setSelection({ key, value: normRange(value) }),
+            onChange: value => setSelection({ key, value: normRange(value), end }),
             onCommit: value => window.dispatchEvent(new CustomEvent("provenance-widgets", {
                 detail: { id, widget, mode, interaction: "brush-end", data: { selection: value } },
             })),

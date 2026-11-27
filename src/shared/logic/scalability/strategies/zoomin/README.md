@@ -41,6 +41,13 @@ edges to resize it, or click outside it to clear the selection and restore the
 full history. Ticks show interaction positions, or elapsed seconds in time mode.
 The brush uses the same colors, opacity, and cursors as the slider brushes.
 
+A historical selection that does not include the latest interaction/time keeps
+its actual interaction or elapsed-time bounds when history grows. New interactions
+and idle time samples only change the selection's percentage position and width on
+the full-history brush; the displayed history and selected-range axis stay fixed.
+This also applies to historical selections in SuperProvenance's horizontal brush.
+Selections including the latest position keep their existing growth behavior.
+
 Manual zoom is available immediately by default. There are no threshold-sized
 compressed blocks and no automatic reset when another block is reached.
 Explicit `visibility: "after-trigger"` and `trigger.auto_zoom` use the same
@@ -73,6 +80,7 @@ selection uses the four-way move cursor. Two-dimensional selections are unchange
 
 - [config.js](./config.js): modes, visibility, and trigger defaults.
 - [autoZoom.js](./autoZoom.js): automatic zoom decisions.
+- [historyRange.js](./historyRange.js): preserve historical bounds as the full domain grows.
 - [TimeZoomBrush.js](../../../../components/TimeZoomBrush.js): categorical drag selection.
 - [CheckZoomAxis.js](../../../../components/CheckZoomAxis.js): selected-range axis.
 

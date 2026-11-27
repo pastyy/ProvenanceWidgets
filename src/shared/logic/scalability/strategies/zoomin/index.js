@@ -1,5 +1,6 @@
 export { timeZoomConfig as resolveTemporalZoomIn } from "./config.js";
 export { showTimeZoom as isTemporalZoomToolVisible } from "./visibility.js";
+export { rebaseHistoricalZoomRange } from "./historyRange.js";
 export {
     superTimeBars,
     superZoomRange,

@@ -9,7 +9,11 @@ import {
     superZoomRange,
     superTimeZoom,
 } from "../logic/scalability/strategies/zoomin/superProvenance.js";
-import { resolveTemporalZoomActions as timeZoomActions, temporalTriggerMetric as timeZoomMetric } from "../logic/scalability/index.js";
+import {
+    resolveTemporalZoomActions as timeZoomActions,
+    temporalTriggerMetric as timeZoomMetric,
+    rebaseHistoricalZoomRange,
+} from "../logic/scalability/index.js";
 
 export default function SuperTemper({
     id, interactions, widgetIds, onRestore, scalability, temporalBrush = true,
@@ -24,7 +28,9 @@ export default function SuperTemper({
     const metric = timeZoomMetric(entries, config.trigger.type);
     const reset = !previous.current || previous.current.key !== key ||
         entries.length < previous.current.count || metric < previous.current.metric;
-    const range = visible && !reset && selection?.key === key ? selection.value : [0, 100];
+    const range = visible && !reset && selection?.key === key
+        ? rebaseHistoricalZoomRange(selection.value, selection.end, interactions.length)
+        : [0, 100];
     const zoomed = range[0] > 0 || range[1] < 100;
     const bars = superTimeBars(interactions, range);
 
@@ -39,7 +45,7 @@ export default function SuperTemper({
         });
         if (reset) setSelection(null);
         if (actions.shouldAutoZoom) {
-            setSelection({ key, value: superZoomRange(entries, config.trigger) });
+            setSelection({ key, value: superZoomRange(entries, config.trigger), end: interactions.length });
         }
         previous.current = {
             key, metric, count: entries.length,
@@ -49,7 +55,7 @@ export default function SuperTemper({
 
     const changeRange = value => {
         const normalized = normRange(value);
-        setSelection({ key, value: normalized[1] > normalized[0] ? normalized : [0, 100] });
+        setSelection({ key, value: normalized[1] > normalized[0] ? normalized : [0, 100], end: interactions.length });
     };
 
     return (
