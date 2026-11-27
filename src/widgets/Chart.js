@@ -1265,7 +1265,11 @@ const Chart = ({
         const labelColor = isLight ? "#333" : "#ccc"; // For n=0, now labels
 
         const renderHeader = () => {
-            if (chartData.isInputText) return null;
+            if (
+                chartData.isInputText ||
+                chartData.isRangeSlider ||
+                chartData.isSingleSlider
+            ) return null;
             const hasLeftAxisLabel = chartData.isRangeSlider || chartData.isSingleSlider;
             const brushWidth = showInteractionAxis ? 64 : 0;
             const leftLabelWidth = hasLeftAxisLabel
