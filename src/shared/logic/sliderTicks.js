@@ -116,16 +116,24 @@ export const buildAdaptiveSliderTicks = ({
             ceil,
         ])
         : configuredTicks;
-    if (allTicks.length <= targetCount) return allTicks;
-
-    const stride = Math.ceil((allTicks.length - 1) / (targetCount - 1));
-    return uniqueSortedNumbers(
-        allTicks.filter((_, index) => (
-            index === 0 ||
-            index === allTicks.length - 1 ||
-            index % stride === 0
-        ))
-    );
+    const stride = Math.max(1, Math.ceil((allTicks.length - 1) / (targetCount - 1)));
+    const candidates = allTicks.filter((_, index) => (
+        index === 0 ||
+        index === allTicks.length - 1 ||
+        index % stride === 0
+    ));
+    const spacing = Math.max(24, minTickSpacing);
+    const selected = [floor];
+    for (const value of candidates) {
+        if (value <= floor || value >= ceil) continue;
+        const previous = selected[selected.length - 1];
+        if ((value - previous) / (ceil - floor) * availableLength >= spacing &&
+            (ceil - value) / (ceil - floor) * availableLength >= spacing) {
+            selected.push(value);
+        }
+    }
+    selected.push(ceil);
+    return selected;
 };
 
 /**

@@ -46,7 +46,7 @@ import {
     restoreInputTextTemporalValue,
 } from '../shared/logic/inputTextValue.js';
 import {
-    buildSliderTicks,
+    buildAdaptiveSliderTicks,
     getSliderPosition,
 } from '../shared/logic/sliderTicks.js';
 import ZoomedRangeAxis, {
@@ -272,11 +272,12 @@ const TemporalValueBrush = ({
 }) => {
     const brushRef = useRef(null);
     const ticks = showTicks
-        ? buildSliderTicks({
+        ? buildAdaptiveSliderTicks({
             min,
             max,
             step: tickStep ?? step,
             ticksArray,
+            pixelLength: width,
         })
         : [];
 

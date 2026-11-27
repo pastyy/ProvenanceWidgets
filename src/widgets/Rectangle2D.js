@@ -5,10 +5,11 @@ import {
     useState,
 } from "react";
 import * as d3 from "d3";
+import { buildAdaptiveSliderTicks } from "../shared/logic/sliderTicks.js";
 import { rectZoomStyle } from "../shared/components/brushAppearance.js";
 import {
     formatTemporalTooltip as timeTooltip,
-    getTooltipAnchorProps as tooltipProps,
+    getTooltipAnchorProps,
 } from "../shared/logic/provenanceTooltip.js";
 import {
     getTemporalYPositions as timeYs,
@@ -272,7 +273,14 @@ export const RectChart = ({
     const getX = value => domainSpan > 0
         ? axisMargin.left + (((value - domainMin) / domainSpan) * plotWidth)
         : axisMargin.left + (plotWidth / 2);
-    const xTicks = d3.ticks(domainMin, domainMax, 5).slice(0, 6);
+    const xTicks = buildAdaptiveSliderTicks({
+        min: Math.ceil(domainMin),
+        max: Math.floor(domainMax),
+        step: Math.max(1, Math.ceil(d3.tickStep(domainMin, domainMax, Math.max(1, Math.floor(plotWidth / 48))))),
+        pixelLength: domainSpan > 0
+            ? plotWidth * (Math.floor(domainMax) - Math.ceil(domainMin)) / domainSpan
+            : plotWidth,
+    });
     const yTickIndexes = Array.from(new Set(
         (rows.length <= 6
             ? rows.map((_, index) => index)
@@ -441,7 +449,7 @@ export const RectChart = ({
                 const tooltipRecord = range
                     ? { ...point.record, value }
                     : point.record;
-                const tooltipProps = tooltipProps(
+                const tooltipProps = getTooltipAnchorProps(
                     tooltipId,
                     () => timeTooltip({
                         label: tooltipLabel,

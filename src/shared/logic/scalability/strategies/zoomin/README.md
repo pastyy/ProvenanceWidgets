@@ -5,6 +5,14 @@
 Sliders support `interactions`, `values`, and `interactions-values` dimensions
 through [Chart.js](../../../../../widgets/Chart.js) and its brush helpers.
 
+Slider temporal value axes adapt tick density to their measured plot width and
+recompute it when the component is resized. Configured `tickStep`/`ticksArray`
+remain the candidate ticks, but crowded ticks are omitted while domain endpoints
+are retained. The selected-value axis and two-dimensional derived view also use
+width-dependent tick spacing; this does not change value snapping or provenance.
+The two-dimensional derived view labels only integers inside the selected value
+domain; fractional selection boundaries and plotted values remain unchanged.
+
 In Slider time mode, the vertical history brush shows elapsed seconds from the
 start of the full history, with regular time ticks between its endpoints. The
 blue selected-range axis uses the same time origin and shows the selected elapsed
