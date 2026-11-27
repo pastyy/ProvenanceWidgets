@@ -31,8 +31,8 @@ export function timeSmoothView({
     const inactive = { active: false, method: config.method.type, samples: [] };
     if (!config.enabled) return inactive;
 
-    const triggerRecords = triggerRecords(entries);
-    if (!shouldSmooth(triggerRecords, config.trigger)) return inactive;
+    const records = triggerRecords(entries);
+    if (!shouldSmooth(records, config.trigger)) return inactive;
 
     const series = timeSeries({ entries, mode, range });
     const smooth = timeMethods[config.method.type];
