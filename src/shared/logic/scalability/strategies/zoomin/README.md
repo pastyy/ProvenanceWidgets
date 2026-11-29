@@ -19,6 +19,21 @@ blue selected-range axis uses the same time origin and shows the selected elapse
 seconds rather than interaction sequence numbers. Irregularly spaced timestamps
 retain their time-proportional positions. Interaction mode keeps interaction ticks.
 
+Manual time selections retain their continuous time boundaries instead of
+snapping to record positions, including ranges containing only one record or no
+records. Sampling updates preserve historical time bounds; a selection ending at
+the latest time follows now while retaining its elapsed-time duration, including
+idle sampling updates that replace the last sample without adding a record. A
+selected duration of 10 seconds always shows `[now - 10 seconds, now]`, even
+without further user interactions.
+The selected-range axis and plotted points use those same boundaries. Programmatic
+brush synchronization does not emit another user interaction.
+
+All zoom-in time axes label only whole seconds within the displayed time domain.
+Fractional selection boundaries and plotted timestamps remain exact rather than
+being rounded to match the labels. A domain containing no whole second has no
+time ticks.
+
 ## Categorical selection widgets
 
 CheckboxGroup, RadioGroup, SingleSelectDropdown, and MultiSelectDropdown use

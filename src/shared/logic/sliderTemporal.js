@@ -1,4 +1,4 @@
-import { ticks } from "d3";
+import { scaleLinear, ticks } from "d3";
 
 const clamp = (value, min, max) =>
     Math.min(max, Math.max(min, value));
@@ -47,8 +47,14 @@ export const brushSelectionToIndexRange = (
     return [start, end];
 };
 
-export const filterTemporalEntries = (entries, range) => {
+export const filterTemporalEntries = (entries, range, timeRange = null) => {
     if (!Array.isArray(entries)) return [];
+    if (timeRange) {
+        return entries.filter(entry => {
+            const timestamp = getEntryTimestamp(entry);
+            return timestamp >= timeRange[0] && timestamp <= timeRange[1];
+        });
+    }
     if (!range) return entries;
     const [start, end] = range;
     return entries.slice(start, end + 1);
@@ -96,17 +102,16 @@ export const brushSelectionToPositionRange = (
 };
 
 const getEntryRecord = entry => entry?.[1]?.[0];
+const getEntryTimestamp = entry => {
+    const record = getEntryRecord(entry);
+    return new Date(record?.time ?? record?.select?.time).getTime();
+};
 
-export const getTemporalTimeDomain = (entries, range = null) => {
+export const getTemporalTimeExtent = (entries, range = null) => {
     if (!Array.isArray(entries) || entries.length === 0) return null;
-    const timestamps = entries.map(entry => {
-        const record = getEntryRecord(entry);
-        return new Date(record?.time ?? record?.select?.time).getTime();
-    });
+    const timestamps = entries.map(getEntryTimestamp);
     if (timestamps.some(timestamp => !Number.isFinite(timestamp))) return null;
 
-    let origin = Infinity;
-    for (const timestamp of timestamps) origin = Math.min(origin, timestamp);
     const visible = range ? timestamps.slice(range[0], range[1] + 1) : timestamps;
     if (visible.length === 0) return null;
     let start = Infinity;
@@ -115,17 +120,48 @@ export const getTemporalTimeDomain = (entries, range = null) => {
         start = Math.min(start, timestamp);
         end = Math.max(end, timestamp);
     }
-    return [(start - origin) / 1000, (end - origin) / 1000];
+    return [start, end];
+};
+
+export const getTemporalTimeDomain = (entries, range = null, timeRange = null) => {
+    const fullExtent = getTemporalTimeExtent(entries);
+    const extent = timeRange ?? getTemporalTimeExtent(entries, range);
+    if (!fullExtent || !extent) return null;
+    return extent.map(timestamp => (timestamp - fullExtent[0]) / 1000);
+};
+
+const temporalTimeScale = (domain, height) => scaleLinear()
+    .domain(domain)
+    .range([8, Math.max(8, height - 8)])
+    .clamp(true);
+
+export const brushSelectionToTimeRange = (selection, domain, height) => {
+    if (!selection || !domain || !(domain[1] > domain[0])) return null;
+    const scale = temporalTimeScale(domain, height);
+    return [Math.min(...selection), Math.max(...selection)].map(scale.invert);
+};
+
+export const timeRangeToBrushSelection = (range, domain, height) => {
+    if (!range || !domain || !(domain[1] > domain[0])) return null;
+    return range.map(temporalTimeScale(domain, height));
+};
+
+export const buildTemporalTimeTickValues = (domain, pixelLength) => {
+    if (!domain || !domain.every(Number.isFinite)) return [];
+    const start = Math.ceil(domain[0]);
+    const end = Math.floor(domain[1]);
+    if (start > end) return [];
+    return [...new Set([
+        start,
+        ...ticks(start, end, Math.max(2, Math.floor(pixelLength / 55))),
+        end,
+    ])].filter(Number.isInteger);
 };
 
 export const buildTemporalTimeTicks = (domain, height) => {
+    const values = buildTemporalTimeTickValues(domain, height);
     if (!domain) return [];
     const [start, end] = domain;
-    const values = [...new Set([
-        start,
-        ...ticks(start, end, Math.max(2, Math.floor(height / 55))),
-        end,
-    ])];
     return values.map(value => ({
         value,
         position: end > start
@@ -137,9 +173,14 @@ export const buildTemporalTimeTicks = (domain, height) => {
 export const getTemporalYPositions = (
     entries,
     mode,
-    height
+    height,
+    timeRange = null
 ) => {
     if (!Array.isArray(entries) || entries.length === 0) return [];
+    if (mode === "time" && timeRange && timeRange[1] > timeRange[0]) {
+        const scale = temporalTimeScale(timeRange, height);
+        return entries.map(entry => scale(getEntryTimestamp(entry)));
+    }
     if (entries.length === 1) return [height / 2];
 
     const padding = 8;

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { brushX, select, ticks } from "d3";
 import useElementSize from "../hooks/useElementSize.js";
 import { styleZoomBrush } from "./brushAppearance.js";
+import { buildTemporalTimeTickValues } from "../logic/sliderTemporal.js";
 
 /** Horizontal counterpart of the sliders' drag-to-zoom interaction brush. */
 export default function TimeZoomBrush({ id, label, mode, domain, value, onChange, onCommit }) {
@@ -11,8 +12,10 @@ export default function TimeZoomBrush({ id, label, mode, domain, value, onChange
     live.current = { value, onChange, onCommit };
     const instance = useRef(null);
     const [min, max] = domain;
-    const tickValues = [...new Set([min, ...ticks(min, max, Math.max(2, Math.floor(width / 55))), max])]
-        .filter(value => mode === "time" || Number.isInteger(value));
+    const tickValues = mode === "time"
+        ? buildTemporalTimeTickValues(domain, width)
+        : [...new Set([min, ...ticks(min, max, Math.max(2, Math.floor(width / 55))), max])]
+            .filter(Number.isInteger);
 
     useEffect(() => {
         if (!brushRef.current || width <= 0) return undefined;
@@ -54,7 +57,7 @@ export default function TimeZoomBrush({ id, label, mode, domain, value, onChange
                     {tickValues.map(tick => (
                         <g key={tick} transform={`translate(${max > min ? (tick - min) / (max - min) * width : 0},8)`}>
                             <line y2="8" stroke="#6c757d" />
-                            <text y="25" textAnchor="middle" fill="#6c757d" fontSize="10">{mode === "time" ? `${Number(tick.toFixed(2))}s` : tick}</text>
+                            <text y="25" textAnchor="middle" fill="#6c757d" fontSize="10">{mode === "time" ? `${tick}s` : tick}</text>
                         </g>
                     ))}
                     <text x="50%" y="62" textAnchor="middle" fill="#6c757d" fontSize="11">

@@ -47,16 +47,15 @@ export default function CheckZoomAxis({ id, elementRef, domain, mode, panel = fa
                         domain={domain}
                         orientation="horizontal"
                         axisKind="interactions"
-                        integerTicks={mode !== "time"}
+                        integerTicks
                         pixelLength={layout.width}
                         guideHeight={layout.guideHeight}
                         minTickSpacing={mode === "time" ? 48 : Math.max(24, String(Math.floor(domain[1])).length * 7 + 10)}
                         horizontalInset={0}
                         rightInset={0}
-                        step={mode === "time" ? Math.max((domain[1] - domain[0]) / 6, 0.001) : 1}
                         theme="light"
                         label={mode === "time" ? "Selected time range" : "Selected interaction range"}
-                        formatTick={value => `${Number(Number(value).toFixed(2))}${mode === "time" ? "s" : ""}`}
+                        formatTick={value => `${value}${mode === "time" ? "s" : ""}`}
                     />
                 </div>
             )}
