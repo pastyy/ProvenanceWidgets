@@ -1156,19 +1156,25 @@ const Chart = ({
         const temporalPlotHeight = brushEnabled
             ? TEMPORAL_BRUSH_HEIGHT
             : TEMPORAL_SLIDER_HEIGHT;
+        const clippedTimeRange = clipping.enabled && (chartData.mode ?? mode) === "time"
+            ? [clipping.startTime, clipping.latest]
+            : null;
         const temporalYPositions = getTemporalYPositions(
             sortedEntries,
             chartData.mode ?? mode,
             temporalPlotHeight,
-            brushEnabled ? selectedTimeRange : null
+            clippedTimeRange ?? (brushEnabled ? selectedTimeRange : null)
         );
         const brushYPositions = getTemporalYPositions(
             allSortedEntries,
             chartData.mode ?? mode,
-            temporalPlotHeight
+            temporalPlotHeight,
+            clippedTimeRange
         );
         const temporalTimeDomain = (chartData.mode ?? mode) === "time"
-            ? getTemporalTimeDomain(allSortedEntries)
+            ? clipping.enabled
+                ? [clipping.start, clipping.end]
+                : getTemporalTimeDomain(allSortedEntries)
             : null;
         const allInputTextEntries = chartData.inputTextEntries ?? [];
         const inputTextBrushEnabled =
