@@ -20,3 +20,9 @@
 `Rectangle2D.js` is an internal two-dimensional brush helper used by `Chart.js`.
 Public export spellings are defined in [src/index.ts](../index.ts), including
 `Singleslider`, `Rangeslider`, and `Radiobutton`; filenames are not export names.
+
+Aggregate/temporal view selection changes only through the provenance toggle
+button, not outside clicks or loss of focus. Dropdown and multiselect panels
+can close independently and retain their selected view when reopened. Switching
+back to aggregate does not close an already open dropdown panel. Other temporal
+panels, including SuperProvenance, stay open until their toggle is clicked again.

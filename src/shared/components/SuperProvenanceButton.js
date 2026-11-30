@@ -14,7 +14,7 @@ import {
 } from '../logic/superProvenanceData.js';
 
 const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush }) => {
-    const [open, setOpen] = useState()
+    const [open, setOpen] = useState(false);
     const [registeredComponents] = useProvenance()
     const [widgetColors] = useWidgetColors()
     const { registrations } = useWidgetRegistry();
@@ -23,7 +23,6 @@ const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush }) => {
     const [dropdownWidth, setDropdownWidth] = useState(0)
     const [dropdownLeft, setDropdownLeft] = useState(0)
     const buttonRef = useRef(null);
-    const dropdownRef = useRef(null);
 
     const handleInteractionClick = (clickedInteraction) => {
         if (!prov || !prov.registeredWidgets || !registeredComponents) return;
@@ -136,21 +135,6 @@ const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush }) => {
         [prov, registeredComponents]
     );
 
-    const handleClickOutside = (event) => {
-        if (buttonRef.current && !buttonRef.current.contains(event.target) &&
-            dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-            setOpen(false);
-        }
-    };
-
-    useEffect(() => {
-        document.addEventListener('mousedown', handleClickOutside);
-
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
-        };
-    }, []);
-
     useEffect(() => {
         if (open) {
             const updateDimensions = () => {
@@ -225,7 +209,6 @@ const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush }) => {
             </div>
             {open && (
                 <div
-                    ref={dropdownRef}
                     style={{
                         position: 'absolute',
                         left: dropdownLeft > 0 ? `${dropdownLeft}px` : 0,

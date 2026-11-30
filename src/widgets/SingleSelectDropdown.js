@@ -559,8 +559,6 @@ const SingleSelectDropdown = (props) => {
             setShowTimeline(open);
             if (open) {
                 dropdownRef.current?.show?.();
-            } else {
-                dropdownRef.current?.hide?.();
             }
         };
         window.addEventListener(
@@ -727,17 +725,6 @@ const SingleSelectDropdown = (props) => {
                     }));
                     primeProps.onHide?.(event);
                     dropdownProps.onHide?.(event);
-                    if (showTimeline) {
-                        window.dispatchEvent(new CustomEvent(
-                            "provenance-dropdown-visibility",
-                            {
-                                detail: {
-                                    target: id,
-                                    open: false,
-                                },
-                            }
-                        ));
-                    }
                 }}
                 onFilter={event => {
                     primeProps.onFilter?.(event);
