@@ -495,10 +495,7 @@ const Chart = ({
         enabled: rectangleConfigured,
         geometryRef: rectangleGeometryRef,
     });
-    const previousTemporalEntryCountRef = useRef(0);
-    const previousTemporalTimeExtentRef = useRef(null);
-    const autoZoomTriggeredRef = useRef(false);
-    const lastTemporalMetricRef = useRef(null);
+    const [temporalHistory, setTemporalHistory] = useState(null);
     const handleBrushRangeChange = useCallback(
         (range, timeRange = null) => {
             clearRectangleSelection();
@@ -535,16 +532,8 @@ const Chart = ({
     );
 
     useEffect(() => {
-        setBrushRange(null);
-        setBrushTimeRange(null);
-        setValueBrushRange(null);
         clearRectangleSelection();
-        setBrushSyncRevision(revision => revision + 1);
-        previousTemporalEntryCountRef.current = 0;
-        previousTemporalTimeExtentRef.current = null;
-        lastTemporalMetricRef.current = null;
-        autoZoomTriggeredRef.current = false;
-    }, [clearRectangleSelection, mode, target, temporalBrush, temporalZoomKey]);
+    }, [brushSyncRevision, clearRectangleSelection]);
 
     useEffect(() => {
         const element = valueBrushContainerRef.current;
@@ -972,15 +961,15 @@ const Chart = ({
         temporalBrush: normalizeTemporalBrush(temporalBrush),
     }), [chartData, temporalBrush, temporalZoom]);
 
-    useEffect(() => {
-        setBrushRange(null);
-        setBrushTimeRange(null);
-        setValueBrushRange(null);
-        clearRectangleSelection();
-        setBrushSyncRevision(revision => revision + 1);
-    }, [clipping.resetKey, clearRectangleSelection]);
-
-    useEffect(() => {
+    const temporalHistoryKey = JSON.stringify([
+        target, mode, temporalBrush, temporalZoomKey, clipping.resetKey,
+    ]);
+    if (
+        temporalHistory?.chartData !== chartData ||
+        temporalHistory?.key !== temporalHistoryKey
+    ) {
+        const configurationReset = temporalHistory?.key !== temporalHistoryKey;
+        const previousHistory = configurationReset ? null : temporalHistory;
         const isTemporalSlider = chartData?.isCheckboxGroup && (
             chartData.isSingleSlider || chartData.isRangeSlider
         );
@@ -998,9 +987,9 @@ const Chart = ({
             ? inputTextZoom.triggerEntries
             : getRecordZoomTriggerEntries(entries, temporalZoom.trigger.type);
         const entryCount = isTemporalRecordChart ? entries.length : 0;
-        const previousEntryCount = previousTemporalEntryCountRef.current;
+        const previousEntryCount = previousHistory?.entryCount ?? 0;
         const timeExtent = mode === "time" ? getTemporalTimeExtent(entries) : null;
-        const previousTimeExtent = previousTemporalTimeExtentRef.current;
+        const previousTimeExtent = previousHistory?.timeExtent;
         const timeAdvanced = timeExtent && previousTimeExtent &&
             timeExtent[1] > previousTimeExtent[1];
         const historyReset = entryCount < previousEntryCount;
@@ -1013,7 +1002,7 @@ const Chart = ({
             trigger: temporalZoom.trigger,
             previousMetric: historyReset
                 ? 0
-                : lastTemporalMetricRef.current,
+                : previousHistory?.metric,
             enabled: isTemporalInputText
                 ? inputTextZoom.enabled && temporalZoom.visibility !== "off"
                 : isTemporalSlider && normalizeTemporalBrush(temporalBrush) &&
@@ -1021,76 +1010,60 @@ const Chart = ({
                     temporalZoom.modes.includes("interactions"),
             alreadyAutoZoomed: historyReset
                 ? false
-                : autoZoomTriggeredRef.current,
+                : previousHistory?.autoZoomed,
         });
 
-        if (historyReset) {
-            setBrushRange(null);
-            setBrushTimeRange(null);
-            clearRectangleSelection();
-            autoZoomTriggeredRef.current = false;
-            lastTemporalMetricRef.current = null;
-        }
+        let nextBrushRange = configurationReset || historyReset ? null : brushRange;
+        let nextBrushTimeRange = configurationReset || historyReset ? null : brushTimeRange;
 
         if (shouldAutoZoom) {
-            autoZoomTriggeredRef.current = true;
             const autoRange = getRecordAutoZoomRange(entries, temporalZoom.trigger);
-            setBrushRange(autoRange);
-            setBrushTimeRange(mode === "time"
+            nextBrushRange = autoRange;
+            nextBrushTimeRange = mode === "time"
                 ? getTemporalTimeExtent(entries, autoRange)
-                : null);
-            setBrushSyncRevision(revision => revision + 1);
-        } else if (historyReset) {
-            setBrushSyncRevision(revision => revision + 1);
-        } else if (entryCount > previousEntryCount || timeAdvanced) {
-            clearRectangleSelection();
-            setBrushTimeRange(currentRange => {
-                if (!currentRange || !previousTimeExtent || !timeExtent ||
-                    currentRange[1] < previousTimeExtent[1]) return currentRange;
-                const duration = currentRange[1] - currentRange[0];
-                return [Math.max(timeExtent[0], timeExtent[1] - duration), timeExtent[1]];
-            });
-            setBrushRange(currentRange => {
-                if (
-                    !Array.isArray(currentRange) ||
-                    currentRange.length !== 2 ||
-                    previousEntryCount <= 0 ||
-                    entryCount <= previousEntryCount
-                ) {
-                    return currentRange;
-                }
-
-                // Keep a window that was anchored at "now" anchored to the
-                // new latest interaction without growing its interaction
-                // count. A window ending earlier remains a fixed historical
-                // slice.
-                const wasAnchoredAtEnd =
-                    currentRange[1] >= previousEntryCount - 1;
-                if (!wasAnchoredAtEnd) return currentRange;
-
-                const windowSpan = Math.max(
-                    0,
-                    currentRange[1] - currentRange[0]
-                );
+                : null;
+        } else if (!historyReset && (entryCount > previousEntryCount || timeAdvanced)) {
+            if (
+                nextBrushTimeRange && previousTimeExtent && timeExtent &&
+                nextBrushTimeRange[1] >= previousTimeExtent[1]
+            ) {
+                const duration = nextBrushTimeRange[1] - nextBrushTimeRange[0];
+                nextBrushTimeRange = [
+                    Math.max(timeExtent[0], timeExtent[1] - duration), timeExtent[1],
+                ];
+            }
+            if (
+                Array.isArray(nextBrushRange) && nextBrushRange.length === 2 &&
+                previousEntryCount > 0 && entryCount > previousEntryCount &&
+                nextBrushRange[1] >= previousEntryCount - 1
+            ) {
+                const windowSpan = Math.max(0, nextBrushRange[1] - nextBrushRange[0]);
                 const nextEnd = entryCount - 1;
                 const nextStart = Math.max(0, nextEnd - windowSpan);
-                return [nextStart, nextEnd];
-            });
+                nextBrushRange = [nextStart, nextEnd];
+            }
+        }
+
+        setBrushRange(nextBrushRange);
+        setBrushTimeRange(nextBrushTimeRange);
+        if (configurationReset) setValueBrushRange(null);
+        if (
+            configurationReset || historyReset || shouldAutoZoom ||
+            entryCount > previousEntryCount || timeAdvanced
+        ) {
             setBrushSyncRevision(revision => revision + 1);
         }
 
-        previousTemporalEntryCountRef.current = entryCount;
-        previousTemporalTimeExtentRef.current = timeExtent;
-        lastTemporalMetricRef.current = currentMetric;
-    }, [
-        chartData,
-        clearRectangleSelection,
-        inputTextZoom,
-        mode,
-        temporalBrush,
-        temporalZoom,
-        temporalZoomKey,
-    ]);
+        setTemporalHistory({
+            key: temporalHistoryKey,
+            chartData,
+            entryCount,
+            timeExtent,
+            metric: currentMetric,
+            autoZoomed: shouldAutoZoom || (!historyReset && previousHistory?.autoZoomed === true),
+        });
+        return null;
+    }
 
     if (!chartData) return null;
 

@@ -5,6 +5,12 @@
 Sliders support `interactions`, `values`, and `interactions-values` dimensions
 through [Chart.js](../../../../../widgets/Chart.js) and its brush helpers.
 
+Automatic interaction/time selections are resolved before plot geometry and marks
+are generated. Opening or reopening a Slider with an already-triggered auto-zoom
+renders only the selected rows, without first mounting the full history. History
+and configuration changes also reconcile the selection before rendering. Full
+history data is still used to calculate the trigger, domain, and overview brush.
+
 Slider temporal value axes adapt tick density to their measured plot width and
 recompute it when the component is resized. Configured `tickStep`/`ticksArray`
 remain the candidate ticks, but crowded ticks are omitted while domain endpoints

@@ -26,3 +26,8 @@ button, not outside clicks or loss of focus. Dropdown and multiselect panels
 can close independently and retain their selected view when reopened. Switching
 back to aggregate does not close an already open dropdown panel. Other temporal
 panels, including SuperProvenance, stay open until their toggle is clicked again.
+
+Slider temporal charts mount on first open and remain mounted while their panels
+are hidden. Closing and reopening preserves interaction/time brushes, value
+brushes, rectangle selections, and a manually cleared selection. Existing history
+and configuration reset rules still apply.

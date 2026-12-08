@@ -72,6 +72,7 @@ const Rangeslider = (props) => {
         notifyWidget,
     } = useWidgetRegistry();
     const [isDropdownVisible, setDropdownVisible] = useState(false);
+    const [hasOpenedTemporalView, setHasOpenedTemporalView] = useState(false);
     const [measureContainer, { width: containerWidth }] =
         useElementSize();
     const elementRef = useRef(null);
@@ -304,6 +305,7 @@ const Rangeslider = (props) => {
     useEffect(() => {
         const handleToggle = event => {
             if (event.detail?.target !== props.id) return;
+            if (event.detail.open) setHasOpenedTemporalView(true);
             setDropdownVisible(Boolean(event.detail.open));
         };
         window.addEventListener(
@@ -472,8 +474,10 @@ const Rangeslider = (props) => {
             </div>}
             </SliderAggregateViewport>
 
-            {visualize && isDropdownVisible && (
+            {visualize && hasOpenedTemporalView && (
                 <div
+                     hidden={!isDropdownVisible}
+                     data-provenance-temporal-panel={props.id}
                      style={{
                          position: "absolute",
                          top: "100%",
