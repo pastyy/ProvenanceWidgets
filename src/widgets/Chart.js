@@ -102,7 +102,14 @@ const TemporalBrush = ({
     const timestampDomainKey = timestampDomain?.join(",");
 
     useEffect(() => {
-        if (!interactive || !brushRef.current || entryCount <= 1) return undefined;
+        if (!brushRef.current) return undefined;
+        if (!interactive || entryCount <= 1) {
+            const brushGroup = d3.select(brushRef.current);
+            brushGroup.on(".brush", null).selectAll("*").remove();
+            brushGroup.property("__brush", null);
+            brushInstanceRef.current = null;
+            return undefined;
+        }
 
         const updateRange = event => {
             const nextRange = brushSelectionToPositionRange(
@@ -152,7 +159,7 @@ const TemporalBrush = ({
         const brushGroup = d3.select(brushRef.current).call(brush);
         styleZoomBrush(brushGroup, "y");
         return () => {
-            d3.select(brushRef.current).on(".brush", null);
+            brushGroup.on(".brush", null);
             brushInstanceRef.current = null;
         };
     }, [
@@ -308,9 +315,14 @@ const TemporalValueBrush = ({
         : [];
 
     useEffect(() => {
-        if (!interactive || !brushRef.current || !Number.isFinite(width) || width <= 0) {
+        if (!brushRef.current) return undefined;
+        if (!interactive) {
+            const brushGroup = d3.select(brushRef.current);
+            brushGroup.on(".brush", null).selectAll("*").remove();
+            brushGroup.property("__brush", null);
             return undefined;
         }
+        if (!Number.isFinite(width) || width <= 0) return undefined;
 
         const updateRange = event => {
             const range = brushSelectionToValueRange(
@@ -357,7 +369,7 @@ const TemporalValueBrush = ({
         styleZoomBrush(brushGroup, "x");
 
         return () => {
-            d3.select(brushRef.current).on(".brush", null);
+            brushGroup.on(".brush", null);
         };
     }, [
         height,

@@ -11,6 +11,11 @@ renders only the selected rows, without first mounting the full history. History
 and configuration changes also reconcile the selection before rendering. Full
 history data is still used to calculate the trigger, domain, and overview brush.
 
+Switching away from `zoom_in` or disabling a brush removes its selection, overlay,
+handles, and D3 state. Re-enabling starts from the current zoom configuration,
+without restoring a stale selection. Merely hiding the temporal panel preserves
+its selection.
+
 Slider temporal value axes adapt tick density to their measured plot width and
 recompute it when the component is resized. Configured `tickStep`/`ticksArray`
 remain the candidate ticks, but crowded ticks are omitted while domain endpoints
