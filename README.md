@@ -19,6 +19,33 @@ Scalability options help keep longer histories readable through zooming, clippin
 smoothing, and scrollable views, with support varying by widget. See the
 [scalability guide](./src/shared/logic/scalability/DEVELOPMENT.md) for details.
 
+## Cross-widget Linked Focus
+
+Enable linked focus for a group of React widgets with their shared provider:
+
+```jsx
+<ProvenanceProvider linkedFocus>
+  <Singleslider id="amount" />
+  <InputText id="search" />
+  <SuperProvenanceWidget id="overview" components={["amount", "search"]} />
+</ProvenanceProvider>
+```
+
+Linked focus defaults to off. Manually zooming or brushing a temporal history
+highlights the same absolute time window directly on the other widgets’ blue
+temporal brush axes, including Super history. The highlight does not cover chart
+contents, move brush handles, or change their mode, zoom, values, or provenance. In interaction
+mode, the selected interactions' first and last timestamps define the window;
+each target maps that window to its own interaction positions. Targets without
+matching interactions show no interaction highlight.
+
+Highlights update while dragging. Two-dimensional slider brushes share only their
+temporal extent, not their value filter; value-only brushes and automatic zoom do
+not publish focus. Resetting the source selection or unmounting the source clears
+focus. Closing a temporal panel preserves focus, and reopening another panel
+shows the current highlight. Each provider is isolated; independent Web Components
+do not share focus.
+
 ## Development
 
 Run commands from the repository root:
