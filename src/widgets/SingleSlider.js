@@ -29,6 +29,7 @@ import SingleSliderBars from "../shared/components/SingleSliderBars.js";
 import SliderAggregateBins from "../shared/components/SliderAggregateBins.js";
 import SliderAggregateViewport from "../shared/components/SliderAggregateViewport.js";
 import { binSliderHistory } from "../shared/logic/scalability/strategies/smoothing/blur.js";
+import { blurDefaults, withDefaultScalabilityView } from "../shared/logic/scalability/strategies/smoothing/blurDefaults.js";
 import {
     formatAggregateTooltip,
     getTooltipAnchorProps,
@@ -54,6 +55,9 @@ const callValueCallbacks = (props, value, event) => {
  */
 const Singleslider = (props) => {
     const options = props.options ?? {};
+    const scalability = useMemo(() => withDefaultScalabilityView(
+        props.scalability, "aggregate_view", blurDefaults.singleSliderAggregate
+    ), [props.scalability]);
     const min = props.min ?? options.floor ?? 0;
     const max = props.max ?? options.ceil ?? 100;
     const step = props.step ?? options.step ?? 1;
@@ -121,11 +125,11 @@ const Singleslider = (props) => {
         records: serializedProvenance.data,
         provenance: strategy,
         strategyFactory,
-        scalability: props.scalability,
+        scalability,
         width: containerWidth,
         mode: provenanceMode,
-    }), [serializedProvenance, strategy, strategyFactory, props.scalability, containerWidth, provenanceMode]);
-    const aggregateView = props.scalability?.aggregate_view;
+    }), [serializedProvenance, strategy, strategyFactory, scalability, containerWidth, provenanceMode]);
+    const aggregateView = scalability?.aggregate_view;
     const blur = aggregateView?.strategy === "smoothing"
         ? aggregateView.smoothing_options?.blur : undefined;
     const usesBlur = Number.isFinite(blur) && blur >= 0;
@@ -135,18 +139,18 @@ const Singleslider = (props) => {
         return { bins: binSliderHistory(interactions, { min, max, blur }), total: interactions.length };
     }, [usesBlur, blur, min, max, serializedProvenance.data]);
     const smoothingSamples = useMemo(() => usesBlur ? [] : resolveSliderAggregateSmoothing({
-        scalability: props.scalability,
+        scalability,
         records: serializedProvenance.data,
         provenance: aggregateProvenance,
         min, max, step,
-    }), [usesBlur, serializedProvenance, aggregateProvenance, props.scalability, min, max, step]);
+    }), [usesBlur, serializedProvenance, aggregateProvenance, scalability, min, max, step]);
     const smoothingActive = smoothingSamples.length > 0;
     const {
         message: clippingMessage,
         revision: clippingRevision,
     } = useClippingBadge({
         records: serializedProvenance.data,
-        scalability: props.scalability,
+        scalability,
         width: containerWidth,
         mode: provenanceMode,
         showTimeline: isDropdownVisible,
@@ -344,7 +348,7 @@ const Singleslider = (props) => {
             }}
         >
             <SliderAggregateViewport
-                scalability={props.scalability}
+                scalability={scalability}
                 min={min}
                 max={max}
                 width={containerWidth}
@@ -386,7 +390,7 @@ const Singleslider = (props) => {
                             ) : <SingleSliderBars
                                 provenance={aggregateProvenance}
                                 smoothingSamples={smoothingSamples}
-                                smoothingMethod={props.scalability?.aggregate_view?.smoothing_options?.method?.type}
+                                smoothingMethod={aggregateView?.smoothing_options?.method?.type}
                                 smoothingGradientKey={`${props.id}-single`}
                                 orientationScheme={interpolateOranges}
                                 barKeys={barKeys}
@@ -553,7 +557,7 @@ const Singleslider = (props) => {
                         provenance={serializedProvenance}
                         mode={provenanceMode}
                         temporalBrush={temporalBrush}
-                        scalability={props.scalability}
+                        scalability={scalability}
                         sliderStep={step}
                         sliderShowTicks={showTicks}
                         sliderTickStep={tickStep}

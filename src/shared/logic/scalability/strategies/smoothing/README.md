@@ -16,6 +16,11 @@
 Both options affect display only. Try them from the repository root with
 `node playground/blur-smoothing/serve.mjs`.
 
+On the blur branch, [blurDefaults.js](./blurDefaults.js) supplies a bin width
+of 5 for SingleSlider and an episode threshold of 3 for CheckboxGroup when
+the corresponding view is omitted. Explicit view configurations take
+precedence. Rebuild PW after changing these defaults in a linked checkout.
+
 ## Numerical curves
 
 [Source layout](../../../../../README.md)

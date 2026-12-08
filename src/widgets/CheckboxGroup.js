@@ -35,6 +35,7 @@ import {
 } from "../shared/logic/checkboxGroupValue.js";
 import { getSelectionTimeDomain } from "../shared/logic/selectionTimeline.js";
 import { checkboxEpisodeValue } from "../shared/logic/scalability/strategies/smoothing/blur.js";
+import { blurDefaults, withDefaultScalabilityView } from "../shared/logic/scalability/strategies/smoothing/blurDefaults.js";
 import { resolveTemporalBrushEnabled } from "../shared/logic/sliderTemporal.js";
 import TemporalRangeSlider from "../shared/components/TemporalRangeSlider.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
@@ -199,7 +200,10 @@ const CheckboxGroup = (props) => {
             props.onProvenanceChange ?? props.provenanceChange,
         strategyFactory,
     });
-    const temporalView = props.scalability?.temporal_view;
+    const scalability = useMemo(() => withDefaultScalabilityView(
+        props.scalability, "temporal_view", blurDefaults.checkboxGroupTemporal
+    ), [props.scalability]);
+    const temporalView = scalability?.temporal_view;
     const smoothing = temporalView?.strategy === "smoothing";
     const smoothingBlurRadius = temporalView?.smoothing_options?.blur_radius;
     const episodeThreshold = smoothing ? temporalView.smoothing_options?.threshold : undefined;
@@ -211,7 +215,7 @@ const CheckboxGroup = (props) => {
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "checkbox-group",
-        scalability: props.scalability,
+        scalability,
         mode: provenanceMode,
         provenance: strategy,
         records: serializedProvenance.data,
@@ -219,7 +223,7 @@ const CheckboxGroup = (props) => {
         elementRef,
     });
     const { message: clippingMessage, revision: clippingRevision } = useClippingBadge({
-        records: serializedProvenance.data, scalability: props.scalability,
+        records: serializedProvenance.data, scalability,
         width: clipping.width, mode: provenanceMode, showTimeline,
     });
     const [selection, setSelection] = useState(
