@@ -6,7 +6,6 @@ import { useCheckboxGroup } from "../shared/contexts/CheckboxGroupContext.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import TimelineVis from "./TimelineVis.js";
-import { checkboxEpisodeRecords } from "../shared/logic/scalability/strategies/smoothing/blur.js";
 import DropdownBarLabel from "../shared/components/DropdownBarLabel.js";
 import {
     formatAggregateTooltip,
@@ -17,6 +16,7 @@ import {
 } from "../shared/logic/provenanceTooltip.js";
 import {
     buildClippedSelectionBars,
+    checkboxEpisodeRecords,
     findClippedSelectionBar,
 } from "../shared/logic/scalability/index.js";
 

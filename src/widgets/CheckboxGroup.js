@@ -34,8 +34,12 @@ import {
     restoreCheckboxGroupTemporalValue,
 } from "../shared/logic/checkboxGroupValue.js";
 import { getSelectionTimeDomain } from "../shared/logic/selectionTimeline.js";
-import { checkboxEpisodeValue } from "../shared/logic/scalability/strategies/smoothing/blur.js";
-import { blurDefaults, withDefaultScalabilityView } from "../shared/logic/scalability/strategies/smoothing/blurDefaults.js";
+import {
+    blurDefaults,
+    checkboxEpisodeValue,
+    resolveCheckboxTemporalBlur,
+    withDefaultScalabilityView,
+} from "../shared/logic/scalability/index.js";
 import { resolveTemporalBrushEnabled } from "../shared/logic/sliderTemporal.js";
 import TemporalRangeSlider from "../shared/components/TemporalRangeSlider.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
@@ -206,9 +210,9 @@ const CheckboxGroup = (props) => {
     const temporalView = scalability?.temporal_view;
     const smoothing = temporalView?.strategy === "smoothing";
     const smoothingBlurRadius = temporalView?.smoothing_options?.blur_radius;
-    const episodeThreshold = smoothing ? temporalView.smoothing_options?.threshold : undefined;
+    const episodeThreshold = resolveCheckboxTemporalBlur(scalability);
     const episodeHistory = useMemo(() => (
-        Number.isFinite(episodeThreshold) && episodeThreshold >= 1
+        episodeThreshold !== null
             ? serializedProvenance.data.filter(record => record.kind === "interaction")
             : null
     ), [episodeThreshold, serializedProvenance.data]);
@@ -583,7 +587,7 @@ const CheckboxGroup = (props) => {
             timeDomain: clipping.timeDomain ?? timeDomain,
             brushRange: clipping.brushRange,
             clipping: clipping.enabled,
-            smoothing: smoothing && !episodeHistory,
+            smoothing,
             smoothingBlurRadius,
             episodeHistory,
             episodeThreshold,

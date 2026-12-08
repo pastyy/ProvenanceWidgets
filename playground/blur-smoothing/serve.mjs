@@ -12,7 +12,7 @@ const build = await context({
 });
 const port = Number(process.env.PW_BLUR_PORT ?? 5191);
 const server = await build.serve({ servedir: directory, host: "127.0.0.1", port });
-console.log(`Blur smoothing playground: http://127.0.0.1:${server.port}/`);
+console.log(`Blur strategy playground: http://127.0.0.1:${server.port}/`);
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
     process.once(signal, async () => {

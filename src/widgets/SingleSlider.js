@@ -20,16 +20,18 @@ import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import { generateRange } from "../shared/logic/valueMath.js";
 import Chart from "./Chart.js";
 import {
+    binSliderHistory,
+    blurDefaults,
     resolveRecordAggregateView,
+    resolveSliderAggregateBlur,
     resolveSliderAggregateSmoothing,
+    withDefaultScalabilityView,
 } from "../shared/logic/scalability/index.js";
 import SliderTickMarks from "../shared/components/SliderTickMarks.js";
 import { shouldCommitSliderChange } from "../shared/logic/sliderInteraction.js";
 import SingleSliderBars from "../shared/components/SingleSliderBars.js";
 import SliderAggregateBins from "../shared/components/SliderAggregateBins.js";
 import SliderAggregateViewport from "../shared/components/SliderAggregateViewport.js";
-import { binSliderHistory } from "../shared/logic/scalability/strategies/smoothing/blur.js";
-import { blurDefaults, withDefaultScalabilityView } from "../shared/logic/scalability/strategies/smoothing/blurDefaults.js";
 import {
     formatAggregateTooltip,
     getTooltipAnchorProps,
@@ -130,20 +132,18 @@ const Singleslider = (props) => {
         mode: provenanceMode,
     }), [serializedProvenance, strategy, strategyFactory, scalability, containerWidth, provenanceMode]);
     const aggregateView = scalability?.aggregate_view;
-    const blur = aggregateView?.strategy === "smoothing"
-        ? aggregateView.smoothing_options?.blur : undefined;
-    const usesBlur = Number.isFinite(blur) && blur >= 0;
+    const blur = resolveSliderAggregateBlur(scalability);
     const blurredAggregate = useMemo(() => {
-        if (!usesBlur || blur === 0 || max <= min) return null;
+        if (!blur || max <= min) return null;
         const interactions = serializedProvenance.data.filter(record => record.kind === "interaction");
         return { bins: binSliderHistory(interactions, { min, max, blur }), total: interactions.length };
-    }, [usesBlur, blur, min, max, serializedProvenance.data]);
-    const smoothingSamples = useMemo(() => usesBlur ? [] : resolveSliderAggregateSmoothing({
+    }, [blur, min, max, serializedProvenance.data]);
+    const smoothingSamples = useMemo(() => resolveSliderAggregateSmoothing({
         scalability,
         records: serializedProvenance.data,
         provenance: aggregateProvenance,
         min, max, step,
-    }), [usesBlur, serializedProvenance, aggregateProvenance, scalability, min, max, step]);
+    }), [serializedProvenance, aggregateProvenance, scalability, min, max, step]);
     const smoothingActive = smoothingSamples.length > 0;
     const {
         message: clippingMessage,

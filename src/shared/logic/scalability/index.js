@@ -1,4 +1,5 @@
 // Strategy entry points preserve the shared scalability API.
+export * from "./strategies/blur/index.js";
 export * from "./strategies/clipping/index.js";
 export * from "./strategies/smoothing/index.js";
 export * from "./strategies/zoomin/index.js";

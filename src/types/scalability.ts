@@ -2,7 +2,8 @@ export type ScalabilityStrategy =
   | "none"
   | "zoom_in"
   | "clipping"
-  | "smoothing";
+  | "smoothing"
+  | "blur";
 
 export type TemporalScalabilityTriggerType =
   | "interaction"
@@ -128,10 +129,6 @@ export type ScalabilitySmoothingMethod =
  * units; temporal time mode uses elapsed seconds.
  */
 export interface ScalabilitySmoothingOptions {
-  /** SingleSlider aggregate bin width in slider units. Zero shows exact-value bars. */
-  blur?: number;
-  /** CheckboxGroup temporal maximum number of adjacent checked observations per bar. */
-  threshold?: number;
   /** Selection widgets: horizontal whole-track Gaussian standard deviation, in percent
    * of track width. Default 1.2; 0 disables blur. */
   blur_radius?: number;
@@ -145,6 +142,16 @@ export interface ScalabilitySmoothingOptions {
    * Both views count recorded interaction events, rather than aggregate item count.
    */
   trigger?: ScalabilityThresholdTrigger<ScalabilitySmoothingTriggerType>;
+}
+
+export interface AggregateBlurOptions {
+  /** SingleSlider bin width in slider units. Zero shows exact-value bars. */
+  blur?: number;
+}
+
+export interface TemporalBlurOptions {
+  /** CheckboxGroup maximum number of adjacent checked observations per bar. */
+  threshold?: number;
 }
 
 export interface ScalabilityWindowOptions {
@@ -163,19 +170,21 @@ export interface ScalabilityWindowOptions {
 }
 
 export interface TemporalViewScalability {
-  /** Defaults to zoom_in; none disables zoom, clipping, and smoothing. */
+  /** Defaults to zoom_in, or to the PW blur default for CheckboxGroup. */
   strategy?: ScalabilityStrategy;
   zoom_in_options?: TemporalZoomInOptions;
   clipping_options?: TemporalScalabilityClippingOptions;
   smoothing_options?: ScalabilitySmoothingOptions;
+  blur_options?: TemporalBlurOptions;
 }
 
 export interface AggregateViewScalability {
-  /** Defaults to none; aggregate zoom_in is not implemented. */
+  /** Defaults to none, or to the PW blur default for SingleSlider. */
   strategy?: ScalabilityStrategy;
   zoom_in_options?: AggregateScalabilityZoomInOptions;
   clipping_options?: AggregateScalabilityClippingOptions;
   smoothing_options?: ScalabilitySmoothingOptions;
+  blur_options?: AggregateBlurOptions;
   /** Applies to aggregate_view regardless of the selected strategy. */
   window_options?: ScalabilityWindowOptions;
 }

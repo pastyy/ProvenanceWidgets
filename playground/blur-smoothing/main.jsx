@@ -65,7 +65,7 @@ function App() {
     return (
         <>
             <header className="page-heading">
-                <h1>Blur smoothing</h1>
+                <h1>Blur strategy</h1>
                 <div className="recency-key" aria-label="Color indicates recency">
                     <span>Older</span>
                     <i style={{ background: `linear-gradient(90deg, ${interpolateOranges(0.2)}, ${interpolateOranges(0.75)})` }} />
@@ -94,7 +94,7 @@ function App() {
                         tickStep={20}
                         defaultValue={25}
                         provenance={sliderSeed}
-                        scalability={{ aggregate_view: { strategy: "smoothing", smoothing_options: { blur } } }}
+                        scalability={{ aggregate_view: { strategy: "blur", blur_options: { blur } } }}
                     />
                 </section>
 
@@ -117,7 +117,7 @@ function App() {
                         optionValue="value"
                         defaultSelected={[]}
                         provenance={selectionSeed}
-                        scalability={{ temporal_view: { strategy: "smoothing", smoothing_options: { threshold } } }}
+                        scalability={{ temporal_view: { strategy: "blur", blur_options: { threshold } } }}
                     />
                 </section>
             </div>
