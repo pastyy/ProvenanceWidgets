@@ -1,5 +1,23 @@
 # Slider Smoothing
 
+## Blur options
+
+- `SingleSlider` uses value bins when `aggregate_view.strategy` is
+  `"smoothing"` and `smoothing_options.blur` is set. The number is the bin
+  width in slider units. Zero shows the original exact-value bars. Each bin
+  counts its recorded interactions and uses the most recent one for color
+  and restoration.
+- `CheckboxGroup` uses checked episodes when `temporal_view.strategy` is
+  `"smoothing"` and `smoothing_options.threshold` is set. The number caps how
+  many consecutive checked interactions can share a segment on each option's
+  track. Unchecked intervals stay empty. Clicking a segment restores the
+  checkbox set at the indicated interaction or time.
+
+Both options affect display only. Try them from the repository root with
+`node playground/blur-smoothing/serve.mjs`.
+
+## Numerical curves
+
 [Source layout](../../../../../README.md)
 
 SingleSlider and RangeSlider support Savitzky-Golay, Gaussian, and B-spline

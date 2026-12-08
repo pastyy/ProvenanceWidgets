@@ -6,6 +6,7 @@ import { useCheckboxGroup } from "../shared/contexts/CheckboxGroupContext.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import TimelineVis from "./TimelineVis.js";
+import { checkboxEpisodeRecords } from "../shared/logic/scalability/strategies/smoothing/blur.js";
 import DropdownBarLabel from "../shared/components/DropdownBarLabel.js";
 import {
     formatAggregateTooltip,
@@ -78,6 +79,8 @@ const Checkbox = ({
         checkboxGroup?.showTimeline ?? false;
     const provenanceMode =
         checkboxGroup?.mode ?? "interaction";
+    const episodeHistory = checkboxGroup?.episodeHistory;
+    const episodeThreshold = checkboxGroup?.episodeThreshold;
     const timelineVersion =
         provenance?.domain?.get?.("index")?.[1] ?? 0;
     const timeVersion =
@@ -108,6 +111,12 @@ const Checkbox = ({
     ]);
 
     const timelineData = useMemo(() => {
+        if (showTimeline && hasProvenance && episodeHistory) {
+            return {
+                records: checkboxEpisodeRecords(episodeHistory, selected => valuesEqual(selected, value), episodeThreshold),
+                maxIndex: episodeHistory.length + 1,
+            };
+        }
         if (
             !showTimeline ||
             !hasProvenance ||
@@ -141,6 +150,8 @@ const Checkbox = ({
         value,
         timelineVersion,
         timeVersion,
+        episodeHistory,
+        episodeThreshold,
     ]);
 
     const aggregateTooltipProps =
@@ -200,7 +211,7 @@ const Checkbox = ({
         }), event);
     };
     const temporalTooltipProps =
-        visualize && showTimeline && timelineData
+        visualize && showTimeline && timelineData && !episodeHistory
             ? checkboxGroup?.clipping
                 ? {
                     onMouseOver: showClippedTemporalTooltip,

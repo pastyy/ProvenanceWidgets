@@ -34,6 +34,7 @@ import {
     restoreCheckboxGroupTemporalValue,
 } from "../shared/logic/checkboxGroupValue.js";
 import { getSelectionTimeDomain } from "../shared/logic/selectionTimeline.js";
+import { checkboxEpisodeValue } from "../shared/logic/scalability/strategies/smoothing/blur.js";
 import { resolveTemporalBrushEnabled } from "../shared/logic/sliderTemporal.js";
 import TemporalRangeSlider from "../shared/components/TemporalRangeSlider.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
@@ -198,6 +199,15 @@ const CheckboxGroup = (props) => {
             props.onProvenanceChange ?? props.provenanceChange,
         strategyFactory,
     });
+    const temporalView = props.scalability?.temporal_view;
+    const smoothing = temporalView?.strategy === "smoothing";
+    const smoothingBlurRadius = temporalView?.smoothing_options?.blur_radius;
+    const episodeThreshold = smoothing ? temporalView.smoothing_options?.threshold : undefined;
+    const episodeHistory = useMemo(() => (
+        Number.isFinite(episodeThreshold) && episodeThreshold >= 1
+            ? serializedProvenance.data.filter(record => record.kind === "interaction")
+            : null
+    ), [episodeThreshold, serializedProvenance.data]);
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "checkbox-group",
@@ -467,15 +477,18 @@ const CheckboxGroup = (props) => {
 
     const restoreTemporalAtContext = useCallback(
         context => {
-            const keys = getCheckboxKeysAtTimelinePoint({
-                provenance: clipping.temporalProvenance,
-                point:
-                    provenanceMode === "interaction" &&
-                    context?.point !== undefined
-                        ? Number(context.point) + 1
-                        : context?.point,
-                mode: provenanceMode,
-            });
+            const episode = context?.bar?.record?.episode;
+            const keys = episode && episodeHistory
+                ? checkboxEpisodeValue(episodeHistory, episode, context.point, provenanceMode)
+                : getCheckboxKeysAtTimelinePoint({
+                    provenance: clipping.temporalProvenance,
+                    point:
+                        provenanceMode === "interaction" &&
+                        context?.point !== undefined
+                            ? Number(context.point) + 1
+                            : context?.point,
+                    mode: provenanceMode,
+                });
             return restoreCheckboxGroupTemporalValue({
                 restoreWidgetValue,
                 target: id,
@@ -484,6 +497,7 @@ const CheckboxGroup = (props) => {
         },
         [
             clipping.temporalProvenance,
+            episodeHistory,
             provenanceMode,
             restoreWidgetValue,
             id,
@@ -565,8 +579,10 @@ const CheckboxGroup = (props) => {
             timeDomain: clipping.timeDomain ?? timeDomain,
             brushRange: clipping.brushRange,
             clipping: clipping.enabled,
-            smoothing: props.scalability?.temporal_view?.strategy === "smoothing",
-            smoothingBlurRadius: props.scalability?.temporal_view?.smoothing_options?.blur_radius,
+            smoothing: smoothing && !episodeHistory,
+            smoothingBlurRadius,
+            episodeHistory,
+            episodeThreshold,
             tooltipLabel,
             restoreTemporalAtContext,
         }),
@@ -585,7 +601,10 @@ const CheckboxGroup = (props) => {
             timeDomain,
             clipping.brushRange,
             clipping.enabled,
-            props.scalability?.temporal_view?.strategy,
+            smoothing,
+            smoothingBlurRadius,
+            episodeHistory,
+            episodeThreshold,
             tooltipLabel,
             restoreTemporalAtContext,
         ]

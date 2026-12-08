@@ -41,11 +41,11 @@ const TimelineVis = ({
             timeDomain,
             brushRange,
         }).map(bar => {
-            // Preserve the committed recency rule: only the latest interval is orange.
-            // Its relative start index fades as the global interaction domain grows.
-            const color = bar.isLatest
-                ? d3.interpolateOranges(0.3 + bar.relativeTime * 0.7)
-                : "#E5E5E5";
+            // Standard tracks color the latest interval; episodes use their last observation.
+            const episode = bar.record.episode;
+            const color = episode
+                ? d3.interpolateOranges(0.2 + 0.55 * episode.latest / Math.max(1, maxIndex - 2))
+                : (bar.isLatest ? d3.interpolateOranges(0.3 + bar.relativeTime * 0.7) : "#E5E5E5");
             return {
                 ...bar,
                 color,
@@ -121,9 +121,16 @@ const TimelineVis = ({
             >
                 {smoothing && <SelectionTimelineSmoothing bars={bars} boundaryRadius={smoothingBoundaryRadius} wholeBar={smoothingWholeBar} blurRadius={smoothingBlurRadius} />}
                 {bars.map(bar => {
+                    const episode = bar.record.episode;
                     const tooltipProps = getTooltipAnchorProps(
                         tooltipId,
                         () => {
+                            if (episode) {
+                                const range = episode.count === 1
+                                    ? String(episode.start + 1)
+                                    : `${episode.start + 1}–${episode.latest + 1}`;
+                                return `${widgetId}: ${value}\nInteraction range: ${range}`;
+                            }
                             const content = formatTemporalTooltip({
                                 label: widgetId,
                                 value,
@@ -140,6 +147,7 @@ const TimelineVis = ({
                         <div
                             key={bar.key}
                             data-provenance-timeline-bar="true"
+                            data-provenance-episode-count={episode?.count}
                             data-provenance-temporal-value={value}
                             {...tooltipProps}
                             role={onRestore ? "button" : undefined}

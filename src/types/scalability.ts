@@ -128,6 +128,10 @@ export type ScalabilitySmoothingMethod =
  * units; temporal time mode uses elapsed seconds.
  */
 export interface ScalabilitySmoothingOptions {
+  /** SingleSlider aggregate bin width in slider units. Zero shows exact-value bars. */
+  blur?: number;
+  /** CheckboxGroup temporal maximum number of adjacent checked observations per bar. */
+  threshold?: number;
   /** Selection widgets: horizontal whole-track Gaussian standard deviation, in percent
    * of track width. Default 1.2; 0 disables blur. */
   blur_radius?: number;

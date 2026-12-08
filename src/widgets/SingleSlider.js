@@ -26,7 +26,9 @@ import {
 import SliderTickMarks from "../shared/components/SliderTickMarks.js";
 import { shouldCommitSliderChange } from "../shared/logic/sliderInteraction.js";
 import SingleSliderBars from "../shared/components/SingleSliderBars.js";
+import SliderAggregateBins from "../shared/components/SliderAggregateBins.js";
 import SliderAggregateViewport from "../shared/components/SliderAggregateViewport.js";
+import { binSliderHistory } from "../shared/logic/scalability/strategies/smoothing/blur.js";
 import {
     formatAggregateTooltip,
     getTooltipAnchorProps,
@@ -123,12 +125,21 @@ const Singleslider = (props) => {
         width: containerWidth,
         mode: provenanceMode,
     }), [serializedProvenance, strategy, strategyFactory, props.scalability, containerWidth, provenanceMode]);
-    const smoothingSamples = useMemo(() => resolveSliderAggregateSmoothing({
+    const aggregateView = props.scalability?.aggregate_view;
+    const blur = aggregateView?.strategy === "smoothing"
+        ? aggregateView.smoothing_options?.blur : undefined;
+    const usesBlur = Number.isFinite(blur) && blur >= 0;
+    const blurredAggregate = useMemo(() => {
+        if (!usesBlur || blur === 0 || max <= min) return null;
+        const interactions = serializedProvenance.data.filter(record => record.kind === "interaction");
+        return { bins: binSliderHistory(interactions, { min, max, blur }), total: interactions.length };
+    }, [usesBlur, blur, min, max, serializedProvenance.data]);
+    const smoothingSamples = useMemo(() => usesBlur ? [] : resolveSliderAggregateSmoothing({
         scalability: props.scalability,
         records: serializedProvenance.data,
         provenance: aggregateProvenance,
         min, max, step,
-    }), [serializedProvenance, aggregateProvenance, props.scalability, min, max, step]);
+    }), [usesBlur, serializedProvenance, aggregateProvenance, props.scalability, min, max, step]);
     const smoothingActive = smoothingSamples.length > 0;
     const {
         message: clippingMessage,
@@ -363,7 +374,16 @@ const Singleslider = (props) => {
                                 pointerEvents: "none",
                             }}
                         >
-                            <SingleSliderBars
+                            {blurredAggregate ? (
+                                <SliderAggregateBins
+                                    {...blurredAggregate}
+                                    min={min}
+                                    max={max}
+                                    tooltip={tooltip}
+                                    label={tooltipLabel}
+                                    onRestore={value => applyRegisteredValue(value, "history")}
+                                />
+                            ) : <SingleSliderBars
                                 provenance={aggregateProvenance}
                                 smoothingSamples={smoothingSamples}
                                 smoothingMethod={props.scalability?.aggregate_view?.smoothing_options?.method?.type}
@@ -374,7 +394,7 @@ const Singleslider = (props) => {
                                 max={max}
                                 width={contentWidth}
                                 height={50}
-                            />
+                            />}
                         </div>
                         <div
                             style={{
@@ -383,7 +403,7 @@ const Singleslider = (props) => {
                                 pointerEvents: "none",
                             }}
                         >
-                            {!smoothingActive && barKeys.map(key => {
+                            {!blurredAggregate && !smoothingActive && barKeys.map(key => {
                                 const record = aggregateProvenance.aggregateData?.get(key);
                                 if (!record) return null;
                                 const centerPercent = max === min

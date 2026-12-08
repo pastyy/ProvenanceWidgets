@@ -45,8 +45,7 @@ h2 {
     font-size: 1.05rem;
 }
 
-.recency-key,
-.history-axis {
+.recency-key {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -75,7 +74,7 @@ h2 {
     grid-template-columns: auto minmax(0, 1fr) 6rem;
     align-items: center;
     gap: 0.65rem;
-    margin: 0.8rem 0 1.7rem;
+    margin: 0.8rem 0 1rem;
     font-size: 0.9rem;
 }
 
@@ -90,53 +89,25 @@ h2 {
     text-align: right;
 }
 
-.aggregate {
-    position: relative;
-    z-index: 1;
-    height: 6rem;
-    border-bottom: 1px solid var(--rule);
-    background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), #edf0ed calc(25% - 1px) 25%);
-}
-
-.slider-example > [data-widget-id] {
-    margin-top: -2.5rem !important;
-}
-
-.aggregate-bin {
-    position: absolute;
-    bottom: 0;
-    border-inline-end: 1px solid #fff;
-    min-width: 1px;
-}
-
-.selection-history {
-    margin-bottom: 1rem;
-}
-
-.selection-track {
+.widget-heading {
     display: flex;
-    gap: 1px;
-    min-height: 2.2rem;
-    background: #f8f9f8;
+    align-items: center;
+    gap: 0.75rem;
 }
 
-.selection-episode {
-    display: grid;
-    flex-basis: 0;
-    min-width: 0;
-    place-items: center;
-    overflow: hidden;
-    font-size: 0.8rem;
-}
-
-.history-axis {
-    justify-content: space-between;
-    margin-top: 0.35rem;
+.widget-heading > div {
+    margin-top: 0 !important;
 }
 
 @media (max-width: 720px) {
     .examples {
         grid-template-columns: 1fr;
         gap: 2rem;
+    }
+
+    .example [data-provenance-temporal-panel] {
+        left: 0 !important;
+        width: 100% !important;
+        overflow-x: auto;
     }
 }

@@ -11,7 +11,7 @@ export function binSliderHistory(interactions, { min, max, blur = 0 }) {
         const lower = width ? min + bin * width : value;
         const upper = width ? Math.min(max, min + (bin + 1) * width) : value;
         const count = (bins.get(bin)?.count ?? 0) + 1;
-        bins.set(bin, { lower, upper, count, latest: index });
+        bins.set(bin, { lower, upper, count, latest: index, value });
     });
 
     return [...bins.values()].sort((left, right) => left.lower - right.lower);
@@ -34,4 +34,33 @@ export function mergeSelectionEpisodes(interactions, { threshold = 1 } = {}) {
     });
 
     return episodes;
+}
+
+export function checkboxEpisodeRecords(interactions, isSelected, threshold) {
+    return mergeSelectionEpisodes(
+        interactions.map(({ value }) => ({
+            value: Array.isArray(value) && value.some(isSelected),
+        })),
+        { threshold }
+    ).filter(episode => episode.value).map(episode => {
+        const next = episode.latest + 1;
+        return {
+            select: { index: episode.start + 1, time: interactions[episode.start].timestamp },
+            unselect: interactions[next]
+                ? { index: next + 1, time: interactions[next].timestamp }
+                : undefined,
+            episode,
+        };
+    });
+}
+
+export function checkboxEpisodeValue(interactions, episode, point, mode) {
+    if (mode === "time") {
+        for (let index = episode.latest; index > episode.start; index -= 1) {
+            if (Date.parse(interactions[index].timestamp) <= point) return interactions[index].value;
+        }
+        return interactions[episode.start].value;
+    }
+    const index = Math.min(episode.latest, Math.max(episode.start, Math.floor(point)));
+    return interactions[index].value;
 }
