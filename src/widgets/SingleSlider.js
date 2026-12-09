@@ -383,6 +383,8 @@ const Singleslider = (props) => {
                                     {...blurredAggregate}
                                     min={min}
                                     max={max}
+                                    provenance={aggregateProvenance}
+                                    orientationScheme={interpolateOranges}
                                     tooltip={tooltip}
                                     label={tooltipLabel}
                                     onRestore={value => applyRegisteredValue(value, "history")}

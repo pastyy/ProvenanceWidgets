@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { interpolateOranges } from "d3";
 import "primereact/resources/themes/lara-light-cyan/theme.css";
 
 import {
@@ -66,11 +65,6 @@ function App() {
         <>
             <header className="page-heading">
                 <h1>Blur strategy</h1>
-                <div className="recency-key" aria-label="Color indicates recency">
-                    <span>Older</span>
-                    <i style={{ background: `linear-gradient(90deg, ${interpolateOranges(0.2)}, ${interpolateOranges(0.75)})` }} />
-                    <span>Newer</span>
-                </div>
             </header>
 
             <div className="examples">

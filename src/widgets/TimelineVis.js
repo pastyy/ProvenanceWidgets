@@ -43,11 +43,9 @@ const TimelineVis = ({
             timeDomain,
             brushRange,
         }).map(bar => {
-            // Each blur bin takes its color from the most recent matching observation.
-            const bin = bar.record.blurBin;
-            const color = bin
-                ? d3.interpolateOranges(0.2 + 0.55 * bin.indices.at(-1) / Math.max(1, maxIndex - 2))
-                : (bar.isLatest ? d3.interpolateOranges(0.3 + bar.relativeTime * 0.7) : "#E5E5E5");
+            const color = bar.isLatest
+                ? d3.interpolateOranges(0.3 + bar.relativeTime * 0.7)
+                : "#E5E5E5";
             return {
                 ...bar,
                 color,

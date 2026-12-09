@@ -19,11 +19,13 @@ const checkboxScalability = {
 ```
 
 A slider bin counts interactions within its value range. Its latest
-interaction supplies the color and the exact value restored on click.
+interaction supplies the exact value restored on click, and the bin uses
+that value's original aggregate recency color.
 Checkbox tracks use aligned bins and leave completely empty bins blank.
 Checked observations in the same bin share a block, including ones
 separated by unchecked observations. When space allows, a block shows its
-count. Color comes from its latest observation. A click restores the latest
+count. As with the original checkbox timeline, each option's latest block
+uses the native orange recency scale and earlier blocks are grey. A click restores the latest
 matching observation at or before the clicked position within the bin, or
 the bin's first observation if the click comes earlier.
 

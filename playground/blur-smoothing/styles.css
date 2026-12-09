@@ -22,11 +22,6 @@ body {
 }
 
 .page-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
     padding: 0 0 1rem;
     border-bottom: 1px solid var(--rule);
 }
@@ -43,19 +38,6 @@ h1 {
 
 h2 {
     font-size: 1.05rem;
-}
-
-.recency-key {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: #56625e;
-    font-size: 0.8rem;
-}
-
-.recency-key i {
-    width: 4rem;
-    height: 0.6rem;
 }
 
 .examples {
