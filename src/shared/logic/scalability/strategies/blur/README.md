@@ -32,8 +32,9 @@ within the bin, or its first observation if the click comes earlier.
 
 InputText counts user-perceived characters (graphemes) where supported.
 It includes repeat submissions and excludes the starting value and periodic
-samples. Hover a temporal block to see the original query, or select it to
-restore that query. A temporal block takes its color and restore value from
+samples. The Temporal view shows the most recent query by default and updates
+the displayed query as blocks are hovered or focused. Select a block to restore
+its query. A temporal block takes its color and restore value from
 the latest submission of its length in that interval. The default temporal
 bin width is three submissions or seconds.
 

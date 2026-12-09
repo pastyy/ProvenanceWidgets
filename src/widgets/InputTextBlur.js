@@ -1,4 +1,5 @@
 import { interpolateOranges, scaleLinear } from "d3";
+import { useState } from "react";
 import { getContrastColor, getScentColor } from "../shared/logic/barAppearance.js";
 
 const displayValue = value => value || "<empty>";
@@ -102,9 +103,15 @@ export function TextBlurAggregate({ groups, provenance, selected, onSelect, visu
 }
 
 export function TextBlurTemporal({ bins, submissions, mode, width, onRestore }) {
+    const [active, setActive] = useState(null);
     if (!bins.length) return null;
 
     const time = mode === "time";
+    const activeKey = active?.mode === mode ? active.key : null;
+    const shown = bins.find(bin => bin.key === activeKey) ??
+        bins.find(bin => bin.latest.index === submissions) ??
+        bins[0];
+    const value = displayValue(shown.latest.value);
     const xMax = bins.reduce((max, { end }) => Math.max(max, end), 1);
     const yMax = bins.reduce((max, { latest }) => Math.max(max, latest.length), 1);
     const chartWidth = Math.max(width || 320, 200);
@@ -117,12 +124,16 @@ export function TextBlurTemporal({ bins, submissions, mode, width, onRestore }) 
     const yTicks = y.ticks(4).filter(Number.isInteger);
     const barHeight = Math.min(10, Math.abs(y(1) - y(0)) * 0.75);
 
-    return (
+    const chart = (
         <svg
             viewBox={`0 0 ${chartWidth} 166`}
             style={{ width: "100%", display: "block" }}
             role="group"
             aria-label={`Search length by ${time ? "elapsed time" : "submission order"}`}
+            onPointerLeave={() => setActive(null)}
+            onBlur={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setActive(null);
+            }}
         >
             <g fill="#495057" fontSize="11">
                 <text x={left} y="15">Characters</text>
@@ -144,6 +155,7 @@ export function TextBlurTemporal({ bins, submissions, mode, width, onRestore }) 
                 const label = `${interval} · ${displayValue(latest.value)}`;
                 const barWidth = x(end) - x(start);
                 const gap = Math.min(barWidth / 6, 1);
+                const showValue = () => setActive({ key, mode });
                 return (
                     <rect
                         key={key}
@@ -157,6 +169,8 @@ export function TextBlurTemporal({ bins, submissions, mode, width, onRestore }) 
                         role="button"
                         tabIndex={0}
                         aria-label={label}
+                        onPointerEnter={showValue}
+                        onFocus={showValue}
                         onClick={() => onRestore(latest.value)}
                         onKeyDown={event => {
                             if (event.key !== "Enter" && event.key !== " ") return;
@@ -169,5 +183,25 @@ export function TextBlurTemporal({ bins, submissions, mode, width, onRestore }) 
                 );
             })}
         </svg>
+    );
+    return (
+        <>
+            <div
+                role="group"
+                aria-label="Recorded value"
+                title={value}
+                style={{
+                    height: "20px",
+                    margin: "8px 12px 0",
+                    color: "#495057",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                }}
+            >
+                Value <strong>{value}</strong>
+            </div>
+            {chart}
+        </>
     );
 }
