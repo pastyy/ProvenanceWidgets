@@ -186,7 +186,8 @@ const ZoomedRangeAxis = ({
                 />
                 {verticalTicks.map(({ value: tick, position: y }, index) => {
                     const showLabel = y - lastLabelPos >= 14;
-                    if (showLabel) lastLabelPos = y;
+                    if (!showLabel) return null;
+                    lastLabelPos = y;
                     return (
                         <g key={`zoom-interactions-tick-${index}`}>
                             <line
@@ -196,7 +197,7 @@ const ZoomedRangeAxis = ({
                                 y2={y}
                                 stroke={colors.line}
                             />
-                            {showLabel && <text
+                            <text
                                 x="18"
                                 y={y}
                                 dy="0.32em"
@@ -205,7 +206,7 @@ const ZoomedRangeAxis = ({
                                 textAnchor="start"
                             >
                                 {formatTick(tick)}
-                            </text>}
+                            </text>
                         </g>
                     );
                 })}
