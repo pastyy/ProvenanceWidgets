@@ -39,3 +39,16 @@ export function groupTextBlurByLength(points) {
         values: [...group.values].sort(([left], [right]) => alphabet.compare(left, right)),
     }));
 }
+
+export function binTextBlurTimeline(points, { mode, width }) {
+    const usesTime = mode === "time";
+    const bins = new Map();
+    for (const point of points) {
+        const position = usesTime ? point.seconds : point.index - 1;
+        const start = Math.floor(position / width) * width;
+        const key = `${start}:${point.length}`;
+        const end = usesTime ? start + width : Math.min(start + width, points.length);
+        bins.set(key, { key, start, end, latest: point });
+    }
+    return [...bins.values()];
+}

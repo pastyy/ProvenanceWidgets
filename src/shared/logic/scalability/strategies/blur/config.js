@@ -14,8 +14,16 @@ export function resolveSliderAggregateBlur(scalability) {
 }
 
 export function resolveCheckboxTemporalBlur(scalability) {
+    return resolveTemporalBinWidth(scalability, blurDefaults.checkboxGroupTemporal?.blur_options?.threshold);
+}
+
+export function resolveTextTemporalBlur(scalability) {
+    return resolveTemporalBinWidth(scalability, 3);
+}
+
+function resolveTemporalBinWidth(scalability, defaultWidth) {
     const view = scalability?.temporal_view;
     if (view?.strategy !== "blur") return null;
-    const threshold = view.blur_options?.threshold ?? blurDefaults.checkboxGroupTemporal?.blur_options?.threshold;
+    const threshold = view.blur_options?.threshold ?? defaultWidth;
     return Number.isFinite(threshold) && threshold >= 1 ? Math.floor(threshold) : 1;
 }

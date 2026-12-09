@@ -2,72 +2,121 @@ import { interpolateOranges, scaleLinear } from "d3";
 import { getContrastColor, getScentColor } from "../shared/logic/barAppearance.js";
 
 const displayValue = value => value || "<empty>";
+const labelStyle = {
+    padding: 0,
+    border: 0,
+    background: "none",
+    color: "inherit",
+    font: "inherit",
+    whiteSpace: "nowrap",
+};
+const rowStyle = {
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+    padding: "6px 10px",
+    minHeight: "32px",
+    boxSizing: "border-box",
+};
 
 export function TextBlurAggregate({ groups, provenance, selected, onSelect, visualize }) {
-    return groups.map(({ length, count, values }) => (
-        <div
-            key={length}
-            role="group"
-            aria-label={`Length ${length}, ${count} ${count === 1 ? "submission" : "submissions"}`}
-            style={{
-                display: "flex",
-                alignItems: "baseline",
-                gap: "8px",
-                padding: "6px 10px",
-                borderBottom: "1px solid #eee",
-            }}
-        >
-            <span style={{ flex: "0 0 3rem", color: "#495057" }}>{length} ch.</span>
-            <div style={{ display: "flex", gap: "4px", minWidth: 0, overflowX: "auto" }}>
-                {values.map(([value, frequency]) => {
-                    const backgroundColor = visualize
-                        ? getScentColor(value, provenance, interpolateOranges)
-                        : undefined;
-                    return (
+    const maxCount = groups.reduce((max, group) => Math.max(max, group.count), 1);
+    return groups.map(({ length, count, values }) => {
+        const width = `${count / maxCount * 100}%`;
+        let offset = 0;
+        const segments = values.map(([value, frequency]) => {
+            const start = offset;
+            offset += frequency;
+            const color = getScentColor(value, provenance, interpolateOranges) || "#f4bd88";
+            const mask = getContrastColor(color) === "white" ? "#000" : "transparent";
+            return {
+                value,
+                color,
+                width: `${frequency / count * 100}%`,
+                maskStop: `${mask} ${start / count * 100}% ${offset / count * 100}%`,
+            };
+        });
+        const maskImage = `linear-gradient(to right, ${segments.map(segment => segment.maskStop).join(",")})`;
+        return (
+            <div key={length} role="group" aria-label="Searches of the same length"
+                style={{ position: "relative", overflow: "hidden" }}
+            >
+                {visualize && (
+                    <div
+                        aria-hidden="true"
+                        data-provenance-text-frequency
+                        style={{
+                            position: "absolute",
+                            inset: "0 auto 0 0",
+                            width,
+                            display: "flex",
+                            borderRadius: "0 4px 4px 0",
+                            overflow: "hidden",
+                        }}
+                    >
+                        {segments.map(segment => (
+                            <span key={segment.value} style={{
+                                width: segment.width,
+                                backgroundColor: segment.color,
+                                flexShrink: 0,
+                            }} />
+                        ))}
+                    </div>
+                )}
+                <div
+                    style={{ ...rowStyle, position: "relative", overflowX: "auto", color: "#000" }}
+                    onScroll={event => event.currentTarget.nextElementSibling?.scrollTo(event.currentTarget.scrollLeft, 0)}
+                >
+                    {values.map(([value]) => (
                         <button
                             key={value}
                             type="button"
                             role="option"
+                            style={{ ...labelStyle, cursor: "pointer" }}
                             aria-selected={selected === value}
                             onMouseDown={event => event.preventDefault()}
                             onClick={event => onSelect(value, event)}
-                            style={{
-                                backgroundColor,
-                                color: getContrastColor(backgroundColor),
-                                padding: "2px 5px",
-                                border: "1px solid #ced4da",
-                                borderRadius: "3px",
-                                flex: "0 0 auto",
-                                maxWidth: "100%",
-                                overflowWrap: "anywhere",
-                                textAlign: "left",
-                                cursor: "pointer",
-                            }}
                         >
-                            {displayValue(value)} · {frequency}
+                            {displayValue(value)}
                         </button>
-                    );
-                })}
+                    ))}
+                </div>
+                {visualize && (
+                    <div aria-hidden="true" style={{
+                        position: "absolute",
+                        inset: "0 auto 0 0",
+                        width,
+                        color: "#fff",
+                        maskImage,
+                        overflow: "hidden",
+                        pointerEvents: "none",
+                    }}>
+                        <div style={rowStyle}>
+                            {values.map(([value]) => <span key={value} style={labelStyle}>{displayValue(value)}</span>)}
+                        </div>
+                    </div>
+                )}
             </div>
-        </div>
-    ));
+        );
+    });
 }
 
-export function TextBlurTemporal({ points, mode, width, onRestore }) {
-    if (!points.length) return null;
+export function TextBlurTemporal({ bins, submissions, mode, width, onRestore }) {
+    if (!bins.length) return null;
 
     const time = mode === "time";
-    const position = time ? "seconds" : "index";
-    const xMax = points.reduce((max, point) => Math.max(max, point[position]), 1);
-    const yMax = points.reduce((max, point) => Math.max(max, point.length), 1);
+    const xMax = bins.reduce((max, { end }) => Math.max(max, end), 1);
+    const yMax = bins.reduce((max, { latest }) => Math.max(max, latest.length), 1);
     const chartWidth = Math.max(width || 320, 200);
     const left = 34;
     const right = chartWidth - 22;
-    const bottom = 122;
+    const bottom = 116;
     const x = scaleLinear([0, xMax], [left, right]);
     const y = scaleLinear([0, yMax], [bottom, 27]).nice(4);
     const xTicks = x.ticks(4).filter(tick => time || Number.isInteger(tick));
     const yTicks = y.ticks(4).filter(Number.isInteger);
+    const barHeight = Math.min(10, Math.abs(y(1) - y(0)) * 0.75);
+
     return (
         <svg
             viewBox={`0 0 ${chartWidth} 166`}
@@ -81,7 +130,7 @@ export function TextBlurTemporal({ points, mode, width, onRestore }) {
                     {time ? "Elapsed time (s)" : "Submission #"}
                 </text>
                 {xTicks.map(tick => (
-                    <text key={tick} x={x(tick)} y={bottom + 15} textAnchor="middle">{tick}</text>
+                    <text key={tick} x={x(tick)} y={bottom + 21} textAnchor="middle">{tick}</text>
                 ))}
                 {yTicks.map(tick => (
                     <g key={tick}>
@@ -90,32 +139,33 @@ export function TextBlurTemporal({ points, mode, width, onRestore }) {
                     </g>
                 ))}
             </g>
-            {points.map(point => {
-                const timeLabel = time ? ` · ${point.seconds}s elapsed` : "";
-                const units = point.length === 1 ? "character" : "characters";
-                const label = `#${point.index} · ${displayValue(point.value)} · ${point.length} ${units}${timeLabel}`;
+            {bins.map(({ key, start, end, latest }) => {
+                const interval = time ? `${start}–${end}s` : `#${start + 1}–${end}`;
+                const label = `${interval} · ${displayValue(latest.value)}`;
+                const barWidth = x(end) - x(start);
+                const gap = Math.min(barWidth / 6, 1);
                 return (
-                    <circle
-                        key={point.index}
-                        cx={x(point[position])}
-                        cy={y(point.length)}
-                        r="4"
-                        fill={interpolateOranges(0.3 + (0.7 * (point.index - 1)) / (points.length - 1 || 1))}
-                        stroke="#fff"
-                        strokeWidth="0.5"
+                    <rect
+                        key={key}
+                        x={x(start) + gap / 2}
+                        y={y(latest.length) - barHeight / 2}
+                        width={barWidth - gap}
+                        height={barHeight}
+                        rx={Math.min(2, barWidth / 4)}
+                        fill={interpolateOranges(0.3 + 0.7 * (latest.index - 1) / (submissions - 1 || 1))}
                         style={{ cursor: "pointer" }}
                         role="button"
                         tabIndex={0}
                         aria-label={label}
-                        onClick={() => onRestore(point.value)}
+                        onClick={() => onRestore(latest.value)}
                         onKeyDown={event => {
                             if (event.key !== "Enter" && event.key !== " ") return;
                             event.preventDefault();
-                            onRestore(point.value);
+                            onRestore(latest.value);
                         }}
                     >
                         <title>{label}</title>
-                    </circle>
+                    </rect>
                 );
             })}
         </svg>

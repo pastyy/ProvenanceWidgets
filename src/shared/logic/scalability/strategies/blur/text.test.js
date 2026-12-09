@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groupTextBlurByLength, textBlurPoints } from "./text.js";
+import { binTextBlurTimeline, groupTextBlurByLength, textBlurPoints } from "./text.js";
 
 const record = (value, seconds, kind = "interaction") => ({
     value,
@@ -41,4 +41,28 @@ test("text blur retains repeated submissions and measures time from the first su
         { value: "", length: 0, index: 4, seconds: 4 },
     ]);
     assert.deepEqual(textBlurPoints([record("initial", 0, "baseline")]), []);
+});
+
+test("text timeline merges neighboring submissions of the same length and preserves the latest original query", () => {
+    const points = textBlurPoints([
+        record("pear", 1),
+        record("peach", 2),
+        record("plum", 3),
+        record("apple", 4),
+        record("pear", 5),
+    ]);
+    const bins = binTextBlurTimeline(points, { mode: "interaction", width: 3 });
+
+    assert.deepEqual(bins.map(({ start, end, latest }) => [start, end, latest.value]), [
+        [0, 3, "plum"], [0, 3, "peach"], [3, 5, "apple"], [3, 5, "pear"],
+    ]);
+});
+
+test("text timeline uses fixed time intervals and leaves unoccupied intervals blank", () => {
+    const points = textBlurPoints([record("pear", 1), record("plum", 2), record("plum", 4), record("pear", 12)]);
+    const bins = binTextBlurTimeline(points, { mode: "time", width: 3 });
+
+    assert.deepEqual(bins.map(({ start, end, latest }) => [start, end, latest.index]), [
+        [0, 3, 2], [3, 6, 3], [9, 12, 4],
+    ]);
 });
