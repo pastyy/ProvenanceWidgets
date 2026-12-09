@@ -22,12 +22,10 @@ import {
 } from "../shared/logic/barAppearance.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import Chart from "./Chart.js";
-import { TextBlurAggregate, TextBlurTemporal } from "./InputTextBlur.js";
+import { TextBlurAggregate } from "./InputTextBlur.js";
 import {
     groupTextBlurByLength,
-    layoutTextBlurOccurrences,
     resolveRecordAggregateView,
-    textBlurPoints,
 } from "../shared/logic/scalability/index.js";
 import {
     callInputTextCallbacks,
@@ -64,7 +62,6 @@ const InputText = (props) => {
     const [showSuggestions, setShowSuggestions] = useState(false);
     const [isDropdownVisible, setDropdownVisible] = useState(false);
     const aggregateBlur = props.scalability?.aggregate_view?.strategy === "blur";
-    const temporalBlur = props.scalability?.temporal_view?.strategy === "blur";
     const elementRef = useRef(null);
     const [measureContainer, { width: containerWidth }] = useElementSize();
     const setContainerRef = useCallback(node => {
@@ -281,20 +278,11 @@ const InputText = (props) => {
     }, [revertedValue, applyRegisteredValue]);
 
     const showBlurAggregate = aggregateBlur && showSuggestions && !isDropdownVisible;
-    const showBlurTemporal = temporalBlur && visualize && isDropdownVisible;
-    const blurPoints = useMemo(() => (
-        showBlurAggregate || showBlurTemporal ? textBlurPoints(serializedProvenance.data) : []
-    ), [serializedProvenance.data, showBlurAggregate, showBlurTemporal]);
     const blurGroups = useMemo(() => {
         if (!showBlurAggregate) return [];
         const query = text === currentValue ? "" : text.toLocaleLowerCase();
-        return groupTextBlurByLength(query
-            ? blurPoints.filter(({ value }) => value.toLocaleLowerCase().includes(query))
-            : blurPoints);
-    }, [blurPoints, currentValue, showBlurAggregate, text]);
-    const blurOccurrences = useMemo(() => (
-        showBlurTemporal ? layoutTextBlurOccurrences(blurPoints) : []
-    ), [blurPoints, showBlurTemporal]);
+        return groupTextBlurByLength(serializedProvenance.data, query);
+    }, [serializedProvenance.data, currentValue, showBlurAggregate, text]);
 
     const suggestions = useMemo(() => {
         if (aggregateBlur || !aggregateProvenance?.aggregateData || !hasProvenance) return [];
@@ -606,25 +594,16 @@ const InputText = (props) => {
                             "0 2px 4px -1px rgba(0, 0, 0, 0.06)",
                     }}
                 >
-                    {temporalBlur ? (
-                        <TextBlurTemporal
-                            points={blurOccurrences}
-                            width={containerWidth}
-                            mode={provenanceMode}
-                            onRestore={applyRegisteredValue}
-                        />
-                    ) : (
-                        <Chart
-                            widgetWidth={containerWidth}
-                            target={id}
-                            theme="light"
-                            provenance={serializedProvenance}
-                            provenanceStrategy={strategy}
-                            mode={provenanceMode}
-                            temporalBrush={temporalBrush}
-                            scalability={props.scalability}
-                        />
-                    )}
+                    <Chart
+                        widgetWidth={containerWidth}
+                        target={id}
+                        theme="light"
+                        provenance={serializedProvenance}
+                        provenanceStrategy={strategy}
+                        mode={provenanceMode}
+                        temporalBrush={temporalBrush}
+                        scalability={props.scalability}
+                    />
                 </div>
             )}
         </div>

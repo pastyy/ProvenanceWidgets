@@ -3,31 +3,17 @@ const graphemes = typeof Intl.Segmenter === "function"
     : null;
 const alphabet = new Intl.Collator();
 
-export function textBlurPoints(records) {
-    const points = [];
+export function groupTextBlurByLength(records, query = "") {
     const lengths = new Map();
-    let origin;
-    for (const { kind, value, timestamp } of records) {
+    const groups = new Map();
+    for (const { kind, value } of records) {
         if (kind !== "interaction" || typeof value !== "string") continue;
+        if (query && !value.toLocaleLowerCase().includes(query)) continue;
 
         if (!lengths.has(value)) {
             lengths.set(value, Array.from(graphemes?.segment(value) ?? value).length);
         }
-        const time = Date.parse(timestamp);
-        origin ??= time;
-        points.push({
-            value,
-            length: lengths.get(value),
-            index: points.length + 1,
-            seconds: (time - origin) / 1000,
-        });
-    }
-    return points;
-}
-
-export function groupTextBlurByLength(points) {
-    const groups = new Map();
-    for (const { value, length } of points) {
+        const length = lengths.get(value);
         if (!groups.has(length)) groups.set(length, { count: 0, values: new Map() });
         const group = groups.get(length);
         group.count += 1;
@@ -37,26 +23,5 @@ export function groupTextBlurByLength(points) {
         length,
         count: group.count,
         values: [...group.values].sort(([left], [right]) => alphabet.compare(left, right)),
-    }));
-}
-
-export function layoutTextBlurOccurrences(points) {
-    const appearances = new Map();
-    const overlaps = new Map();
-    const plotted = points.map(point => {
-        const appearance = (appearances.get(point.value) ?? 0) + 1;
-        appearances.set(point.value, appearance);
-
-        const key = `${appearance}:${point.length}`;
-        const overlap = overlaps.get(key) ?? { count: 0 };
-        const rank = overlap.count;
-        overlap.count += 1;
-        overlaps.set(key, overlap);
-        return { ...point, appearance, overlap, rank };
-    });
-
-    return plotted.map(({ overlap, rank, ...point }) => ({
-        ...point,
-        offset: overlap.count === 1 ? 0 : rank / (overlap.count - 1) - 0.5,
     }));
 }

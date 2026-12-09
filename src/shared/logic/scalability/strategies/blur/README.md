@@ -1,14 +1,15 @@
 # Blur
 
 `"blur"` groups existing provenance marks in the display while retaining the
-source history and the original widgets' restore controls.
+source history and the original widgets' restore controls. The number and
+size of the resulting marks come from recorded values and counts. Smoothing
+remains a separate strategy for numerical trends.
 
 | Widget | View | Setting | Effect |
 | --- | --- | --- | --- |
 | SingleSlider | `aggregate_view` | `blur_options.blur` | Bin width in slider units. Zero shows the exact-value bars. |
 | CheckboxGroup | `temporal_view` | `blur_options.threshold` | Bin width on the history axis, in interactions or seconds. Each option shows one block per occupied bin. |
 | InputText | `aggregate_view` | `strategy: "blur"` | One horizontal bar per exact character length, with each query's submission count encoded by its segment width. |
-| InputText | `temporal_view` | `strategy: "blur"` | One dot per submission, arranged by appearance number for each exact query and by character length. |
 
 ```js
 const sliderScalability = {
@@ -17,6 +18,10 @@ const sliderScalability = {
 
 const checkboxScalability = {
     temporal_view: { strategy: "blur", blur_options: { threshold: 3 } },
+};
+
+const inputTextScalability = {
+    aggregate_view: { strategy: "blur" },
 };
 ```
 
@@ -31,15 +36,15 @@ A click restores the last actual state at or before the clicked position
 within the bin, or its first observation if the click comes earlier.
 
 InputText counts user-perceived characters (graphemes) where supported.
-It includes repeat submissions and excludes the starting value and periodic
-samples. When dots share a character length and appearance number, the
-Temporal view offsets them slightly so they can be distinguished. Hover,
-focus, or select a dot to read or restore its original query. The appearance
-axis applies in both recording modes.
+Its Aggregate bars include repeat submissions and exclude the starting value
+and periodic samples. Each segment has the query's original recency color and
+a width proportional to its submission count. Selecting a query restores
+its exact text. The InputText Temporal view uses the original history chart.
 
-[blurDefaults.js](./blurDefaults.js) configures the PW defaults for these
-two views. An explicit view configuration takes precedence. Rebuild PW
-after adjusting the defaults in a linked checkout.
+[blurDefaults.js](./blurDefaults.js) configures the PW defaults for the
+SingleSlider Aggregate and CheckboxGroup Temporal views. An explicit view
+configuration takes precedence. Enable InputText Aggregate Blur explicitly.
+Rebuild PW after adjusting the defaults in a linked checkout.
 
 Run `node playground/blur-smoothing/serve.mjs` from the repository root to
 try both views.

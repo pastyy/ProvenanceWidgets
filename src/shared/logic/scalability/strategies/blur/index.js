@@ -5,4 +5,4 @@ export {
     withDefaultScalabilityView,
 } from "./config.js";
 export { binSliderHistory, checkboxBlurRecords, checkboxBlurValue } from "./history.js";
-export { groupTextBlurByLength, layoutTextBlurOccurrences, textBlurPoints } from "./text.js";
+export { groupTextBlurByLength } from "./text.js";
