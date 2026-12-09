@@ -16,7 +16,7 @@ import {
 } from "../shared/logic/provenanceTooltip.js";
 import {
     buildClippedSelectionBars,
-    checkboxEpisodeRecords,
+    checkboxBlurRecords,
     findClippedSelectionBar,
 } from "../shared/logic/scalability/index.js";
 
@@ -65,6 +65,7 @@ const Checkbox = ({
         useState(checkedProp ?? defaultChecked);
     const [containerRef, { width: containerWidth }] =
         useElementSize();
+    const [blurLabelRef, { width: blurLabelWidth }] = useElementSize();
     const containerElementRef = useRef(null);
     const setContainerElement = useCallback(element => {
         containerElementRef.current = element;
@@ -79,8 +80,9 @@ const Checkbox = ({
         checkboxGroup?.showTimeline ?? false;
     const provenanceMode =
         checkboxGroup?.mode ?? "interaction";
-    const episodeHistory = checkboxGroup?.episodeHistory;
-    const episodeThreshold = checkboxGroup?.episodeThreshold;
+    const blurHistory = checkboxGroup?.blurHistory;
+    const blurWidth = checkboxGroup?.blurWidth;
+    const timeDomain = checkboxGroup?.timeDomain;
     const timelineVersion =
         provenance?.domain?.get?.("index")?.[1] ?? 0;
     const timeVersion =
@@ -111,10 +113,14 @@ const Checkbox = ({
     ]);
 
     const timelineData = useMemo(() => {
-        if (showTimeline && hasProvenance && episodeHistory) {
+        if (showTimeline && hasProvenance && blurHistory) {
             return {
-                records: checkboxEpisodeRecords(episodeHistory, selected => valuesEqual(selected, value), episodeThreshold),
-                maxIndex: episodeHistory.length + 1,
+                records: checkboxBlurRecords(blurHistory, selected => valuesEqual(selected, value), {
+                    width: blurWidth,
+                    mode: provenanceMode,
+                    timeDomain,
+                }),
+                maxIndex: blurHistory.length + 1,
             };
         }
         if (
@@ -150,8 +156,10 @@ const Checkbox = ({
         value,
         timelineVersion,
         timeVersion,
-        episodeHistory,
-        episodeThreshold,
+        blurHistory,
+        blurWidth,
+        provenanceMode,
+        timeDomain,
     ]);
 
     const aggregateTooltipProps =
@@ -211,7 +219,7 @@ const Checkbox = ({
         }), event);
     };
     const temporalTooltipProps =
-        visualize && showTimeline && timelineData && !episodeHistory
+        visualize && showTimeline && timelineData && !blurHistory
             ? checkboxGroup?.clipping
                 ? {
                     onMouseOver: showClippedTemporalTooltip,
@@ -346,12 +354,14 @@ const Checkbox = ({
                                 records={timelineData.records}
                                 maxIndex={timelineData.maxIndex}
                                 mode={provenanceMode}
-                                timeDomain={checkboxGroup?.timeDomain}
+                                timeDomain={timeDomain}
                                 brushRange={checkboxGroup?.brushRange}
                                 clipping={checkboxGroup?.clipping}
                                 smoothing={checkboxGroup?.smoothing}
                                 smoothingWholeBar
                                 smoothingBlurRadius={checkboxGroup?.smoothingBlurRadius}
+                                trackWidth={containerWidth}
+                                labelWidth={blurLabelWidth}
                                 tooltipId={tooltip}
                                 widgetId={
                                     checkboxGroup?.tooltipLabel ??
@@ -373,6 +383,7 @@ const Checkbox = ({
                     )}
 
                 <label
+                    ref={blurHistory ? blurLabelRef : undefined}
                     htmlFor={resolvedInputId}
                     className={labelStyleClass}
                     style={{

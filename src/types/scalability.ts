@@ -150,7 +150,7 @@ export interface AggregateBlurOptions {
 }
 
 export interface TemporalBlurOptions {
-  /** CheckboxGroup maximum number of adjacent checked observations per bar. */
+  /** CheckboxGroup bin width in interactions or elapsed seconds, depending on the recording mode. */
   threshold?: number;
 }
 

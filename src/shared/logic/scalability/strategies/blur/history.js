@@ -17,50 +17,39 @@ export function binSliderHistory(interactions, { min, max, blur = 0 }) {
     return [...bins.values()].sort((left, right) => left.lower - right.lower);
 }
 
-// Threshold is the maximum size of one display episode. Keep the original
-// positions so merging never compresses the interaction axis or crosses a change.
-export function mergeSelectionEpisodes(interactions, { threshold = 1 } = {}) {
-    const limit = Number.isFinite(threshold) ? Math.max(1, Math.floor(threshold)) : 1;
-    const episodes = [];
+export function checkboxBlurRecords(interactions, isSelected, { width, mode, timeDomain }) {
+    const usesTime = mode === "time";
+    const [origin, end] = usesTime ? timeDomain : [0, interactions.length];
+    if (end <= origin) return [];
+    const size = Math.min(end - origin, usesTime ? width * 1000 : width);
+    const lastBin = Math.max(0, Math.ceil((end - origin) / size) - 1);
+    const bins = new Map();
 
-    interactions.forEach(({ value }, index) => {
-        const previous = episodes.at(-1);
-        if (previous && Object.is(previous.value, value) && previous.count < limit) {
-            previous.count += 1;
-            previous.latest = index;
-        } else {
-            episodes.push({ value, start: index, count: 1, latest: index });
-        }
+    interactions.forEach(({ value, timestamp }, index) => {
+        if (!Array.isArray(value) || !value.some(isSelected)) return;
+        const position = usesTime ? Date.parse(timestamp) : index;
+        if (!Number.isFinite(position) || position < origin || position > end) return;
+
+        const key = Math.min(lastBin, Math.floor((position - origin) / size));
+        if (!bins.has(key)) bins.set(key, []);
+        bins.get(key).push(index);
     });
 
-    return episodes;
-}
-
-export function checkboxEpisodeRecords(interactions, isSelected, threshold) {
-    return mergeSelectionEpisodes(
-        interactions.map(({ value }) => ({
-            value: Array.isArray(value) && value.some(isSelected),
-        })),
-        { threshold }
-    ).filter(episode => episode.value).map(episode => {
-        const next = episode.latest + 1;
+    const boundary = position => usesTime ? { time: position } : { index: position + 1 };
+    return Array.from(bins, ([key, indices]) => {
+        const lower = origin + key * size;
+        const upper = Math.min(end, origin + (key + 1) * size);
         return {
-            select: { index: episode.start + 1, time: interactions[episode.start].timestamp },
-            unselect: interactions[next]
-                ? { index: next + 1, time: interactions[next].timestamp }
-                : undefined,
-            episode,
+            select: boundary(lower),
+            unselect: boundary(upper),
+            blurBin: { lower, upper, indices },
         };
     });
 }
 
-export function checkboxEpisodeValue(interactions, episode, point, mode) {
-    if (mode === "time") {
-        for (let index = episode.latest; index > episode.start; index -= 1) {
-            if (Date.parse(interactions[index].timestamp) <= point) return interactions[index].value;
-        }
-        return interactions[episode.start].value;
-    }
-    const index = Math.min(episode.latest, Math.max(episode.start, Math.floor(point)));
+export function checkboxBlurValue(interactions, { indices }, point, mode) {
+    const index = indices.findLast(index =>
+        (mode === "time" ? Date.parse(interactions[index].timestamp) : index) <= point
+    ) ?? indices[0];
     return interactions[index].value;
 }

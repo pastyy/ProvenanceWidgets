@@ -104,10 +104,10 @@ function App() {
                         <h2 id="selection-heading">Checkbox Group</h2>
                     </div>
                     <label className="setting">
-                        <span>Merge threshold</span>
-                        <input type="range" min={1} max={8} value={threshold}
+                        <span>Bin width</span>
+                        <input type="range" min={1} max={20} value={threshold}
                             onChange={event => setThreshold(event.target.valueAsNumber)} />
-                        <output>{threshold === 1 ? "1 record" : `${threshold} records`}</output>
+                        <output>{threshold === 1 ? "1 interaction" : `${threshold} interactions`}</output>
                     </label>
                     <CheckboxGroup
                         id={selectionId}

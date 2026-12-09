@@ -36,7 +36,7 @@ import {
 import { getSelectionTimeDomain } from "../shared/logic/selectionTimeline.js";
 import {
     blurDefaults,
-    checkboxEpisodeValue,
+    checkboxBlurValue,
     resolveCheckboxTemporalBlur,
     withDefaultScalabilityView,
 } from "../shared/logic/scalability/index.js";
@@ -210,12 +210,12 @@ const CheckboxGroup = (props) => {
     const temporalView = scalability?.temporal_view;
     const smoothing = temporalView?.strategy === "smoothing";
     const smoothingBlurRadius = temporalView?.smoothing_options?.blur_radius;
-    const episodeThreshold = resolveCheckboxTemporalBlur(scalability);
-    const episodeHistory = useMemo(() => (
-        episodeThreshold !== null
+    const blurWidth = resolveCheckboxTemporalBlur(scalability);
+    const blurHistory = useMemo(() => (
+        blurWidth !== null
             ? serializedProvenance.data.filter(record => record.kind === "interaction")
             : null
-    ), [episodeThreshold, serializedProvenance.data]);
+    ), [blurWidth, serializedProvenance.data]);
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "checkbox-group",
@@ -247,6 +247,9 @@ const CheckboxGroup = (props) => {
         () => getSelectionTimeDomain(serializedProvenance.data),
         [historyVersion]
     );
+    const blurAxisDomain = showTimeline && blurHistory
+        ? [0, provenanceMode === "time" ? (timeDomain[1] - timeDomain[0]) / 1000 : blurHistory.length]
+        : null;
 
     useEffect(() => {
         const restored = resolveCheckboxGroupValue(
@@ -485,9 +488,9 @@ const CheckboxGroup = (props) => {
 
     const restoreTemporalAtContext = useCallback(
         context => {
-            const episode = context?.bar?.record?.episode;
-            const keys = episode && episodeHistory
-                ? checkboxEpisodeValue(episodeHistory, episode, context.point, provenanceMode)
+            const bin = context?.bar?.record?.blurBin;
+            const keys = bin && blurHistory
+                ? checkboxBlurValue(blurHistory, bin, context.point, provenanceMode)
                 : getCheckboxKeysAtTimelinePoint({
                     provenance: clipping.temporalProvenance,
                     point:
@@ -505,7 +508,7 @@ const CheckboxGroup = (props) => {
         },
         [
             clipping.temporalProvenance,
-            episodeHistory,
+            blurHistory,
             provenanceMode,
             restoreWidgetValue,
             id,
@@ -589,8 +592,8 @@ const CheckboxGroup = (props) => {
             clipping: clipping.enabled,
             smoothing,
             smoothingBlurRadius,
-            episodeHistory,
-            episodeThreshold,
+            blurHistory,
+            blurWidth,
             tooltipLabel,
             restoreTemporalAtContext,
         }),
@@ -611,8 +614,8 @@ const CheckboxGroup = (props) => {
             clipping.enabled,
             smoothing,
             smoothingBlurRadius,
-            episodeHistory,
-            episodeThreshold,
+            blurHistory,
+            blurWidth,
             tooltipLabel,
             restoreTemporalAtContext,
         ]
@@ -666,12 +669,13 @@ const CheckboxGroup = (props) => {
                     </div>
                 )}
                 {renderedChildren}
-                {visualize && hasProvenance && showTimeline && clipping.zoomedDomain && (
+                {visualize && hasProvenance && showTimeline && (blurAxisDomain || clipping.zoomedDomain) && (
                     <CheckboxZoomAxis
                         id={id}
                         elementRef={elementRef}
-                        domain={clipping.zoomedDomain}
+                        domain={blurAxisDomain ?? clipping.zoomedDomain}
                         mode={provenanceMode}
+                        showGuides={!blurAxisDomain}
                     />
                 )}
             </div>

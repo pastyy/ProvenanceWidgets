@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import ZoomedRangeAxis from "./ZoomRangeAxis.js";
 
 /** Align the selected-domain axis with the actual checkbox history tracks. */
-export default function CheckZoomAxis({ id, elementRef, domain, mode, panel = false }) {
+export default function CheckZoomAxis({ id, elementRef, domain, mode, panel = false, showGuides = true }) {
     const footerRef = useRef(null);
     const [layout, setLayout] = useState({ left: 0, width: 0, guideHeight: 0 });
     useLayoutEffect(() => {
@@ -49,7 +49,7 @@ export default function CheckZoomAxis({ id, elementRef, domain, mode, panel = fa
                         axisKind="interactions"
                         integerTicks
                         pixelLength={layout.width}
-                        guideHeight={layout.guideHeight}
+                        guideHeight={showGuides ? layout.guideHeight : 0}
                         minTickSpacing={mode === "time" ? 48 : Math.max(24, String(Math.floor(domain[1])).length * 7 + 10)}
                         horizontalInset={0}
                         rightInset={0}

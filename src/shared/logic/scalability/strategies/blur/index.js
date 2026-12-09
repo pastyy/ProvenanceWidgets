@@ -4,4 +4,4 @@ export {
     resolveSliderAggregateBlur,
     withDefaultScalabilityView,
 } from "./config.js";
-export { binSliderHistory, checkboxEpisodeRecords, checkboxEpisodeValue } from "./history.js";
+export { binSliderHistory, checkboxBlurRecords, checkboxBlurValue } from "./history.js";

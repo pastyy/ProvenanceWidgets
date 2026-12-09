@@ -12,7 +12,7 @@ independent from React and browser rendering.
 scalability/
 ├── index.js                 # Stable shared entry point for widget consumers
 ├── strategies/
-│   ├── blur/                # Slider bins and checkbox episodes
+│   ├── blur/                # Slider and checkbox history bins
 │   ├── clipping/            # Rolling history windows and hidden-record notices
 │   │   ├── README.md
 │   │   ├── index.js
@@ -42,7 +42,7 @@ scalability/
 | Directory | Public configuration value | Behavior |
 | --- | --- | --- |
 | No strategy module | `none` | Keep the unmodified view |
-| [blur](strategies/blur/README.md) | `blur` | Group slider aggregate bins or adjacent checkbox temporal observations |
+| [blur](strategies/blur/README.md) | `blur` | Group slider aggregate values or checkbox temporal observations into bins |
 | [clipping](strategies/clipping/README.md) | `clipping` | Limit displayed history while preserving source records |
 | [smoothing](strategies/smoothing/README.md) | `smoothing` | Replace dense slider marks with display-only curves |
 | [zoomin](strategies/zoomin/README.md) | `zoom_in` | Select an interaction, value, or two-dimensional region |
