@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { getSingleSliderBarGeometry } from "../logic/singleSliderBarGeometry.js";
 import { normalize } from "../logic/valueMath.js";
 import SliderSmoothingCurve from "./SliderSmoothingCurve.js";
@@ -98,4 +99,4 @@ const SingleSliderBars = ({
     );
 };
 
-export default SingleSliderBars;
+export default memo(SingleSliderBars);

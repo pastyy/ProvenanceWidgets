@@ -1,5 +1,6 @@
 import { Slider as Slider_ } from "primereact/slider/slider.esm.js";
 import {
+    memo,
     useCallback,
     useEffect,
     useMemo,
@@ -40,6 +41,8 @@ import {
 } from "../shared/logic/provenanceTooltip.js";
 import { resolveTemporalBrushEnabled } from "../shared/logic/sliderTemporal.js";
 import { getSliderViewPanelLayout } from "../shared/logic/sliderViewLayout.js";
+
+const SliderChart = memo(Chart);
 
 /**
  * The current React `value={[low, high]}` API and the split-value
@@ -355,6 +358,31 @@ const Rangeslider = (props) => {
         commitValue(nextValue, event);
     };
 
+    const getAggregateBarProps = useCallback(
+        (value, record) =>
+            getTooltipAnchorProps(
+                tooltipId,
+                formatAggregateTooltip({
+                    label: tooltipLabel,
+                    value,
+                    record,
+                    kind: "range",
+                    sequenceIndex: Math.max(
+                        0,
+                        (record.index ?? 1) - (aggregateProvenance.tooltipIndexOffset ?? 1)
+                    ),
+                    sequenceTotal: Math.max(
+                        0,
+                        (
+                            aggregateProvenance.detailedData
+                                ?.size ?? 0
+                        ) - (aggregateProvenance.tooltipIndexOffset ?? 1)
+                    ),
+                })
+            ),
+        [tooltipId, tooltipLabel, aggregateProvenance, serializedProvenance]
+    );
+
     return (
         <div
             ref={setContainerRef}
@@ -393,6 +421,7 @@ const Rangeslider = (props) => {
                         >
                             <RangeSliderBars
                                 provenance={aggregateProvenance}
+                                provenanceRevision={serializedProvenance}
                                 smoothingSamples={smoothingSamples}
                                 smoothingMethod={props.scalability?.aggregate_view?.smoothing_options?.method?.type}
                                 smoothingGradientKey={`${props.id}-range`}
@@ -402,28 +431,7 @@ const Rangeslider = (props) => {
                                 width={contentWidth}
                                 height={50}
                                 onRangeSelect={applyRegisteredValue}
-                                getBarProps={(value, record) =>
-                                    getTooltipAnchorProps(
-                                        tooltipId,
-                                        formatAggregateTooltip({
-                                            label: tooltipLabel,
-                                            value,
-                                            record,
-                                            kind: "range",
-                                            sequenceIndex: Math.max(
-                                                0,
-                                                (record.index ?? 1) - (aggregateProvenance.tooltipIndexOffset ?? 1)
-                                            ),
-                                            sequenceTotal: Math.max(
-                                                0,
-                                                (
-                                                    aggregateProvenance.detailedData
-                                                        ?.size ?? 0
-                                                ) - (aggregateProvenance.tooltipIndexOffset ?? 1)
-                                            ),
-                                        })
-                                    )
-                                }
+                                getBarProps={getAggregateBarProps}
                             />
                         </div>
                     )}
@@ -495,7 +503,7 @@ const Rangeslider = (props) => {
                             "0 2px 4px -1px rgba(0, 0, 0, 0.06)",
                     }}
                 >
-                    <Chart
+                    <SliderChart
                         widgetWidth={containerWidth}
                         target={props.id}
                         theme="light"

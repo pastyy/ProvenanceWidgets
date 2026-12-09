@@ -1,3 +1,4 @@
+import { memo } from "react";
 import {
     getRangeBarSegments,
     normalizeRangeBarIndex,
@@ -120,4 +121,4 @@ const RangeSliderBars = ({
     );
 };
 
-export default RangeSliderBars;
+export default memo(RangeSliderBars);

@@ -1,5 +1,6 @@
 import { Slider as Slider_ } from "primereact/slider/slider.esm.js";
 import {
+    memo,
     useCallback,
     useEffect,
     useMemo,
@@ -33,6 +34,8 @@ import {
 } from "../shared/logic/provenanceTooltip.js";
 import { resolveTemporalBrushEnabled } from "../shared/logic/sliderTemporal.js";
 import { getSliderViewPanelLayout } from "../shared/logic/sliderViewLayout.js";
+
+const SliderChart = memo(Chart);
 
 const callValueCallbacks = (props, value, event) => {
     const callbacks = new Set([
@@ -321,6 +324,87 @@ const Singleslider = (props) => {
         callValueCallbacks(propsRef.current, nextValue, event);
     };
 
+    const aggregateTargets = useMemo(() => (
+        visualize && containerWidth > 0 && hasProvenance && !smoothingActive && barKeys.map(key => {
+            const record = aggregateProvenance.aggregateData?.get(key);
+            if (!record) return null;
+            const centerPercent = max === min
+                ? 50
+                : (
+                    (Number(key) - min) /
+                    (max - min)
+                ) * 100;
+            const halfSlotPercent = barKeys.length > 1
+                ? 50 / (barKeys.length - 1)
+                : 50;
+            const hitLeft = Math.max(
+                0,
+                centerPercent - halfSlotPercent
+            );
+            const hitRight = Math.min(
+                100,
+                centerPercent + halfSlotPercent
+            );
+
+            const tooltipProps = getTooltipAnchorProps(
+                tooltip,
+                formatAggregateTooltip({
+                    label: tooltipLabel,
+                    value: key,
+                    record,
+                    kind: "slider",
+                    sequenceIndex: Math.max(
+                        0,
+                        (record.index ?? 1) - (aggregateProvenance.tooltipIndexOffset ?? 1)
+                    ),
+                    sequenceTotal: Math.max(
+                        0,
+                        (aggregateProvenance.detailedData?.size ?? 0) - (aggregateProvenance.tooltipIndexOffset ?? 1)
+                    ),
+                })
+            );
+
+            return (
+                <div
+                    key={key}
+                    {...tooltipProps}
+                    role="button"
+                    tabIndex={0}
+                    data-provenance-aggregate-value={key}
+                    aria-label={`Restore ${tooltipLabel} to ${key}`}
+                    onClick={() =>
+                        applyRegisteredValue(
+                            Number(key),
+                            "history"
+                        )
+                    }
+                    onKeyDown={event => {
+                        if (
+                            event.key === "Enter" ||
+                            event.key === " "
+                        ) {
+                            event.preventDefault();
+                            applyRegisteredValue(
+                                Number(key),
+                                "history"
+                            );
+                        }
+                    }}
+                    style={{
+                        ...tooltipProps.style,
+                        position: "absolute",
+                        left: `${hitLeft}%`,
+                        width: `${hitRight - hitLeft}%`,
+                        top: 0,
+                        bottom: 0,
+                        background: "transparent",
+                        cursor: "pointer",
+                    }}
+                />
+            );
+        })
+    ), [visualize, containerWidth, hasProvenance, smoothingActive, barKeys, aggregateProvenance, serializedProvenance, min, max, tooltip, tooltipLabel, applyRegisteredValue]);
+
     return (
         <div
             ref={setContainerRef}
@@ -365,6 +449,7 @@ const Singleslider = (props) => {
                         >
                             <SingleSliderBars
                                 provenance={aggregateProvenance}
+                                provenanceRevision={serializedProvenance}
                                 smoothingSamples={smoothingSamples}
                                 smoothingMethod={props.scalability?.aggregate_view?.smoothing_options?.method?.type}
                                 smoothingGradientKey={`${props.id}-single`}
@@ -383,84 +468,7 @@ const Singleslider = (props) => {
                                 pointerEvents: "none",
                             }}
                         >
-                            {!smoothingActive && barKeys.map(key => {
-                                const record = aggregateProvenance.aggregateData?.get(key);
-                                if (!record) return null;
-                                const centerPercent = max === min
-                                    ? 50
-                                    : (
-                                        (Number(key) - min) /
-                                        (max - min)
-                                    ) * 100;
-                                const halfSlotPercent = barKeys.length > 1
-                                    ? 50 / (barKeys.length - 1)
-                                    : 50;
-                                const hitLeft = Math.max(
-                                    0,
-                                    centerPercent - halfSlotPercent
-                                );
-                                const hitRight = Math.min(
-                                    100,
-                                    centerPercent + halfSlotPercent
-                                );
-
-                                const tooltipProps = getTooltipAnchorProps(
-                                    tooltip,
-                                    formatAggregateTooltip({
-                                        label: tooltipLabel,
-                                        value: key,
-                                        record,
-                                        kind: "slider",
-                                        sequenceIndex: Math.max(
-                                            0,
-                                            (record.index ?? 1) - (aggregateProvenance.tooltipIndexOffset ?? 1)
-                                        ),
-                                        sequenceTotal: Math.max(
-                                            0,
-                                            (aggregateProvenance.detailedData?.size ?? 0) - (aggregateProvenance.tooltipIndexOffset ?? 1)
-                                        ),
-                                    })
-                                );
-
-                                return (
-                                    <div
-                                        key={key}
-                                        {...tooltipProps}
-                                        role="button"
-                                        tabIndex={0}
-                                        data-provenance-aggregate-value={key}
-                                        aria-label={`Restore ${tooltipLabel} to ${key}`}
-                                        onClick={() =>
-                                            applyRegisteredValue(
-                                                Number(key),
-                                                "history"
-                                            )
-                                        }
-                                        onKeyDown={event => {
-                                            if (
-                                                event.key === "Enter" ||
-                                                event.key === " "
-                                            ) {
-                                                event.preventDefault();
-                                                applyRegisteredValue(
-                                                    Number(key),
-                                                    "history"
-                                                );
-                                            }
-                                        }}
-                                        style={{
-                                            ...tooltipProps.style,
-                                            position: "absolute",
-                                            left: `${hitLeft}%`,
-                                            width: `${hitRight - hitLeft}%`,
-                                            top: 0,
-                                            bottom: 0,
-                                            background: "transparent",
-                                            cursor: "pointer",
-                                        }}
-                                    />
-                                );
-                            })}
+                            {aggregateTargets}
                         </div>
                     </div>
                 )}
@@ -526,7 +534,7 @@ const Singleslider = (props) => {
                             "0 2px 4px -1px rgba(0, 0, 0, 0.06)",
                     }}
                 >
-                    <Chart
+                    <SliderChart
                         widgetWidth={containerWidth}
                         target={props.id}
                         theme="light"

@@ -67,7 +67,7 @@ const AggregateView = ({ target }) => {
 
         intervalRef.current = setInterval(() => {
             updateColoredBoxes();
-        }, 200);
+        }, 2000);
 
         return () => {
             if (intervalRef.current) {

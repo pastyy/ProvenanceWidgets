@@ -23,7 +23,7 @@ const useProvenanceController = ({
     scheduler,
     valuesEqual,
 }) => {
-    const [, render] = useReducer(count => count + 1, 0);
+    const [revision, render] = useReducer(count => count + 1, 0);
     const initialProvenanceRef = useRef(provenance);
 
     const controller = useMemo(
@@ -126,8 +126,13 @@ const useProvenanceController = ({
         [controller]
     );
 
+    const snapshot = useMemo(
+        () => controller.getSnapshot(),
+        [controller, revision]
+    );
+
     return {
-        ...controller.getSnapshot(),
+        ...snapshot,
         controller,
         recordInteraction,
         recordExternalChange,
