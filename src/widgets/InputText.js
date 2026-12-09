@@ -22,7 +22,12 @@ import {
 } from "../shared/logic/barAppearance.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import Chart from "./Chart.js";
-import { resolveRecordAggregateView } from "../shared/logic/scalability/index.js";
+import { TextBlurAggregate, TextBlurTemporal } from "./InputTextBlur.js";
+import {
+    groupTextBlurByLength,
+    resolveRecordAggregateView,
+    textBlurPoints,
+} from "../shared/logic/scalability/index.js";
 import {
     callInputTextCallbacks,
     getControlledInputTextValue,
@@ -57,6 +62,8 @@ const InputText = (props) => {
     } = useWidgetRegistry();
     const [showSuggestions, setShowSuggestions] = useState(false);
     const [isDropdownVisible, setDropdownVisible] = useState(false);
+    const aggregateBlur = props.scalability?.aggregate_view?.strategy === "blur";
+    const temporalBlur = props.scalability?.temporal_view?.strategy === "blur";
     const elementRef = useRef(null);
     const [measureContainer, { width: containerWidth }] = useElementSize();
     const setContainerRef = useCallback(node => {
@@ -272,8 +279,21 @@ const InputText = (props) => {
         applyRegisteredValue(revertedValue, "history");
     }, [revertedValue, applyRegisteredValue]);
 
+    const showBlurAggregate = aggregateBlur && showSuggestions && !isDropdownVisible;
+    const showBlurTemporal = temporalBlur && visualize && isDropdownVisible;
+    const blurPoints = useMemo(() => (
+        showBlurAggregate || showBlurTemporal ? textBlurPoints(serializedProvenance.data) : []
+    ), [serializedProvenance.data, showBlurAggregate, showBlurTemporal]);
+    const blurGroups = useMemo(() => {
+        if (!showBlurAggregate) return [];
+        const query = text === currentValue ? "" : text.toLocaleLowerCase();
+        return groupTextBlurByLength(query
+            ? blurPoints.filter(({ value }) => value.toLocaleLowerCase().includes(query))
+            : blurPoints);
+    }, [blurPoints, currentValue, showBlurAggregate, text]);
+
     const suggestions = useMemo(() => {
-        if (!aggregateProvenance?.aggregateData || !hasProvenance) return [];
+        if (aggregateBlur || !aggregateProvenance?.aggregateData || !hasProvenance) return [];
 
         const query = text.toLocaleLowerCase();
         const entries = [...aggregateProvenance.aggregateData.entries()]
@@ -307,7 +327,7 @@ const InputText = (props) => {
                     interpolateOranges
                 ) || "#f4bd88",
         }));
-    }, [aggregateProvenance, hasProvenance, text, historyVersion]);
+    }, [aggregateBlur, aggregateProvenance, hasProvenance, text, historyVersion]);
 
     const commitValue = (
         value,
@@ -410,7 +430,7 @@ const InputText = (props) => {
 
             {!isDropdownVisible &&
                 showSuggestions &&
-                suggestions.length > 0 && (
+                (aggregateBlur ? blurGroups.length > 0 : suggestions.length > 0) && (
                     <div
                         role="listbox"
                         aria-label={
@@ -433,7 +453,15 @@ const InputText = (props) => {
                             overflowY: "auto",
                         }}
                     >
-                        {suggestions.map(({
+                        {aggregateBlur ? (
+                            <TextBlurAggregate
+                                groups={blurGroups}
+                                provenance={aggregateProvenance}
+                                selected={text}
+                                onSelect={selectSuggestion}
+                                visualize={visualize}
+                            />
+                        ) : suggestions.map(({
                             value,
                             record,
                             width,
@@ -574,16 +602,25 @@ const InputText = (props) => {
                             "0 2px 4px -1px rgba(0, 0, 0, 0.06)",
                     }}
                 >
-                    <Chart
-                        widgetWidth={containerWidth}
-                        target={id}
-                        theme="light"
-                        provenance={serializedProvenance}
-                        provenanceStrategy={strategy}
-                        mode={provenanceMode}
-                        temporalBrush={temporalBrush}
-                        scalability={props.scalability}
-                    />
+                    {temporalBlur ? (
+                        <TextBlurTemporal
+                            points={blurPoints}
+                            width={containerWidth}
+                            mode={provenanceMode}
+                            onRestore={applyRegisteredValue}
+                        />
+                    ) : (
+                        <Chart
+                            widgetWidth={containerWidth}
+                            target={id}
+                            theme="light"
+                            provenance={serializedProvenance}
+                            provenanceStrategy={strategy}
+                            mode={provenanceMode}
+                            temporalBrush={temporalBrush}
+                            scalability={props.scalability}
+                        />
+                    )}
                 </div>
             )}
         </div>

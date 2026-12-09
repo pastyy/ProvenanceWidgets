@@ -7,6 +7,8 @@ source history and the original widgets' restore controls.
 | --- | --- | --- | --- |
 | SingleSlider | `aggregate_view` | `blur_options.blur` | Bin width in slider units. Zero shows the exact-value bars. |
 | CheckboxGroup | `temporal_view` | `blur_options.threshold` | Bin width on the history axis, in interactions or seconds. Each option shows one block per occupied bin. |
+| InputText | `aggregate_view` | `strategy: "blur"` | One group per exact character length, with distinct queries sorted alphabetically and labeled by submission count. |
+| InputText | `temporal_view` | `strategy: "blur"` | One point per submission, plotted by character length against submission order or elapsed seconds. |
 
 ```js
 const sliderScalability = {
@@ -27,6 +29,11 @@ grey stacked in proportion. Bins without observations are blank. The
 stack summarizes counts and does not place changes in their original order.
 A click restores the last actual state at or before the clicked position
 within the bin, or its first observation if the click comes earlier.
+
+InputText counts user-perceived characters (graphemes) where supported.
+It includes repeat submissions and excludes the starting value and periodic
+samples. Hover a temporal point to see the original query, or select it to
+restore that query. Neither text view uses a bin width.
 
 [blurDefaults.js](./blurDefaults.js) configures the PW defaults for these
 two views. An explicit view configuration takes precedence. Rebuild PW
