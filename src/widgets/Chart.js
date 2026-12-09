@@ -42,6 +42,7 @@ import {
     temporalTriggerMetric,
     resolveRecordTemporalView,
     getClippedTemporalYPositions,
+    layoutTextTemporalAppearances,
     resolveSliderTemporalSmoothing,
 } from "../shared/logic/scalability/index.js";
 import {
@@ -67,6 +68,8 @@ const TEMPORAL_BRUSH_HEIGHT = 240;
 const TEMPORAL_SLIDER_HEIGHT = 250;
 // Text history uses a taller fixed plot without an inner scrollbar.
 const INPUT_TEXT_TEMPORAL_HEIGHT = 440;
+const INPUT_TEXT_APPEARANCE_TRACK_PERCENT = 60;
+const INPUT_TEXT_APPEARANCE_AXIS_HEIGHT = 36;
 const TEMPORAL_ZOOM_BRUSH_CROSS_AXIS_SIZE = 32;
 const formatTimeTick = value => `${value}s`;
 
@@ -1178,6 +1181,14 @@ const Chart = ({
                 inputTextPlotHeight,
                 inputTextBrushEnabled ? selectedTimeRange : null
             );
+        const appearanceLayout = chartData.isInputText && scalability?.temporal_view?.strategy === "blur"
+            ? layoutTextTemporalAppearances(inputTextEntries, inputTextYPositions)
+            : null;
+        const appearanceTicks = appearanceLayout ? buildAdaptiveSliderTicks({
+            min: 0,
+            max: appearanceLayout.max,
+            pixelLength: (widgetWidth - 64) * INPUT_TEXT_APPEARANCE_TRACK_PERCENT / 100,
+        }) : [];
         const inputTextBrushYPositions = clipping.enabled
             ? inputTextYPositions
             : getTemporalYPositions(
@@ -1373,7 +1384,7 @@ const Chart = ({
                 style={{
                     display: "flex",
                     alignItems: "stretch",
-                    height: `${inputTextPlotHeight}px`,
+                    height: `${inputTextPlotHeight + (appearanceLayout ? INPUT_TEXT_APPEARANCE_AXIS_HEIGHT : 0)}px`,
                     overflow: "visible",
                 }}
             >
@@ -1437,6 +1448,7 @@ const Chart = ({
                     {inputTextEntries.map(([, records], index) => {
                         const record = records[0];
                         const value = record.value;
+                        const appearanceMark = appearanceLayout?.marks[index];
                         const relativeIndex =
                             index /
                             (inputTextEntries.length - 1 || 1);
@@ -1459,8 +1471,10 @@ const Chart = ({
                                 style={{
                                     position: "absolute",
                                     top:
-                                        `${inputTextYPositions[index] - 12}px`,
-                                    left: 0,
+                                        `${inputTextYPositions[index] - 12 + (appearanceMark?.yOffset ?? 0)}px`,
+                                    left: appearanceMark
+                                        ? `${appearanceMark.appearance / appearanceLayout.max * INPUT_TEXT_APPEARANCE_TRACK_PERCENT}%`
+                                        : 0,
                                     right: reserveInputTextZoomAxisSpace
                                         ? `${ZOOM_AXIS_RIGHT_SPACE}px`
                                         : 0,
@@ -1475,11 +1489,14 @@ const Chart = ({
                                     data-provenance-temporal-value={
                                         value
                                     }
+                                    data-provenance-appearance={appearanceMark?.appearance}
                                     aria-label={
                                         `Restore ${chartData.tooltipLabel} ` +
                                         `to ${value === ""
                                             ? "<empty>"
-                                            : value}`
+                                            : value}` + (appearanceMark
+                                            ? `, appearance ${appearanceMark.appearance}`
+                                            : "")
                                     }
                                     onClick={() =>
                                         restoreInputTextTemporalValue({
@@ -1525,6 +1542,31 @@ const Chart = ({
                             </div>
                         );
                     })}
+                    {appearanceLayout && (
+                        <div
+                            data-provenance-appearance-axis={target}
+                            style={{
+                                position: "absolute",
+                                top: "100%",
+                                left: "12px",
+                                width: `${INPUT_TEXT_APPEARANCE_TRACK_PERCENT}%`,
+                                borderTop: `1px solid ${axisColor}`,
+                                color: labelColor,
+                                textAlign: "center",
+                                fontSize: "11px",
+                            }}
+                        >
+                            {appearanceTicks.map(tick => (
+                                <span key={tick} style={{
+                                    position: "absolute",
+                                    top: "2px",
+                                    left: `${100 * tick / appearanceLayout.max}%`,
+                                    transform: "translateX(-50%)",
+                                }}>{tick}</span>
+                            ))}
+                            <div style={{ marginTop: "17px" }}>Appearance #</div>
+                        </div>
+                    )}
                 </div>
             </div>
         );

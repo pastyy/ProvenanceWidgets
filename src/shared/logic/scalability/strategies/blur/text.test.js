@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groupTextBlurByLength } from "./text.js";
+import { groupTextBlurByLength, layoutTextTemporalAppearances } from "./text.js";
 
 const record = (value, kind = "interaction") => ({ value, kind });
 
@@ -31,4 +31,19 @@ test("text blur counts user-perceived characters and filters the original query 
     assert.deepEqual(groupTextBlurByLength(records, "北"), [
         { length: 2, count: 2, values: [["北京", 2]] },
     ]);
+});
+
+test("text temporal blur counts each exact query separately and skips periodic samples", () => {
+    const entries = [
+        record("", "baseline"),
+        record("pear"),
+        record("pear", "sample"),
+        record("plum"),
+        record("pear"),
+    ].map((entry, index) => [index, [entry]]);
+    const { max, marks } = layoutTextTemporalAppearances(entries, [0, 10, 10, 20, 30]);
+
+    assert.equal(max, 2);
+    assert.deepEqual(marks.map(mark => mark.appearance), [0, 1, 1, 1, 2]);
+    assert.deepEqual(marks.map(mark => mark.yOffset), [0, -4, 4, 0, 0]);
 });
