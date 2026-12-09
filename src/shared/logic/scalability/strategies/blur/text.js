@@ -40,15 +40,23 @@ export function groupTextBlurByLength(points) {
     }));
 }
 
-export function binTextBlurTimeline(points, { mode, width }) {
-    const usesTime = mode === "time";
-    const bins = new Map();
-    for (const point of points) {
-        const position = usesTime ? point.seconds : point.index - 1;
-        const start = Math.floor(position / width) * width;
-        const key = `${start}:${point.length}`;
-        const end = usesTime ? start + width : Math.min(start + width, points.length);
-        bins.set(key, { key, start, end, latest: point });
-    }
-    return [...bins.values()];
+export function layoutTextBlurOccurrences(points) {
+    const appearances = new Map();
+    const overlaps = new Map();
+    const plotted = points.map(point => {
+        const appearance = (appearances.get(point.value) ?? 0) + 1;
+        appearances.set(point.value, appearance);
+
+        const key = `${appearance}:${point.length}`;
+        const overlap = overlaps.get(key) ?? { count: 0 };
+        const rank = overlap.count;
+        overlap.count += 1;
+        overlaps.set(key, overlap);
+        return { ...point, appearance, overlap, rank };
+    });
+
+    return plotted.map(({ overlap, rank, ...point }) => ({
+        ...point,
+        offset: overlap.count === 1 ? 0 : rank / (overlap.count - 1) - 0.5,
+    }));
 }

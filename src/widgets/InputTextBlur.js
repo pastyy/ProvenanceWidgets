@@ -102,43 +102,40 @@ export function TextBlurAggregate({ groups, provenance, selected, onSelect, visu
     });
 }
 
-export function TextBlurTemporal({ bins, submissions, mode, width, onRestore }) {
-    const [active, setActive] = useState(null);
-    if (!bins.length) return null;
+export function TextBlurTemporal({ points, mode, width, onRestore }) {
+    const [activeIndex, setActiveIndex] = useState(null);
+    if (!points.length) return null;
 
     const time = mode === "time";
-    const activeKey = active?.mode === mode ? active.key : null;
-    const shown = bins.find(bin => bin.key === activeKey) ??
-        bins.find(bin => bin.latest.index === submissions) ??
-        bins[0];
-    const value = displayValue(shown.latest.value);
-    const xMax = bins.reduce((max, { end }) => Math.max(max, end), 1);
-    const yMax = bins.reduce((max, { latest }) => Math.max(max, latest.length), 1);
+    const shown = points[activeIndex] ?? points.at(-1);
+    const value = displayValue(shown.value);
+    const xMax = points.reduce((max, point) => Math.max(max, point.appearance), 1);
+    const yMax = points.reduce((max, point) => Math.max(max, point.length), 1);
     const chartWidth = Math.max(width || 320, 200);
     const left = 34;
     const right = chartWidth - 22;
     const bottom = 116;
     const x = scaleLinear([0, xMax], [left, right]);
     const y = scaleLinear([0, yMax], [bottom, 27]).nice(4);
-    const xTicks = x.ticks(4).filter(tick => time || Number.isInteger(tick));
+    const xTicks = x.ticks(4).filter(Number.isInteger);
     const yTicks = y.ticks(4).filter(Number.isInteger);
-    const barHeight = Math.min(10, Math.abs(y(1) - y(0)) * 0.75);
+    const spread = Math.min(10, Math.abs(y(1) - y(0)) * 0.9);
 
     const chart = (
         <svg
             viewBox={`0 0 ${chartWidth} 166`}
             style={{ width: "100%", display: "block" }}
             role="group"
-            aria-label={`Search length by ${time ? "elapsed time" : "submission order"}`}
-            onPointerLeave={() => setActive(null)}
+            aria-label="Search length by appearance number"
+            onPointerLeave={() => setActiveIndex(null)}
             onBlur={event => {
-                if (!event.currentTarget.contains(event.relatedTarget)) setActive(null);
+                if (!event.currentTarget.contains(event.relatedTarget)) setActiveIndex(null);
             }}
         >
             <g fill="#495057" fontSize="11">
                 <text x={left} y="15">Characters</text>
                 <text x={(left + right) / 2} y="156" textAnchor="middle">
-                    {time ? "Elapsed time (s)" : "Submission #"}
+                    Appearance #
                 </text>
                 {xTicks.map(tick => (
                     <text key={tick} x={x(tick)} y={bottom + 21} textAnchor="middle">{tick}</text>
@@ -150,36 +147,34 @@ export function TextBlurTemporal({ bins, submissions, mode, width, onRestore }) 
                     </g>
                 ))}
             </g>
-            {bins.map(({ key, start, end, latest }) => {
-                const interval = time ? `${start}–${end}s` : `#${start + 1}–${end}`;
-                const label = `${interval} · ${displayValue(latest.value)}`;
-                const barWidth = x(end) - x(start);
-                const gap = Math.min(barWidth / 6, 1);
-                const showValue = () => setActive({ key, mode });
+            {points.map((point, index) => {
+                const timeLabel = time ? ` · ${point.seconds}s elapsed` : "";
+                const label = `${displayValue(point.value)} · appearance ${point.appearance}${timeLabel}`;
+                const showValue = () => setActiveIndex(index);
                 return (
-                    <rect
-                        key={key}
-                        x={x(start) + gap / 2}
-                        y={y(latest.length) - barHeight / 2}
-                        width={barWidth - gap}
-                        height={barHeight}
-                        rx={Math.min(2, barWidth / 4)}
-                        fill={interpolateOranges(0.3 + 0.7 * (latest.index - 1) / (submissions - 1 || 1))}
+                    <circle
+                        key={point.index}
+                        cx={x(point.appearance)}
+                        cy={y(point.length) + point.offset * spread}
+                        r="3"
+                        fill={interpolateOranges(0.3 + 0.7 * index / (points.length - 1 || 1))}
+                        stroke="#fff"
+                        strokeWidth="0.5"
                         style={{ cursor: "pointer" }}
                         role="button"
                         tabIndex={0}
                         aria-label={label}
                         onPointerEnter={showValue}
                         onFocus={showValue}
-                        onClick={() => onRestore(latest.value)}
+                        onClick={() => onRestore(point.value)}
                         onKeyDown={event => {
                             if (event.key !== "Enter" && event.key !== " ") return;
                             event.preventDefault();
-                            onRestore(latest.value);
+                            onRestore(point.value);
                         }}
                     >
                         <title>{label}</title>
-                    </rect>
+                    </circle>
                 );
             })}
         </svg>

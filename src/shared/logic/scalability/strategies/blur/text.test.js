@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { binTextBlurTimeline, groupTextBlurByLength, textBlurPoints } from "./text.js";
+import { groupTextBlurByLength, layoutTextBlurOccurrences, textBlurPoints } from "./text.js";
 
 const record = (value, seconds, kind = "interaction") => ({
     value,
@@ -43,7 +43,7 @@ test("text blur retains repeated submissions and measures time from the first su
     assert.deepEqual(textBlurPoints([record("initial", 0, "baseline")]), []);
 });
 
-test("text timeline merges neighboring submissions of the same length and preserves the latest original query", () => {
+test("text timeline counts appearances independently for each exact query", () => {
     const points = textBlurPoints([
         record("pear", 1),
         record("peach", 2),
@@ -51,18 +51,23 @@ test("text timeline merges neighboring submissions of the same length and preser
         record("apple", 4),
         record("pear", 5),
     ]);
-    const bins = binTextBlurTimeline(points, { mode: "interaction", width: 3 });
+    const plotted = layoutTextBlurOccurrences(points);
 
-    assert.deepEqual(bins.map(({ start, end, latest }) => [start, end, latest.value]), [
-        [0, 3, "plum"], [0, 3, "peach"], [3, 5, "apple"], [3, 5, "pear"],
+    assert.deepEqual(plotted.map(({ value, appearance }) => [value, appearance]), [
+        ["pear", 1], ["peach", 1], ["plum", 1], ["apple", 1], ["pear", 2],
     ]);
 });
 
-test("text timeline uses fixed time intervals and leaves unoccupied intervals blank", () => {
-    const points = textBlurPoints([record("pear", 1), record("plum", 2), record("plum", 4), record("pear", 12)]);
-    const bins = binTextBlurTimeline(points, { mode: "time", width: 3 });
+test("text timeline offsets overlapping dots without changing their lengths or appearance numbers", () => {
+    const points = textBlurPoints([
+        record("pear", 1),
+        record("plum", 2),
+        record("kiwi", 3),
+        record("pear", 4),
+    ]);
+    const plotted = layoutTextBlurOccurrences(points);
 
-    assert.deepEqual(bins.map(({ start, end, latest }) => [start, end, latest.index]), [
-        [0, 3, 2], [3, 6, 3], [9, 12, 4],
+    assert.deepEqual(plotted.map(({ length, appearance, offset }) => [length, appearance, offset]), [
+        [4, 1, -0.5], [4, 1, 0], [4, 1, 0.5], [4, 2, 0],
     ]);
 });

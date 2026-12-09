@@ -8,7 +8,7 @@ source history and the original widgets' restore controls.
 | SingleSlider | `aggregate_view` | `blur_options.blur` | Bin width in slider units. Zero shows the exact-value bars. |
 | CheckboxGroup | `temporal_view` | `blur_options.threshold` | Bin width on the history axis, in interactions or seconds. Each option shows one block per occupied bin. |
 | InputText | `aggregate_view` | `strategy: "blur"` | One horizontal bar per exact character length, with each query's submission count encoded by its segment width. |
-| InputText | `temporal_view` | `blur_options.threshold` | One block per occupied history interval and character length, using submissions or elapsed seconds. |
+| InputText | `temporal_view` | `strategy: "blur"` | One dot per submission, arranged by appearance number for each exact query and by character length. |
 
 ```js
 const sliderScalability = {
@@ -32,11 +32,10 @@ within the bin, or its first observation if the click comes earlier.
 
 InputText counts user-perceived characters (graphemes) where supported.
 It includes repeat submissions and excludes the starting value and periodic
-samples. The Temporal view shows the most recent query by default and updates
-the displayed query as blocks are hovered or focused. Select a block to restore
-its query. A temporal block takes its color and restore value from
-the latest submission of its length in that interval. The default temporal
-bin width is three submissions or seconds.
+samples. When dots share a character length and appearance number, the
+Temporal view offsets them slightly so they can be distinguished. Hover,
+focus, or select a dot to read or restore its original query. The appearance
+axis applies in both recording modes.
 
 [blurDefaults.js](./blurDefaults.js) configures the PW defaults for these
 two views. An explicit view configuration takes precedence. Rebuild PW
