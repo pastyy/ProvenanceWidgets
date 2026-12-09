@@ -13,6 +13,16 @@ import {
     getClippedSelectionRestorePoint,
 } from "../shared/logic/scalability/index.js";
 
+const UNSELECTED_COLOR = "#E5E5E5";
+const selectedColor = relativeTime => d3.interpolateOranges(0.3 + relativeTime * 0.7);
+
+function blurBinBackground({ indices, selectedCount }, color) {
+    if (selectedCount === 0) return UNSELECTED_COLOR;
+    if (selectedCount === indices.length) return color;
+    const percent = 100 * selectedCount / indices.length;
+    return `linear-gradient(to top, ${color} ${percent}%, ${UNSELECTED_COLOR} ${percent}%)`;
+}
+
 const TimelineVis = ({
     records,
     maxIndex,
@@ -43,9 +53,7 @@ const TimelineVis = ({
             timeDomain,
             brushRange,
         }).map(bar => {
-            const color = bar.isLatest
-                ? d3.interpolateOranges(0.3 + bar.relativeTime * 0.7)
-                : "#E5E5E5";
+            const color = bar.isLatest ? selectedColor(bar.relativeTime) : UNSELECTED_COLOR;
             return {
                 ...bar,
                 color,
@@ -123,6 +131,8 @@ const TimelineVis = ({
                 {bars.map(bar => {
                     const bin = bar.record.blurBin;
                     const count = bin?.indices.length;
+                    const deselectedCount = bin && count - bin.selectedCount;
+                    const binColor = bin && selectedColor(bar.relativeTime);
                     const binWidth = trackWidth * parseFloat(bar.width) / 100;
                     const labelOverlap = Math.max(0, labelWidth - trackWidth * parseFloat(bar.left) / 100);
                     const binRange = bin && (mode === "time"
@@ -132,7 +142,7 @@ const TimelineVis = ({
                         tooltipId,
                         () => {
                             if (bin) {
-                                return `${widgetId}: ${value}\nRange: ${binRange}\nInteractions: ${count}`;
+                                return `${widgetId}: ${value}\nRange: ${binRange}\nSelected: ${bin.selectedCount}\nDeselected: ${deselectedCount}`;
                             }
                             const content = formatTemporalTooltip({
                                 label: widgetId,
@@ -152,13 +162,14 @@ const TimelineVis = ({
                             data-provenance-timeline-bar="true"
                             data-provenance-temporal-bin={binRange || undefined}
                             data-provenance-bin-count={count}
+                            data-provenance-bin-selected-count={bin?.selectedCount}
                             data-provenance-temporal-value={value}
                             {...tooltipProps}
                             role={onRestore ? "button" : undefined}
                             tabIndex={onRestore ? 0 : undefined}
                             aria-label={
                                 onRestore
-                                    ? `Restore ${widgetId} to ${value}${bin ? `, range ${binRange}, ${count} interactions` : ""}`
+                                    ? `Restore ${widgetId} to ${value}${bin ? `, range ${binRange}, ${bin.selectedCount} selected, ${deselectedCount} deselected` : ""}`
                                     : undefined
                             }
                             onMouseDown={event => {
@@ -196,11 +207,14 @@ const TimelineVis = ({
                                 ...(bin && {
                                     display: "grid",
                                     placeItems: "center",
-                                    color: d3.lab(bar.color).l < 57 ? "#fff" : "#1f2937",
+                                    background: blurBinBackground(bin, binColor),
+                                    color: bin.selectedCount > count / 2 && d3.lab(binColor).l < 57 ? "#fff" : "#1f2937",
                                     fontSize: "11px",
                                     fontWeight: 600,
-                                    border: binWidth >= 4 ? "1px solid #fff" : 0,
-                                    borderRadius: binWidth >= 4 ? "4px" : 0,
+                                    border: 0,
+                                    borderInlineEnd: binWidth >= 8 ? "1px solid #fff" : 0,
+                                    boxShadow: binWidth >= 4 && binWidth < 8 ? "inset -0.5px 0 #0002" : undefined,
+                                    borderRadius: binWidth >= 12 ? "3px" : 0,
                                     paddingInlineStart: Math.min(binWidth, labelOverlap),
                                 }),
                                 opacity: 1,

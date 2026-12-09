@@ -21,13 +21,12 @@ const checkboxScalability = {
 A slider bin counts interactions within its value range. Its latest
 interaction supplies the exact value restored on click, and the bin uses
 that value's original aggregate recency color.
-Checkbox tracks use aligned bins and leave completely empty bins blank.
-Checked observations in the same bin share a block, including ones
-separated by unchecked observations. When space allows, a block shows its
-count. As with the original checkbox timeline, each option's latest block
-uses the native orange recency scale and earlier blocks are grey. A click restores the latest
-matching observation at or before the clicked position within the bin, or
-the bin's first observation if the click comes earlier.
+Checkbox tracks use aligned, fixed-width bins. Each bin summarizes how
+many observations had the option checked or unchecked, with orange and
+grey stacked in proportion. Bins without observations are blank. The
+stack summarizes counts and does not place changes in their original order.
+A click restores the last actual state at or before the clicked position
+within the bin, or its first observation if the click comes earlier.
 
 [blurDefaults.js](./blurDefaults.js) configures the PW defaults for these
 two views. An explicit view configuration takes precedence. Rebuild PW

@@ -26,23 +26,25 @@ export function checkboxBlurRecords(interactions, isSelected, { width, mode, tim
     const bins = new Map();
 
     interactions.forEach(({ value, timestamp }, index) => {
-        if (!Array.isArray(value) || !value.some(isSelected)) return;
+        if (!Array.isArray(value)) return;
         const position = usesTime ? Date.parse(timestamp) : index;
         if (!Number.isFinite(position) || position < origin || position > end) return;
 
         const key = Math.min(lastBin, Math.floor((position - origin) / size));
-        if (!bins.has(key)) bins.set(key, []);
-        bins.get(key).push(index);
+        if (!bins.has(key)) bins.set(key, { indices: [], selectedCount: 0 });
+        const bin = bins.get(key);
+        bin.indices.push(index);
+        if (value.some(isSelected)) bin.selectedCount += 1;
     });
 
     const boundary = position => usesTime ? { time: position } : { index: position + 1 };
-    return Array.from(bins, ([key, indices]) => {
+    return Array.from(bins, ([key, bin]) => {
         const lower = origin + key * size;
         const upper = Math.min(end, origin + (key + 1) * size);
         return {
             select: boundary(lower),
             unselect: boundary(upper),
-            blurBin: { lower, upper, indices },
+            blurBin: { lower, upper, ...bin },
         };
     });
 }
