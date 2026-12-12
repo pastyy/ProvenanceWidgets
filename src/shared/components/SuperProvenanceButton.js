@@ -7,6 +7,7 @@ import useWidgetRegistry from '../../provenance/hooks/useWidgetRegistry.js';
 import { scaleOrdinal } from 'd3-scale';
 import { schemeCategory10 } from 'd3-scale-chromatic';
 import ProvenanceContext from '../../provenance/ProvenanceContext.js';
+import { useLinkedFocusEnabled } from '../contexts/LinkedFocusContext.js';
 import {
     buildSuperInteractionSequence,
     getSuperWidgetIds,
@@ -15,6 +16,8 @@ import {
 
 const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush }) => {
     const [open, setOpen] = useState(false);
+    const [hasOpened, setHasOpened] = useState(false);
+    const linkedFocusEnabled = useLinkedFocusEnabled();
     const [registeredComponents] = useProvenance()
     const [widgetColors] = useWidgetColors()
     const { registrations } = useWidgetRegistry();
@@ -198,7 +201,10 @@ const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush }) => {
                 <Button
                     ref={buttonRef}
                     aria-label="Toggle SuperProvenance temporal view"
-                    onClick={() => setOpen(previous => !previous)}
+                    onClick={() => {
+                        setHasOpened(true);
+                        setOpen(previous => !previous);
+                    }}
                     style={{ width: "40px", height: "40px" }}
                     text
                     icon={() => open
@@ -207,7 +213,7 @@ const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush }) => {
                     }
                 />
             </div>
-            {open && (
+            {(open || (linkedFocusEnabled && hasOpened)) && <div hidden={!open}>
                 <div
                     style={{
                         position: 'absolute',
@@ -234,7 +240,7 @@ const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush }) => {
                         temporalBrush={temporalBrush}
                     />
                 </div>
-            )}
+            </div>}
         </>
     )
 }

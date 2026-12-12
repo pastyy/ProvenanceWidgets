@@ -4,6 +4,8 @@ import TimeZoomBrush from "./TimeZoomBrush.js";
 import ZoomedRangeAxis from "./ZoomRangeAxis.js";
 import SelectionTimelineSmoothing from "./SelectionTimelineSmoothing.js";
 import useElementSize from "../hooks/useElementSize.js";
+import { useLinkedFocus, useLinkedFocusSource } from "../contexts/LinkedFocusContext.js";
+import { focusTimeExtent, projectFocus } from "../logic/linkedFocus.js";
 import { normalizeSelectionBrushRange as normRange } from "../logic/selectionTimeline.js";
 import {
     superTimeBars,
@@ -37,6 +39,8 @@ export default function SuperTemper({
     const [selection, setSelection] = useState(null);
     const previous = useRef(null);
     const key = JSON.stringify([id, temporalBrush, config, temporalView.clipping.resetKey]);
+    const focus = useLinkedFocusSource(id, key, interactions);
+    const linkedTimeRange = useLinkedFocus(id);
     const metric = timeZoomMetric(entries, config.trigger.type);
     const reset = !previous.current || previous.current.key !== key ||
         entries.length < previous.current.count || metric < previous.current.metric;
@@ -45,6 +49,10 @@ export default function SuperTemper({
         : [0, 100];
     const zoomed = range[0] > 0 || range[1] < 100;
     const bars = superTimeBars(visibleInteractions, range);
+    const linkedBand = projectFocus({
+        timeRange: linkedTimeRange, mode: "interaction", domain: [0, visibleInteractions.length],
+        points: visibleInteractions.map((record, index) => ({ record, position: index, end: index + 1 })),
+    });
 
     useEffect(() => {
         const prior = previous.current;
@@ -68,6 +76,8 @@ export default function SuperTemper({
     const changeRange = value => {
         const normalized = normRange(value);
         setSelection({ key, value: normalized[1] > normalized[0] ? normalized : [0, 100], end: visibleInteractions.length });
+        focus.publish(normalized[1] <= normalized[0] || (normalized[0] === 0 && normalized[1] === 100)
+            ? null : focusTimeExtent(superTimeBars(visibleInteractions, normalized).map(bar => bar.interaction)));
     };
 
     return (
@@ -141,7 +151,7 @@ export default function SuperTemper({
             {visible && (
                 <TimeZoomBrush
                     id={id} label="SuperProvenance" mode="interaction"
-                    domain={[0, visibleInteractions.length]} value={range}
+                    domain={[0, visibleInteractions.length]} value={range} linkedBand={linkedBand}
                     onChange={changeRange}
                     onCommit={value => window.dispatchEvent(new CustomEvent("provenance-widgets", {
                         detail: { id, widget: "super-provenance", mode: "interaction",

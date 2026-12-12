@@ -284,6 +284,7 @@ export interface ProvenanceButtonProps {
 
 export interface ProvenanceProviderProps {
   children?: ReactNode;
+  linkedFocus?: boolean;
 }
 
 export interface SuperProvenanceWidgetProps {

@@ -27,7 +27,9 @@ const TIME_AXIS_GAP = 64;
  * Owns the rectangle interaction state. The caller supplies a mutable
  * geometry ref so pointer events always use the latest rendered points.
  */
-export const useRectangle2D = ({ enabled, geometryRef }) => {
+export const useRectangle2D = ({ enabled, geometryRef, onSelectionChange }) => {
+    const onSelectionChangeRef = useRef(onSelectionChange);
+    onSelectionChangeRef.current = onSelectionChange;
     const [selection, setSelection] = useState(null);
     const [dragMode, setDragMode] = useState(null);
     const [points, setPoints] = useState([]);
@@ -94,6 +96,7 @@ export const useRectangle2D = ({ enabled, geometryRef }) => {
             );
             selectionRef.current = next;
             setSelection(next);
+            onSelectionChangeRef.current?.(next);
             event.preventDefault();
         };
 
@@ -110,6 +113,7 @@ export const useRectangle2D = ({ enabled, geometryRef }) => {
                 next.height < 8
             ) {
                 clear();
+                onSelectionChangeRef.current?.(null);
                 return;
             }
 
@@ -119,11 +123,13 @@ export const useRectangle2D = ({ enabled, geometryRef }) => {
             );
             if (nextPoints.length === 0) {
                 clear();
+                onSelectionChangeRef.current?.(null);
                 return;
             }
 
             selectionRef.current = next;
             setSelection(next);
+            onSelectionChangeRef.current?.(next);
             setPoints(nextPoints);
 
             const drawableWidth = Math.max(geometry.width - 12, 1);

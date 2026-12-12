@@ -1,4 +1,7 @@
 import TimelineVis from "./TimelineVis.js";
+import LinkedFocusOverlay from "../shared/components/LinkedFocusOverlay.js";
+import { useLinkedFocus, useLinkedFocusSource } from "../shared/contexts/LinkedFocusContext.js";
+import { focusFromPoints, focusTimeExtent, recordFocusBand } from "../shared/logic/linkedFocus.js";
 import { rectangleZoomStyle, styleZoomBrush } from "../shared/components/brushAppearance.js";
 import {
     useCallback,
@@ -73,6 +76,7 @@ const formatTimeTick = value => `${value}s`;
 const TemporalBrush = ({
     height = TEMPORAL_BRUSH_HEIGHT,
     interactionLabels,
+    linkedBand,
     interactive = true,
     mode,
     onInteractionStart,
@@ -282,6 +286,10 @@ const TemporalBrush = ({
                     </g>
                 ))}
                 <g ref={brushRef} transform="translate(58,0)" />
+                <g transform={`translate(${58 - TEMPORAL_ZOOM_BRUSH_CROSS_AXIS_SIZE},0)`} pointerEvents="none">
+                    <LinkedFocusOverlay id={target} band={linkedBand} vertical svg
+                        width={TEMPORAL_ZOOM_BRUSH_CROSS_AXIS_SIZE} height={height} />
+                </g>
             </svg>
         </div>
     );
@@ -465,6 +473,22 @@ const Chart = ({
     sliderTicksArray,
 }) => {
     const chartRef = useRef(null);
+    const linkedTimeRange = useLinkedFocus(target);
+    const focusGeometryRef = useRef(null);
+    const handleRectangleFocus = useCallback(rectangle => {
+        const geometry = focusGeometryRef.current;
+        if (!geometry) return;
+        let timeRange = null;
+        if (rectangle && rectangle.height > 0) {
+            const selection = [rectangle.top, rectangle.top + rectangle.height];
+            timeRange = geometry.mode === "time"
+                ? brushSelectionToTimeRange(selection, geometry.timeDomain, geometry.height)
+                : focusFromPoints(geometry.entries.map(([, records], index) => ({
+                    record: records[0], position: geometry.positions[index],
+                })), selection);
+        }
+        geometry.publish(timeRange);
+    }, []);
     const [registeredComponents] = useProvenance();
     const { restoreWidgetValue } = useWidgetRegistry();
     const tooltipId = useProvenanceTooltip();
@@ -506,6 +530,7 @@ const Chart = ({
     } = useRectangle2D({
         enabled: rectangleConfigured,
         geometryRef: rectangleGeometryRef,
+        onSelectionChange: handleRectangleFocus,
     });
     const [temporalHistory, setTemporalHistory] = useState(null);
     const handleBrushRangeChange = useCallback(
@@ -525,6 +550,13 @@ const Chart = ({
                     ? currentRange
                     : range
             ));
+            const geometry = focusGeometryRef.current;
+            if (geometry) geometry.publish(range || timeRange
+                ? geometry.mode === "time" ? timeRange
+                    : focusFromPoints(geometry.sourceEntries.map(([, records], index) => ({
+                        record: records[0], position: index,
+                    })), range)
+                : null);
         },
         [clearRectangleSelection]
     );
@@ -976,6 +1008,10 @@ const Chart = ({
     const temporalHistoryKey = JSON.stringify([
         target, mode, temporalBrush, temporalZoomKey, clipping.resetKey,
     ]);
+    const focusEntries = sourceChartData?.isInputText
+        ? sourceChartData.inputTextEntries : sourceChartData?.detailedDataEntries ?? [];
+    const focusSource = useLinkedFocusSource(target, JSON.stringify([mode, temporalBrush, scalability]),
+        focusEntries.flatMap(([, records]) => Array.isArray(records) ? records : []));
     if (
         temporalHistory?.chartData !== chartData ||
         temporalHistory?.key !== temporalHistoryKey
@@ -1190,6 +1226,24 @@ const Chart = ({
                 ? getTemporalTimeDomain(allInputTextEntries, null, selectedTimeRange)
                 : getInputTextZoomDomain(allInputTextEntries, brushRange, mode)
             : null;
+        const focusIsText = chartData.isInputText;
+        const focusPlotEntries = focusIsText ? inputTextEntries : sortedEntries;
+        const focusPlotPositions = focusIsText ? inputTextYPositions : temporalYPositions;
+        const focusPlotHeight = focusIsText ? inputTextPlotHeight : temporalPlotHeight;
+        const focusPlotTimeDomain = clippedTimeRange ?? selectedTimeRange ??
+            focusTimeExtent(focusPlotEntries.map(([, records]) => records[0]));
+        focusGeometryRef.current = {
+            mode: chartData.mode ?? mode, publish: focusSource.publish,
+            sourceEntries: focusIsText ? allInputTextEntries : allSortedEntries,
+            entries: focusPlotEntries, positions: focusPlotPositions,
+            timeDomain: focusPlotTimeDomain, height: focusPlotHeight,
+        };
+        const linkedBand = recordFocusBand({
+            entries: focusIsText ? allInputTextEntries : allSortedEntries,
+            positions: focusIsText ? inputTextBrushYPositions : brushYPositions,
+            mode: chartData.mode ?? mode, timeRange: linkedTimeRange,
+            timeDomain: clippedTimeRange, height: focusPlotHeight,
+        });
         
         let calculatedMax = 0;
         for (const [, records] of sortedEntries) {
@@ -1378,6 +1432,7 @@ const Chart = ({
                 }}
             >
                 <TemporalBrush
+                    linkedBand={linkedBand}
                     interactive={inputTextBrushEnabled}
                     interactionLabels={allInputTextEntries.map(
                         ([, records], index) =>
@@ -1539,6 +1594,7 @@ const Chart = ({
              >
                  {showInteractionAxis && (
                      <TemporalBrush
+                         linkedBand={linkedBand}
                          interactionLabels={allSortedEntries.map(([, records]) => records[0]?.sequenceIndex)}
                          height={temporalPlotHeight}
                          interactive={brushEnabled}

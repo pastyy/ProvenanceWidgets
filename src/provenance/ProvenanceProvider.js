@@ -14,8 +14,9 @@ import {
     unregisterWidgetFromMap,
 } from '@provenance-widgets/core';
 import ProvenanceContext from "./ProvenanceContext.js";
+import { LinkedFocusProvider } from "../shared/contexts/LinkedFocusContext.js";
 
-const ProvenanceProvider = ({ children }) => {
+const ProvenanceProvider = ({ children, linkedFocus = false }) => {
     const reactId = useId();
     const tooltipId = useMemo(
         () => `provenance-widget-tooltip-${reactId.replace(/:/g, '')}`,
@@ -246,7 +247,7 @@ const ProvenanceProvider = ({ children }) => {
 
     return (
         <ProvenanceContext.Provider value={value}>
-            {children}
+            <LinkedFocusProvider enabled={linkedFocus}>{children}</LinkedFocusProvider>
             {activeTooltip && typeof document !== 'undefined' && createPortal(
                 <div
                     id={tooltipId}

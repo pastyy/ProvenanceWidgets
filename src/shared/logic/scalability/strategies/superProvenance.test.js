@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { focusTimeExtent, projectFocus } from "../../linkedFocus.js";
+import { superTimeBars } from "./zoomin/superProvenance.js";
 import {
     resolveSuperAggregateView,
     resolveSuperTemporalSmoothing,
@@ -110,6 +112,47 @@ test("time-based clipping and untriggered clipping use recorded timestamps", () 
     assert.equal(view.interactions.length, 2);
     assert.equal(view.clipping.boundary, 2);
     assert.equal(untriggered.interactions.length, source.length);
+});
+
+test("linked focus projects onto clipped Super interactions instead of the full history", () => {
+    const view = resolveSuperTemporalView({
+        interactions,
+        scalability: {
+            temporal_view: {
+                strategy: "clipping",
+                clipping_options: { trigger: { type: "interaction", threshold: 2 } },
+            },
+        },
+    });
+    const points = view.interactions.map((record, index) => ({
+        record, position: index, end: index + 1,
+    }));
+    const project = timeRange => projectFocus({
+        timeRange, mode: "interaction", domain: [0, view.interactions.length], points,
+    });
+
+    assert.deepEqual(project(focusTimeExtent([interactions[3]])), [0, 50]);
+    assert.deepEqual(project(focusTimeExtent([interactions[4]])), [50, 100]);
+    assert.equal(project(focusTimeExtent([interactions[1]])), null);
+});
+
+test("manual Super focus uses the same clipped bars as the rendered selection", () => {
+    const view = resolveSuperTemporalView({
+        interactions,
+        scalability: {
+            temporal_view: {
+                strategy: "clipping",
+                clipping_options: { trigger: { type: "time", threshold: 2 } },
+            },
+        },
+    });
+    const selected = superTimeBars(view.interactions, [0, 50]);
+
+    assert.deepEqual(selected.map(bar => bar.interaction.index), [3]);
+    assert.deepEqual(focusTimeExtent(selected.map(bar => bar.interaction)), [
+        interactions[3].time.getTime(), interactions[3].time.getTime(),
+    ]);
+    assert.equal(interactions.length, 5);
 });
 
 test("temporal smoothing groups independent density marks on a shared interaction axis", () => {
