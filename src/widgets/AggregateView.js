@@ -7,15 +7,16 @@ import { getRegistrationElement } from '@provenance-widgets/core';
 import { scaleOrdinal } from 'd3-scale';
 import { schemeCategory10 } from 'd3-scale-chromatic';
 import {
-    buildSuperAggregateBoxes,
     getSuperWidgetColorMap,
 } from '../shared/logic/superProvenanceData.js';
+import { resolveSuperAggregateView } from '../shared/logic/scalability/strategies/superProvenance.js';
 
-const AggregateView = ({ target }) => {
+const AggregateView = ({ target, scalability }) => {
     const [registeredComponents] = useProvenance()
     const [, setWidgetColors] = useWidgetColors()
     const { registrations, focusWidget } = useWidgetRegistry();
     const [coloredBoxes, setColoredBoxes] = useState([])
+    const [clippingNotice, setClippingNotice] = useState(null);
     const intervalRef = useRef(null);
     const lastWidgetCountRef = useRef(0);
     const highlightedElementRef = useRef(null);
@@ -46,20 +47,23 @@ const AggregateView = ({ target }) => {
                             : previous;
                     });
 
-                    const boxes = buildSuperAggregateBoxes({
+                    const view = resolveSuperAggregateView({
                         superProvenance: sp,
+                        scalability,
                         getColor: index => colorScale(index),
                     });
 
-                    setColoredBoxes(boxes);
-                    lastWidgetCountRef.current = boxes.length;
-                    return boxes.length > 0;
+                    setColoredBoxes(view.boxes);
+                    setClippingNotice(view.clippingNotice);
+                    lastWidgetCountRef.current = view.boxes.length;
+                    return view.boxes.length > 0;
                 }
             }
             if (lastWidgetCountRef.current !== 0) {
                 lastWidgetCountRef.current = 0;
                 setColoredBoxes([]);
             }
+            setClippingNotice(null);
             return false;
         };
 
@@ -80,7 +84,7 @@ const AggregateView = ({ target }) => {
                 highlightedElementRef.current = null;
             }
         };
-    }, [registeredComponents, target, colorScale]);
+    }, [registeredComponents, target, colorScale, scalability]);
 
     const handleBoxClick = (widgetId) => {
         if (highlightedElementRef.current) {
@@ -179,6 +183,13 @@ const AggregateView = ({ target }) => {
     };
 
     return (
+        <div>
+        {clippingNotice && <div
+            role="status"
+            aria-live="polite"
+            data-provenance-super-aggregate-clipping={target}
+            style={{ fontSize: 12, color: '#155e75', marginTop: '0.5rem' }}
+        >{clippingNotice}</div>}
         <div
             data-provenance-aggregate-view={target}
             style={{
@@ -216,6 +227,7 @@ const AggregateView = ({ target }) => {
                     <Tooltip style={{ zIndex: 100 }} id={`widget-tooltip-${index}`} />
                 </div>
             ))}
+        </div>
         </div>
     )
 }

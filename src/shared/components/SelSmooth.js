@@ -3,14 +3,14 @@ import { color } from "d3";
 import { smoothBounds } from "../logic/smoothBounds.js";
 
 /** Straight solid blocks, with blur confined to patches at different-color edges. */
-export default function SelSmooth({ bars, boundaryRadius = 1.2, wholeBar = false, blurRadius = 1.2 }) {
+export default function SelSmooth({ bars, boundaryRadius = 1.2, wholeBar = false, blurRadius = 1.2, height = 24 }) {
     const id = useId().replace(/:/g, "");
     if (wholeBar) {
         const radius = Number.isFinite(blurRadius) ? Math.max(0, blurRadius) : 1.2;
         const filterId = `selection-bar-${id}`;
         return (
-            <svg data-provenance-selection-smoothing="whole-bar" width="100%" height="24"
-                viewBox="0 0 100 24" preserveAspectRatio="none" overflow="hidden"
+            <svg data-provenance-selection-smoothing="whole-bar" width="100%" height={height}
+                viewBox={"0 0 100 " + height} preserveAspectRatio="none" overflow="hidden"
                 aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
                 <defs>
                     <filter id={filterId} x="-100%" y="0%" width="300%" height="100%"
@@ -18,11 +18,11 @@ export default function SelSmooth({ bars, boundaryRadius = 1.2, wholeBar = false
                         <feGaussianBlur stdDeviation={`${radius} 0`} />
                     </filter>
                 </defs>
-                <rect width="100" height="24" fill="#fff" />
+                <rect width="100" height={height} fill="#fff" />
                 <g filter={radius > 0 ? `url(#${filterId})` : undefined}>
                     {bars.map(bar => (
                         <rect key={bar.key} x={parseFloat(bar.left)}
-                            width={parseFloat(bar.width)} height="24" fill={bar.color}
+                            width={parseFloat(bar.width)} height={height} fill={bar.color}
                             stroke={color(bar.color)?.darker().formatHex()} strokeWidth="1"
                             vectorEffect="non-scaling-stroke" />
                     ))}

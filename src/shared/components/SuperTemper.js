@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Tooltip } from "react-tooltip";
 import TimeZoomBrush from "./TimeZoomBrush.js";
 import ZoomedRangeAxis from "./ZoomRangeAxis.js";
+import SelectionTimelineSmoothing from "./SelectionTimelineSmoothing.js";
 import useElementSize from "../hooks/useElementSize.js";
 import { normalizeSelectionBrushRange as normRange } from "../logic/selectionTimeline.js";
 import {
@@ -14,25 +15,36 @@ import {
     temporalTriggerMetric as timeZoomMetric,
     rebaseHistoricalZoomRange,
 } from "../logic/scalability/index.js";
+import {
+    resolveSuperTemporalSmoothing,
+    resolveSuperTemporalView,
+} from "../logic/scalability/strategies/superProvenance.js";
 
 export default function SuperTemper({
     id, interactions, widgetIds, onRestore, scalability, temporalBrush = true,
 }) {
-    const { config, entries, enabled, visible } = superTimeZoom({
-        interactions, scalability, temporalBrush,
-    });
     const [measure, { width }] = useElementSize();
+    const temporalView = resolveSuperTemporalView({ interactions, scalability, width });
+    const visibleInteractions = temporalView.interactions;
+    const { config, entries, enabled, visible } = superTimeZoom({
+        interactions: visibleInteractions, scalability, temporalBrush,
+    });
+    const smoothing = resolveSuperTemporalSmoothing({
+        interactions: visibleInteractions,
+        widgetIds,
+        scalability,
+    });
     const [selection, setSelection] = useState(null);
     const previous = useRef(null);
-    const key = JSON.stringify([id, temporalBrush, config]);
+    const key = JSON.stringify([id, temporalBrush, config, temporalView.clipping.resetKey]);
     const metric = timeZoomMetric(entries, config.trigger.type);
     const reset = !previous.current || previous.current.key !== key ||
         entries.length < previous.current.count || metric < previous.current.metric;
     const range = visible && !reset && selection?.key === key
-        ? rebaseHistoricalZoomRange(selection.value, selection.end, interactions.length)
+        ? rebaseHistoricalZoomRange(selection.value, selection.end, visibleInteractions.length)
         : [0, 100];
     const zoomed = range[0] > 0 || range[1] < 100;
-    const bars = superTimeBars(interactions, range);
+    const bars = superTimeBars(visibleInteractions, range);
 
     useEffect(() => {
         const prior = previous.current;
@@ -45,22 +57,28 @@ export default function SuperTemper({
         });
         if (reset) setSelection(null);
         if (actions.shouldAutoZoom) {
-            setSelection({ key, value: superZoomRange(entries, config.trigger), end: interactions.length });
+            setSelection({ key, value: superZoomRange(entries, config.trigger), end: visibleInteractions.length });
         }
         previous.current = {
             key, metric, count: entries.length,
             autoZoomed: actions.shouldAutoZoom || (!reset && prior.autoZoomed),
         };
-    }, [key, metric, entries.length]);
+    }, [key, metric, entries.length, visibleInteractions.length]);
 
     const changeRange = value => {
         const normalized = normRange(value);
-        setSelection({ key, value: normalized[1] > normalized[0] ? normalized : [0, 100], end: interactions.length });
+        setSelection({ key, value: normalized[1] > normalized[0] ? normalized : [0, 100], end: visibleInteractions.length });
     };
 
     return (
         <div ref={measure} data-provenance-super-temporal={id}>
-            {interactions.length > 0 && (
+            {temporalView.clippingNotice && <div
+                role="status"
+                aria-live="polite"
+                data-provenance-super-temporal-clipping={id}
+                style={{ fontSize: 12, color: "#155e75", marginBottom: 4 }}
+            >{temporalView.clippingNotice}</div>}
+            {visibleInteractions.length > 0 && (
                 <div style={{ position: "relative", width: "100%", height: 40, marginBottom: 8 }}>
                     {bars.map(({ interaction, sequenceIndex, left, width }) => (
                         <div key={sequenceIndex}
@@ -87,11 +105,20 @@ export default function SuperTemper({
                     position: "relative", minHeight: 32,
                     borderBottom: index < widgetIds.length - 1 ? "1px solid #eee" : "none",
                 }}>
-                    <div style={{ padding: "0.5rem", position: "relative", zIndex: 1 }}>
+                    <div style={{ padding: "0.5rem", position: "relative", zIndex: 3 }}>
                         <label style={{ fontSize: 14, fontWeight: 500, color: "#999" }}>{target}</label>
                     </div>
                     <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "none" }}>
-                        {bars.filter(({ interaction }) => interaction.widgetId === target)
+                        {smoothing.active ? (
+                            <div data-provenance-super-smoothing={target} style={{ opacity: 0.6 }}>
+                                <SelectionTimelineSmoothing
+                                    bars={smoothing.tracks.get(target) ?? []}
+                                    wholeBar
+                                    blurRadius={smoothing.blurRadius}
+                                    height={32}
+                                />
+                            </div>
+                        ) : bars.filter(({ interaction }) => interaction.widgetId === target)
                             .map(({ interaction, sequenceIndex, left, width }) => (
                                 <div key={sequenceIndex} style={{
                                     position: "absolute", left: left + "%", width: width + "%",
@@ -105,7 +132,7 @@ export default function SuperTemper({
                 <div data-provenance-zoom-footer={id}
                     style={{ position: "relative", height: 36, marginTop: 6 }}>
                     {zoomed && <ZoomedRangeAxis
-                        domain={range.map(percent => interactions.length * percent / 100)}
+                        domain={range.map(percent => visibleInteractions.length * percent / 100)}
                         pixelLength={width} integerTicks axisKind="interactions"
                         horizontalInset={0} rightInset={0} theme="light"
                         label="Selected interaction range"
@@ -115,7 +142,7 @@ export default function SuperTemper({
             {visible && (
                 <TimeZoomBrush
                     id={id} label="SuperProvenance" mode="interaction"
-                    domain={[0, interactions.length]} value={range}
+                    domain={[0, visibleInteractions.length]} value={range}
                     onChange={changeRange}
                     onCommit={value => window.dispatchEvent(new CustomEvent("provenance-widgets", {
                         detail: { id, widget: "super-provenance", mode: "interaction",

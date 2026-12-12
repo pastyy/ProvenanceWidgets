@@ -59,6 +59,9 @@ export const buildSuperAggregateBoxes = ({
     getColor = index => String(index),
     width = 400,
     emptyWidth = 20,
+    interactionCounts,
+    displayCounts,
+    lastInteractionTimes,
 }) => {
     if (!superProvenance?.registeredWidgets) return [];
 
@@ -67,7 +70,19 @@ export const buildSuperAggregateBoxes = ({
         getColor
     );
     const widgetIds = getSuperWidgetIds(superProvenance);
-    const summaries = getSuperInteractionSummaries(superProvenance);
+    const summaries = getSuperInteractionSummaries(superProvenance).map(summary => ({
+        ...summary,
+        interactionCount: interactionCounts?.has(summary.widgetId)
+            ? interactionCounts.get(summary.widgetId)
+            : summary.interactionCount,
+        displayCount: displayCounts?.get(summary.widgetId) ??
+            (interactionCounts?.has(summary.widgetId)
+                ? interactionCounts.get(summary.widgetId)
+                : summary.interactionCount),
+        lastInteractionTime: lastInteractionTimes?.has(summary.widgetId)
+            ? lastInteractionTimes.get(summary.widgetId)
+            : summary.lastInteractionTime,
+    })).filter(summary => summary.interactionCount > 0);
     const summaryByWidget = new Map(
         summaries.map(summary => [summary.widgetId, summary])
     );
@@ -78,7 +93,7 @@ export const buildSuperAggregateBoxes = ({
         width - (nonInteractedCount * emptyWidth)
     );
     const totalInteractions = summaries.reduce(
-        (sum, summary) => sum + summary.interactionCount,
+        (sum, summary) => sum + summary.displayCount,
         0
     );
 
@@ -100,7 +115,7 @@ export const buildSuperAggregateBoxes = ({
                 color: colorMap[widgetId],
                 width: totalInteractions > 0
                     ? (
-                        summary.interactionCount /
+                        summary.displayCount /
                         totalInteractions
                     ) * availableWidth
                     : 0,
@@ -118,6 +133,30 @@ export const buildSuperAggregateBoxes = ({
                             right.lastInteractionTime.getTime()
                         )
         );
+};
+
+export const getSuperInteractionRecords = superProvenance => {
+    if (!superProvenance?.registeredWidgets) return [];
+
+    let order = 0;
+    return Array.from(superProvenance.registeredWidgets.keys()).flatMap(widgetId =>
+        (superProvenance.detailedData?.get(widgetId) ?? [])
+            .filter(isInteractionRecord)
+            .map(record => ({
+                widgetId,
+                record,
+                order: order++,
+                timestamp: record.time,
+                kind: "interaction",
+            }))
+    ).sort((left, right) => {
+        const leftTime = toDate(left.timestamp)?.getTime();
+        const rightTime = toDate(right.timestamp)?.getTime();
+        if (leftTime !== undefined && rightTime !== undefined && leftTime !== rightTime) {
+            return leftTime - rightTime;
+        }
+        return left.order - right.order;
+    });
 };
 
 export const buildSuperInteractionSequence = ({

@@ -129,7 +129,7 @@ export type ScalabilitySmoothingMethod =
  * units; temporal time mode uses elapsed seconds.
  */
 export interface ScalabilitySmoothingOptions {
-  /** Selection widgets: horizontal whole-track Gaussian standard deviation, in percent
+  /** Selection widgets and SuperProvenance temporal tracks: horizontal whole-track Gaussian standard deviation, in percent
    * of track width. Default 1.2; 0 disables blur. */
   blur_radius?: number;
   /** Selection timelines: blur radius on each side of a color boundary, as a

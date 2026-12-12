@@ -1,5 +1,18 @@
 # Slider Smoothing
 
+## SuperProvenance Temporal Density
+
+SuperProvenance temporal histories are categorical, not numeric signals. After
+the configured temporal smoothing trigger, each widget row uses the same
+horizontal whole-track Gaussian blur as Checkbox options. Dense regions retain
+more of that widget's color; isolated interactions fade into the white gaps.
+The overview's original interactions, tooltips and replay targets stay intact.
+No cumulative count or fitted trend line is drawn.
+
+Configure this with temporal smoothing_options.blur_radius (percent of track
+width, default 1.2; zero leaves sharp edges). Numerical method options do not
+control these categorical temporal tracks. Aggregate smoothing is unchanged.
+
 [Source layout](../../../../../README.md)
 
 SingleSlider and RangeSlider support Savitzky-Golay, Gaussian, and B-spline

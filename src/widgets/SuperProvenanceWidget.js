@@ -108,7 +108,7 @@ const SuperProvenance = (props) => {
                     scalability={props.scalability}
                     temporalBrush={resolveTemporalBrushEnabled(props)}
                 />
-                <AggregateView target={props.id} />
+                <AggregateView target={props.id} scalability={props.scalability} />
             </div>}
             {props.children}
         </div>
