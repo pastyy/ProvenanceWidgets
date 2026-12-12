@@ -83,7 +83,7 @@ export default function SuperTemper({
                     {bars.map(({ interaction, sequenceIndex, left, width }) => (
                         <div key={sequenceIndex}
                             data-provenance-super-interaction={sequenceIndex}
-                            data-tooltip-id={id + "-interaction-tooltip-" + sequenceIndex}
+                            data-tooltip-id={id + "-interaction-tooltip"}
                             data-tooltip-content={`Widget: ${interaction.widgetId} | Time: ${interaction.time ? interaction.time.toLocaleString() : "N/A"} | Index: ${interaction.index ?? "N/A"}`}
                             style={{
                                 position: "absolute", left: left + "%", width: width + "%",
@@ -94,10 +94,9 @@ export default function SuperTemper({
                             onClick={() => onRestore(interaction)}
                             onMouseEnter={event => event.currentTarget.style.opacity = 1}
                             onMouseLeave={event => event.currentTarget.style.opacity = 0.6}
-                        >
-                            <Tooltip id={id + "-interaction-tooltip-" + sequenceIndex} opacity={1} />
-                        </div>
+                        />
                     ))}
+                    <Tooltip id={id + "-interaction-tooltip"} opacity={1} />
                 </div>
             )}
             {widgetIds.map((target, index) => (
