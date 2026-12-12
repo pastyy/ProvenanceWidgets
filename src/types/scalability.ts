@@ -2,7 +2,8 @@ export type ScalabilityStrategy =
   | "none"
   | "zoom_in"
   | "clipping"
-  | "smoothing";
+  | "smoothing"
+  | "window";
 
 export type TemporalScalabilityTriggerType =
   | "interaction"
@@ -160,19 +161,19 @@ export interface ScalabilityWindowOptions {
 
 export interface TemporalViewScalability {
   /** Defaults to zoom_in; none disables zoom, clipping, and smoothing. */
-  strategy?: ScalabilityStrategy;
+  strategy?: Exclude<ScalabilityStrategy, "window">;
   zoom_in_options?: TemporalZoomInOptions;
   clipping_options?: TemporalScalabilityClippingOptions;
   smoothing_options?: ScalabilitySmoothingOptions;
 }
 
 export interface AggregateViewScalability {
-  /** Defaults to none; aggregate zoom_in is not implemented. */
+  /** Defaults to none; window is slider-only; aggregate zoom_in is not implemented. */
   strategy?: ScalabilityStrategy;
   zoom_in_options?: AggregateScalabilityZoomInOptions;
   clipping_options?: AggregateScalabilityClippingOptions;
   smoothing_options?: ScalabilitySmoothingOptions;
-  /** Applies to aggregate_view regardless of the selected strategy. */
+  /** Applies only when strategy is window; mutually exclusive with clipping and smoothing. */
   window_options?: ScalabilityWindowOptions;
 }
 

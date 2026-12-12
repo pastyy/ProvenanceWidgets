@@ -1,6 +1,8 @@
 /** Slider windows use absolute values and domain spans, never item indices. */
 export function aggWinConfig({ scalability, min, max }) {
-    const options = scalability?.aggregate_view?.window_options;
+    const aggregateView = scalability?.aggregate_view;
+    const options = aggregateView?.strategy === "window"
+        ? aggregateView.window_options : undefined;
     const domainValid = Number.isFinite(min) && Number.isFinite(max) &&
         max > min && Number.isFinite(max - min);
     const windowable = domainValid && Number.isInteger(min) && Number.isInteger(max);

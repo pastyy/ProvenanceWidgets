@@ -125,4 +125,4 @@ baseline and time-sampling records; time triggers use the complete recorded
 elapsed span. Text has no numeric value dimension, so `values` and
 `interactions-values` do not activate a text brush.
 Aggregate zoom-in remains unimplemented; aggregate scrolling is described in
-[Aggregate windows](../../windowing/README.md).
+[Aggregate windows](../window/README.md).
