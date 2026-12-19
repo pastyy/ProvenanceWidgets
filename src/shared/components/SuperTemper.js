@@ -39,7 +39,7 @@ export default function SuperTemper({
         const actions = timeZoomActions({
             entries,
             trigger: config.trigger,
-            enabled: enabled && config.visibility !== "off",
+            enabled,
             previousMetric: reset ? 0 : prior.metric,
             alreadyAutoZoomed: !reset && prior.autoZoomed,
         });

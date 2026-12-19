@@ -12,7 +12,6 @@ export const showTimeZoom = ({
     visibility = "all-active",
     trigger = {},
 }) => {
-    if (visibility === "off") return false;
     if (visibility !== "after-trigger") return true;
 
     const threshold = Number(trigger.threshold);

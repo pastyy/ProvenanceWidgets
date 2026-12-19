@@ -1,3 +1,5 @@
+import type { ProvenanceMode } from "@provenance-widgets/core";
+
 export type ScalabilityStrategy =
   | "none"
   | "zoom_in"
@@ -5,13 +7,10 @@ export type ScalabilityStrategy =
   | "smoothing"
   | "blur";
 
-export type TemporalScalabilityTriggerType =
-  | "interaction"
-  | "time";
-
-export type AggregateScalabilityTriggerType =
-  | TemporalScalabilityTriggerType
-  | "on_range_over";
+// Reserved for aggregate zoom once range-based triggering is supported.
+// export type AggregateScalabilityTriggerType =
+//   | ProvenanceMode
+//   | "on_range_over";
 
 export type TemporalZoomMode =
   | "interactions"
@@ -20,21 +19,14 @@ export type TemporalZoomMode =
 
 export type TemporalZoomVisibility =
   | "all-active"
-  | "after-trigger"
-  | "off";
+  | "after-trigger";
 
-export type TemporalZoomTriggerType = "interaction" | "time";
-
-export interface ScalabilityThresholdTrigger<
-  TType extends string = string,
-> {
-  type?: TType;
+export interface ScalabilityThresholdTrigger {
+  type?: ProvenanceMode;
   threshold?: number;
 }
 
-export interface ScalabilityZoomTrigger<
-  TType extends string = string,
-> extends ScalabilityThresholdTrigger<TType> {
+export interface ScalabilityZoomTrigger extends ScalabilityThresholdTrigger {
   /** Whether the zoom tool is visible before the threshold is reached. */
   tool_visible_before_trigger?: boolean;
   /** Whether zooming happens automatically at the threshold. */
@@ -44,35 +36,28 @@ export interface ScalabilityZoomTrigger<
 export interface TemporalZoomInOptions {
   /** One or more interaction/value dimensions to use for temporal zooming. */
   modes?: TemporalZoomMode[];
-  /** Whether zoom tools are always active, trigger-gated, or disabled. */
+  /** Whether zoom tools are always active or appear after the trigger. */
   visibility?: TemporalZoomVisibility;
-  trigger?: ScalabilityThresholdTrigger<TemporalZoomTriggerType> & {
+  trigger?: ScalabilityThresholdTrigger & {
     /** Whether zooming happens automatically at the threshold. */
     auto_zoom?: boolean;
   };
 }
 
 export interface AggregateScalabilityZoomInOptions {
-  trigger?: ScalabilityZoomTrigger<AggregateScalabilityTriggerType>;
+  trigger?: ScalabilityZoomTrigger;
 }
 
 /** Keeps a rolling threshold-sized display window; source provenance is preserved.
  * Omitted/invalid thresholds use max(1, floor(widgetWidth / 10)) after layout.
  */
-export interface ScalabilityClippingOptions<
-  TType extends string = TemporalScalabilityTriggerType,
-> {
+export interface ScalabilityClippingOptions {
   /** Defaults to interaction; time uses recorded elapsed seconds. */
-  trigger?: ScalabilityThresholdTrigger<TType>;
+  trigger?: ScalabilityThresholdTrigger;
 }
 
-export type TemporalScalabilityClippingOptions =
-  ScalabilityClippingOptions<TemporalScalabilityTriggerType>;
-
-export type AggregateScalabilityClippingOptions =
-  ScalabilityClippingOptions<TemporalScalabilityTriggerType>;
-
-export type ScalabilitySmoothingTriggerType = "interaction" | "time";
+export type TemporalScalabilityClippingOptions = ScalabilityClippingOptions;
+export type AggregateScalabilityClippingOptions = ScalabilityClippingOptions;
 
 export interface SavgolSmoothingOptions {
   /** Odd integer window size in grid samples >= 3; defaults to 5 (2*M+1).
@@ -141,7 +126,7 @@ export interface ScalabilitySmoothingOptions {
   /** Defaults to interaction; threshold defaults to 50 interactions or 3600 seconds.
    * Both views count recorded interaction events, rather than aggregate item count.
    */
-  trigger?: ScalabilityThresholdTrigger<ScalabilitySmoothingTriggerType>;
+  trigger?: ScalabilityThresholdTrigger;
 }
 
 export interface AggregateBlurOptions {

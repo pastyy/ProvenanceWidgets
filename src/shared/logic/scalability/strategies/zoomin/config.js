@@ -26,7 +26,7 @@ export const timeZoomConfig = scalability => {
     const modes = configuredModes.filter(value =>
         DEF_ZOOM_MODES.includes(value)
     );
-    const visibility = ["all-active", "after-trigger", "off"].includes(
+    const visibility = ["all-active", "after-trigger"].includes(
         options.visibility
     )
         ? options.visibility

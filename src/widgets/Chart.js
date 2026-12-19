@@ -1016,9 +1016,9 @@ const Chart = ({
                 ? 0
                 : previousHistory?.metric,
             enabled: isTemporalInputText
-                ? inputTextZoom.enabled && temporalZoom.visibility !== "off"
+                ? inputTextZoom.enabled
                 : isTemporalSlider && normalizeTemporalBrush(temporalBrush) &&
-                    temporalZoom.enabled && temporalZoom.visibility !== "off" &&
+                    temporalZoom.enabled &&
                     temporalZoom.modes.includes("interactions"),
             alreadyAutoZoomed: historyReset
                 ? false
