@@ -16,7 +16,6 @@ import {
 } from "../shared/logic/provenanceTooltip.js";
 import {
     buildClippedSelectionBars,
-    checkboxBlurRecords,
     findClippedSelectionBar,
 } from "../shared/logic/scalability/index.js";
 
@@ -65,7 +64,6 @@ const Checkbox = ({
         useState(checkedProp ?? defaultChecked);
     const [containerRef, { width: containerWidth }] =
         useElementSize();
-    const [blurLabelRef, { width: blurLabelWidth }] = useElementSize();
     const containerElementRef = useRef(null);
     const setContainerElement = useCallback(element => {
         containerElementRef.current = element;
@@ -80,8 +78,6 @@ const Checkbox = ({
         checkboxGroup?.showTimeline ?? false;
     const provenanceMode =
         checkboxGroup?.mode ?? "interaction";
-    const blurHistory = checkboxGroup?.blurHistory;
-    const blurWidth = checkboxGroup?.blurWidth;
     const timeDomain = checkboxGroup?.timeDomain;
     const timelineVersion =
         provenance?.domain?.get?.("index")?.[1] ?? 0;
@@ -113,16 +109,6 @@ const Checkbox = ({
     ]);
 
     const timelineData = useMemo(() => {
-        if (showTimeline && hasProvenance && blurHistory) {
-            return {
-                records: checkboxBlurRecords(blurHistory, selected => valuesEqual(selected, value), {
-                    width: blurWidth,
-                    mode: provenanceMode,
-                    timeDomain,
-                }),
-                maxIndex: blurHistory.length + 1,
-            };
-        }
         if (
             !showTimeline ||
             !hasProvenance ||
@@ -156,8 +142,6 @@ const Checkbox = ({
         value,
         timelineVersion,
         timeVersion,
-        blurHistory,
-        blurWidth,
         provenanceMode,
         timeDomain,
     ]);
@@ -219,7 +203,7 @@ const Checkbox = ({
         }), event);
     };
     const temporalTooltipProps =
-        visualize && showTimeline && timelineData && !blurHistory
+        visualize && showTimeline && timelineData
             ? checkboxGroup?.clipping
                 ? {
                     onMouseOver: showClippedTemporalTooltip,
@@ -360,8 +344,6 @@ const Checkbox = ({
                                 smoothing={checkboxGroup?.smoothing}
                                 smoothingWholeBar
                                 smoothingBlurRadius={checkboxGroup?.smoothingBlurRadius}
-                                trackWidth={containerWidth}
-                                labelWidth={blurLabelWidth}
                                 tooltipId={tooltip}
                                 widgetId={
                                     checkboxGroup?.tooltipLabel ??
@@ -383,7 +365,6 @@ const Checkbox = ({
                     )}
 
                 <label
-                    ref={blurHistory ? blurLabelRef : undefined}
                     htmlFor={resolvedInputId}
                     className={labelStyleClass}
                     style={{

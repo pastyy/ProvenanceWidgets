@@ -8,7 +8,7 @@ export const DEF_ZOOM_MODES = [
     "interactions-values",
 ];
 
-export const DEF_ZOOM_VIS = "all-active";
+export const DEF_ZOOM_VIS = "always-shown";
 export const DEF_ZOOM_TYPE = "interaction";
 export const DEF_EVENT_LIMIT = 50;
 export const DEF_TIME_LIMIT = 3600;

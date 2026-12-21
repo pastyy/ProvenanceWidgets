@@ -22,12 +22,12 @@ import {
 } from "../shared/logic/barAppearance.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import Chart from "./Chart.js";
-import { TextBlurAggregate, TextBlurTemporal } from "./InputTextBlur.js";
+import { TextBinningAggregate } from "./InputTextBinning.js";
 import {
-    groupTextBlurByLength,
-    layoutTextBlurOccurrences,
+    groupTextBinningByLength,
+    isBinning,
     resolveRecordAggregateView,
-    textBlurPoints,
+    textBinningPoints,
 } from "../shared/logic/scalability/index.js";
 import {
     callInputTextCallbacks,
@@ -63,8 +63,7 @@ const InputText = (props) => {
     } = useWidgetRegistry();
     const [showSuggestions, setShowSuggestions] = useState(false);
     const [isDropdownVisible, setDropdownVisible] = useState(false);
-    const aggregateBlur = props.scalability?.aggregate_view?.strategy === "blur";
-    const temporalBlur = props.scalability?.temporal_view?.strategy === "blur";
+    const aggregateBinning = isBinning(props.scalability?.aggregate_view);
     const elementRef = useRef(null);
     const [measureContainer, { width: containerWidth }] = useElementSize();
     const setContainerRef = useCallback(node => {
@@ -280,24 +279,20 @@ const InputText = (props) => {
         applyRegisteredValue(revertedValue, "history");
     }, [revertedValue, applyRegisteredValue]);
 
-    const showBlurAggregate = aggregateBlur && showSuggestions && !isDropdownVisible;
-    const showBlurTemporal = temporalBlur && visualize && isDropdownVisible;
-    const blurPoints = useMemo(() => (
-        showBlurAggregate || showBlurTemporal ? textBlurPoints(serializedProvenance.data) : []
-    ), [serializedProvenance.data, showBlurAggregate, showBlurTemporal]);
-    const blurGroups = useMemo(() => {
-        if (!showBlurAggregate) return [];
+    const showBinningAggregate = aggregateBinning && showSuggestions && !isDropdownVisible;
+    const binningPoints = useMemo(() => (
+        showBinningAggregate ? textBinningPoints(serializedProvenance.data) : []
+    ), [serializedProvenance.data, showBinningAggregate]);
+    const binningGroups = useMemo(() => {
+        if (!showBinningAggregate) return [];
         const query = text === currentValue ? "" : text.toLocaleLowerCase();
-        return groupTextBlurByLength(query
-            ? blurPoints.filter(({ value }) => value.toLocaleLowerCase().includes(query))
-            : blurPoints);
-    }, [blurPoints, currentValue, showBlurAggregate, text]);
-    const blurOccurrences = useMemo(() => (
-        showBlurTemporal ? layoutTextBlurOccurrences(blurPoints) : []
-    ), [blurPoints, showBlurTemporal]);
+        return groupTextBinningByLength(query
+            ? binningPoints.filter(({ value }) => value.toLocaleLowerCase().includes(query))
+            : binningPoints);
+    }, [binningPoints, currentValue, showBinningAggregate, text]);
 
     const suggestions = useMemo(() => {
-        if (aggregateBlur || !aggregateProvenance?.aggregateData || !hasProvenance) return [];
+        if (aggregateBinning || !aggregateProvenance?.aggregateData || !hasProvenance) return [];
 
         const query = text.toLocaleLowerCase();
         const entries = [...aggregateProvenance.aggregateData.entries()]
@@ -331,7 +326,7 @@ const InputText = (props) => {
                     interpolateOranges
                 ) || "#f4bd88",
         }));
-    }, [aggregateBlur, aggregateProvenance, hasProvenance, text, historyVersion]);
+    }, [aggregateBinning, aggregateProvenance, hasProvenance, text, historyVersion]);
 
     const commitValue = (
         value,
@@ -434,7 +429,7 @@ const InputText = (props) => {
 
             {!isDropdownVisible &&
                 showSuggestions &&
-                (aggregateBlur ? blurGroups.length > 0 : suggestions.length > 0) && (
+                (aggregateBinning ? binningGroups.length > 0 : suggestions.length > 0) && (
                     <div
                         role="listbox"
                         aria-label={
@@ -457,9 +452,9 @@ const InputText = (props) => {
                             overflowY: "auto",
                         }}
                     >
-                        {aggregateBlur ? (
-                            <TextBlurAggregate
-                                groups={blurGroups}
+                        {aggregateBinning ? (
+                            <TextBinningAggregate
+                                groups={binningGroups}
                                 provenance={aggregateProvenance}
                                 selected={text}
                                 onSelect={selectSuggestion}
@@ -606,25 +601,16 @@ const InputText = (props) => {
                             "0 2px 4px -1px rgba(0, 0, 0, 0.06)",
                     }}
                 >
-                    {temporalBlur ? (
-                        <TextBlurTemporal
-                            points={blurOccurrences}
-                            width={containerWidth}
-                            mode={provenanceMode}
-                            onRestore={applyRegisteredValue}
-                        />
-                    ) : (
-                        <Chart
-                            widgetWidth={containerWidth}
-                            target={id}
-                            theme="light"
-                            provenance={serializedProvenance}
-                            provenanceStrategy={strategy}
-                            mode={provenanceMode}
-                            temporalBrush={temporalBrush}
-                            scalability={props.scalability}
-                        />
-                    )}
+                    <Chart
+                        widgetWidth={containerWidth}
+                        target={id}
+                        theme="light"
+                        provenance={serializedProvenance}
+                        provenanceStrategy={strategy}
+                        mode={provenanceMode}
+                        temporalBrush={temporalBrush}
+                        scalability={props.scalability}
+                    />
                 </div>
             )}
         </div>

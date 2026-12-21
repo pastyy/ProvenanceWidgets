@@ -12,7 +12,7 @@ independent from React and browser rendering.
 scalability/
 ├── index.js                 # Stable shared entry point for widget consumers
 ├── strategies/
-│   ├── blur/                # Slider and checkbox history bins
+│   ├── binning/             # Aggregate slider and text bins
 │   ├── clipping/            # Rolling history windows and hidden-record notices
 │   │   ├── README.md
 │   │   ├── index.js
@@ -42,15 +42,14 @@ scalability/
 | Directory | Public configuration value | Behavior |
 | --- | --- | --- |
 | No strategy module | `none` | Keep the unmodified view |
-| [blur](strategies/blur/README.md) | `blur` | Group slider aggregate values or checkbox temporal observations into bins |
+| [binning](strategies/binning/README.md) | `binning` | Group slider values, ranges, or text submissions |
 | [clipping](strategies/clipping/README.md) | `clipping` | Limit displayed history while preserving source records |
 | [smoothing](strategies/smoothing/README.md) | `smoothing` | Replace dense slider marks with display-only curves |
 | [zoomin](strategies/zoomin/README.md) | `zoom_in` | Select an interaction, value, or two-dimensional region |
 
 The directory name `zoomin` does not change the existing `strategy: "zoom_in"`
 API. Aggregate views default to `none` and temporal views default to `zoom_in`.
-SingleSlider aggregate and CheckboxGroup temporal views use the PW blur
-defaults when the caller omits their view configuration.
+SingleSlider defaults to binning when its aggregate configuration is omitted.
 [Windowing](windowing/README.md) is independent of strategy: it controls a
 Slider's aggregate viewport independently of the selected strategy.
 

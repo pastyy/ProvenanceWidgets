@@ -21,9 +21,9 @@ import { generateRange } from "../shared/logic/valueMath.js";
 import Chart from "./Chart.js";
 import {
     binSliderHistory,
-    blurDefaults,
+    binningDefaults,
     resolveRecordAggregateView,
-    resolveSliderAggregateBlur,
+    resolveSliderBinWidth,
     resolveSliderAggregateSmoothing,
     withDefaultScalabilityView,
 } from "../shared/logic/scalability/index.js";
@@ -58,7 +58,7 @@ const callValueCallbacks = (props, value, event) => {
 const Singleslider = (props) => {
     const options = props.options ?? {};
     const scalability = useMemo(() => withDefaultScalabilityView(
-        props.scalability, "aggregate_view", blurDefaults.singleSliderAggregate
+        props.scalability, "aggregate_view", binningDefaults.singleSliderAggregate
     ), [props.scalability]);
     const min = props.min ?? options.floor ?? 0;
     const max = props.max ?? options.ceil ?? 100;
@@ -132,12 +132,12 @@ const Singleslider = (props) => {
         mode: provenanceMode,
     }), [serializedProvenance, strategy, strategyFactory, scalability, containerWidth, provenanceMode]);
     const aggregateView = scalability?.aggregate_view;
-    const blur = resolveSliderAggregateBlur(scalability);
-    const blurredAggregate = useMemo(() => {
-        if (!blur || max <= min) return null;
+    const binWidth = resolveSliderBinWidth(scalability);
+    const binnedAggregate = useMemo(() => {
+        if (!binWidth || max <= min) return null;
         const interactions = serializedProvenance.data.filter(record => record.kind === "interaction");
-        return { bins: binSliderHistory(interactions, { min, max, blur }), total: interactions.length };
-    }, [blur, min, max, serializedProvenance.data]);
+        return { bins: binSliderHistory(interactions, { min, max, binWidth }), total: interactions.length };
+    }, [binWidth, min, max, serializedProvenance.data]);
     const smoothingSamples = useMemo(() => resolveSliderAggregateSmoothing({
         scalability,
         records: serializedProvenance.data,
@@ -378,9 +378,9 @@ const Singleslider = (props) => {
                                 pointerEvents: "none",
                             }}
                         >
-                            {blurredAggregate ? (
+                            {binnedAggregate ? (
                                 <SliderAggregateBins
-                                    {...blurredAggregate}
+                                    {...binnedAggregate}
                                     min={min}
                                     max={max}
                                     provenance={aggregateProvenance}
@@ -409,7 +409,7 @@ const Singleslider = (props) => {
                                 pointerEvents: "none",
                             }}
                         >
-                            {!blurredAggregate && !smoothingActive && barKeys.map(key => {
+                            {!binnedAggregate && !smoothingActive && barKeys.map(key => {
                                 const record = aggregateProvenance.aggregateData?.get(key);
                                 if (!record) return null;
                                 const centerPercent = max === min

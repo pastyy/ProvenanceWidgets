@@ -1,3 +1,5 @@
+import { DEF_ZOOM_VIS } from "../../shared/defaults.js";
+
 const getRecordTime = record => {
     const value = record?.time ?? record?.select?.time;
     const timestamp = value instanceof Date
@@ -9,10 +11,11 @@ const getRecordTime = record => {
 /** Whether temporal zoom tools are active for the current trigger state. */
 export const showTimeZoom = ({
     entries = [],
-    visibility = "all-active",
+    visibility = DEF_ZOOM_VIS,
     trigger = {},
 }) => {
-    if (visibility !== "after-trigger") return true;
+    // Only delayed visibility depends on the threshold. Auto-zoom is handled separately.
+    if (visibility !== "after-threshold") return true;
 
     const threshold = Number(trigger.threshold);
     if (!Number.isFinite(threshold) || threshold <= 0) return false;
