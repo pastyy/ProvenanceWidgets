@@ -58,13 +58,13 @@ function solveBanded(matrix, target, bandwidth) {
 }
 
 export function smoothBspline(samples, {
-    degree = 3, smoothing_factor = 0.5, knot_spacing = 10,
+    degree = 3, smoothing_factor: smoothFactor = 0.5, knot_spacing = 10,
 } = {}) {
     const min = samples[0]?.value;
     const width = samples.at(-1)?.value - min;
     if (samples.length <= degree || !(width > 0)) return samples.map(sample => ({ ...sample }));
     // The infinite-penalty limit is the least-squares affine signal.
-    if (smoothing_factor >= 1 - 1e-6) {
+    if (smoothFactor >= 1 - 1e-6) {
         const mean = samples.reduce((sum, sample) => sum + sample.count, 0) / samples.length;
         let covariance = 0;
         let variance = 0;
@@ -107,7 +107,7 @@ export function smoothBspline(samples, {
     // including near the repeated (clamped) endpoint knots.
     const greville = Array.from({ length: count }, (_, index) =>
         knots.slice(index + 1, index + degree + 1).reduce((sum, value) => sum + value, 0) / degree);
-    const strength = samples.length / count * (smoothing_factor / (1 - smoothing_factor)) ** 2;
+    const strength = samples.length / count * (smoothFactor / (1 - smoothFactor)) ** 2;
     for (let index = 0; index < count - 2; index += 1) {
         const left = (greville[index + 1] - greville[index]) * (count - 1);
         const right = (greville[index + 2] - greville[index + 1]) * (count - 1);

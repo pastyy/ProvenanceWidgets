@@ -182,19 +182,23 @@ export const buildSuperInteractionSequence = ({
         }
 
         if (isSelection) {
+            const seenInteractions = new Set();
             entries.forEach(([value, records]) => {
-                records.forEach(record => {
+                records.flatMap(record => [record?.select, record?.unselect]).forEach(record => {
                     if (
-                        !record?.select ||
-                        !isInteractionRecord(record.select)
+                        !record ||
+                        !isInteractionRecord(record)
                     ) {
                         return;
                     }
+                    const interactionKey = record.index ?? toDate(record.time)?.getTime();
+                    if (seenInteractions.has(interactionKey)) return;
+                    seenInteractions.add(interactionKey);
                     interactions.push({
                         widgetId,
                         color,
-                        time: toDate(record.select.time),
-                        index: record.select.index,
+                        time: toDate(record.time),
+                        index: record.index,
                         value,
                     });
                 });

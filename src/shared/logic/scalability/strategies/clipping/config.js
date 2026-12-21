@@ -1,23 +1,23 @@
 import {
-    DEFAULT_AGGREGATE_STRATEGY,
-    DEFAULT_TEMPORAL_STRATEGY,
+    DEF_AGG_METHOD,
+    DEF_TIME_METHOD,
 } from "../../shared/defaults.js";
 
 /** CSS pixels per record (or second for time) in the default threshold. */
-export const CLIPPING_PIXELS_PER_RECORD = 10;
+export const PX_PER_RECORD = 10;
 
-export function resolveClippingConfig(scalability, { view = "temporal_view", width = 0 } = {}) {
+export function clipConfig(scalability, { view = "temporal_view", width = 0 } = {}) {
     const options = scalability?.[view];
     const strategy = options?.strategy ?? (view === "aggregate_view"
-        ? DEFAULT_AGGREGATE_STRATEGY : DEFAULT_TEMPORAL_STRATEGY);
+        ? DEF_AGG_METHOD : DEF_TIME_METHOD);
     const enabled = strategy === "clipping";
     const trigger = enabled ? options?.clipping_options?.trigger ?? {} : {};
-    const configuredThreshold = Number(trigger.threshold);
+    const cfgLimit = Number(trigger.threshold);
     const measuredWidth = Number(width);
-    const threshold = Number.isFinite(configuredThreshold) && configuredThreshold > 0
-        ? Math.max(1, Math.floor(configuredThreshold))
+    const threshold = Number.isFinite(cfgLimit) && cfgLimit > 0
+        ? Math.max(1, Math.floor(cfgLimit))
         : Number.isFinite(measuredWidth) && measuredWidth > 0
-            ? Math.max(1, Math.floor(measuredWidth / CLIPPING_PIXELS_PER_RECORD))
+            ? Math.max(1, Math.floor(measuredWidth / PX_PER_RECORD))
             : null;
     return {
         view,

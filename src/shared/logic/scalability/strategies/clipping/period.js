@@ -1,4 +1,4 @@
-import { getClippingBoundary } from "./trigger.js";
+import { clipBoundary } from "./trigger.js";
 
 const timestamp = record => {
     const value = new Date(record?.timestamp).getTime();
@@ -6,7 +6,7 @@ const timestamp = record => {
 };
 
 /** Shared display period for every widget; never removes source history. */
-export function resolveClippingPeriod({ records = [], config, mode = "interaction" }) {
+export function clipPeriod({ records = [], config, mode = "interaction" }) {
     const interactions = records.filter(record => record.kind === "interaction");
     let origin = Infinity;
     let latest = -Infinity;
@@ -20,7 +20,7 @@ export function resolveClippingPeriod({ records = [], config, mode = "interactio
     if (!Number.isFinite(origin)) origin = latest = 0;
     const byTime = config.triggerType === "time";
     const metric = byTime ? (latest - origin) / 1000 : interactions.length;
-    const boundary = getClippingBoundary({ metric, config });
+    const boundary = clipBoundary({ metric, config });
     const startTime = boundary
         ? byTime ? origin + boundary * 1000 : timestamp(interactions[boundary - 1]) ?? latest
         : origin;

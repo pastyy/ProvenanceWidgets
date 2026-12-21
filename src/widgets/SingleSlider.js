@@ -20,12 +20,17 @@ import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import { generateRange } from "../shared/logic/valueMath.js";
 import Chart from "./Chart.js";
 import {
+    binSliderHistory,
+    binningDefaults,
     resolveRecordAggregateView,
+    resolveSliderBinWidth,
     resolveSliderAggregateSmoothing,
+    withDefaultScalabilityView,
 } from "../shared/logic/scalability/index.js";
 import SliderTickMarks from "../shared/components/SliderTickMarks.js";
 import { shouldCommitSliderChange } from "../shared/logic/sliderInteraction.js";
 import SingleSliderBars from "../shared/components/SingleSliderBars.js";
+import SliderAggregateBins from "../shared/components/SliderAggregateBins.js";
 import SliderAggregateViewport from "../shared/components/SliderAggregateViewport.js";
 import {
     formatAggregateTooltip,
@@ -52,6 +57,9 @@ const callValueCallbacks = (props, value, event) => {
  */
 const Singleslider = (props) => {
     const options = props.options ?? {};
+    const scalability = useMemo(() => withDefaultScalabilityView(
+        props.scalability, "aggregate_view", binningDefaults.singleSliderAggregate
+    ), [props.scalability]);
     const min = props.min ?? options.floor ?? 0;
     const max = props.max ?? options.ceil ?? 100;
     const step = props.step ?? options.step ?? 1;
@@ -73,6 +81,7 @@ const Singleslider = (props) => {
         notifyWidget,
     } = useWidgetRegistry();
     const [isDropdownVisible, setDropdownVisible] = useState(false);
+    const [hasOpenedTemporalView, setHasOpenedTemporalView] = useState(false);
     const [measureContainer, { width: containerWidth }] = useElementSize();
     const elementRef = useRef(null);
     const propsRef = useRef(props);
@@ -118,23 +127,30 @@ const Singleslider = (props) => {
         records: serializedProvenance.data,
         provenance: strategy,
         strategyFactory,
-        scalability: props.scalability,
+        scalability,
         width: containerWidth,
         mode: provenanceMode,
-    }), [serializedProvenance, strategy, strategyFactory, props.scalability, containerWidth, provenanceMode]);
+    }), [serializedProvenance, strategy, strategyFactory, scalability, containerWidth, provenanceMode]);
+    const aggregateView = scalability?.aggregate_view;
+    const binWidth = resolveSliderBinWidth(scalability);
+    const binnedAggregate = useMemo(() => {
+        if (!binWidth || max <= min) return null;
+        const interactions = serializedProvenance.data.filter(record => record.kind === "interaction");
+        return { bins: binSliderHistory(interactions, { min, max, binWidth }), total: interactions.length };
+    }, [binWidth, min, max, serializedProvenance.data]);
     const smoothingSamples = useMemo(() => resolveSliderAggregateSmoothing({
-        scalability: props.scalability,
+        scalability,
         records: serializedProvenance.data,
         provenance: aggregateProvenance,
         min, max, step,
-    }), [serializedProvenance, aggregateProvenance, props.scalability, min, max, step]);
+    }), [serializedProvenance, aggregateProvenance, scalability, min, max, step]);
     const smoothingActive = smoothingSamples.length > 0;
     const {
         message: clippingMessage,
         revision: clippingRevision,
     } = useClippingBadge({
         records: serializedProvenance.data,
-        scalability: props.scalability,
+        scalability,
         width: containerWidth,
         mode: provenanceMode,
         showTimeline: isDropdownVisible,
@@ -277,6 +293,7 @@ const Singleslider = (props) => {
     useEffect(() => {
         const handleToggle = event => {
             if (event.detail?.target !== props.id) return;
+            if (event.detail.open) setHasOpenedTemporalView(true);
             setDropdownVisible(Boolean(event.detail.open));
         };
         window.addEventListener(
@@ -331,7 +348,7 @@ const Singleslider = (props) => {
             }}
         >
             <SliderAggregateViewport
-                scalability={props.scalability}
+                scalability={scalability}
                 min={min}
                 max={max}
                 width={containerWidth}
@@ -361,10 +378,21 @@ const Singleslider = (props) => {
                                 pointerEvents: "none",
                             }}
                         >
-                            <SingleSliderBars
+                            {binnedAggregate ? (
+                                <SliderAggregateBins
+                                    {...binnedAggregate}
+                                    min={min}
+                                    max={max}
+                                    provenance={aggregateProvenance}
+                                    orientationScheme={interpolateOranges}
+                                    tooltip={tooltip}
+                                    label={tooltipLabel}
+                                    onRestore={value => applyRegisteredValue(value, "history")}
+                                />
+                            ) : <SingleSliderBars
                                 provenance={aggregateProvenance}
                                 smoothingSamples={smoothingSamples}
-                                smoothingMethod={props.scalability?.aggregate_view?.smoothing_options?.method?.type}
+                                smoothingMethod={aggregateView?.smoothing_options?.method?.type}
                                 smoothingGradientKey={`${props.id}-single`}
                                 orientationScheme={interpolateOranges}
                                 barKeys={barKeys}
@@ -372,7 +400,7 @@ const Singleslider = (props) => {
                                 max={max}
                                 width={contentWidth}
                                 height={50}
-                            />
+                            />}
                         </div>
                         <div
                             style={{
@@ -381,7 +409,7 @@ const Singleslider = (props) => {
                                 pointerEvents: "none",
                             }}
                         >
-                            {!smoothingActive && barKeys.map(key => {
+                            {!binnedAggregate && !smoothingActive && barKeys.map(key => {
                                 const record = aggregateProvenance.aggregateData?.get(key);
                                 if (!record) return null;
                                 const centerPercent = max === min
@@ -503,8 +531,10 @@ const Singleslider = (props) => {
             </div>}
             </SliderAggregateViewport>
 
-            {visualize && isDropdownVisible && (
+            {visualize && hasOpenedTemporalView && (
                 <div
+                     hidden={!isDropdownVisible}
+                     data-provenance-temporal-panel={props.id}
                      style={{
                          position: "absolute",
                          top: "100%",
@@ -529,7 +559,7 @@ const Singleslider = (props) => {
                         provenance={serializedProvenance}
                         mode={provenanceMode}
                         temporalBrush={temporalBrush}
-                        scalability={props.scalability}
+                        scalability={scalability}
                         sliderStep={step}
                         sliderShowTicks={showTicks}
                         sliderTickStep={tickStep}

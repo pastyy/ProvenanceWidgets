@@ -1,33 +1,33 @@
-import { resolveTemporalZoomIn } from "./config.js";
-import { isTemporalZoomToolVisible } from "./visibility.js";
-import { getTemporalAutoZoomRange } from "./autoZoom.js";
-import { normalizeSelectionBrushRange } from "../../../selectionTimeline.js";
+import { timeZoomConfig } from "./config.js";
+import { showTimeZoom } from "./visibility.js";
+import { timeZoomRange } from "./autoZoom.js";
+import { normalizeSelectionBrushRange as normRange } from "../../../selectionTimeline.js";
 
-export const resolveSuperTemporalZoom = ({
+export const superTimeZoom = ({
     interactions = [], scalability, temporalBrush = true,
 } = {}) => {
-    const config = resolveTemporalZoomIn(scalability);
+    const config = timeZoomConfig(scalability);
     const entries = interactions.map((interaction, index) => [index, [interaction]]);
     const enabled = config.enabled && config.modes.includes("interactions") && temporalBrush;
     return {
         config,
         entries,
         enabled,
-        visible: enabled && entries.length > 1 && isTemporalZoomToolVisible({
+        visible: enabled && entries.length > 1 && showTimeZoom({
             entries, visibility: config.visibility, trigger: config.trigger,
         }),
     };
 };
 
-export const getSuperTemporalAutoZoomRange = (entries = [], trigger = {}) => {
-    const range = getTemporalAutoZoomRange(entries, trigger);
+export const superZoomRange = (entries = [], trigger = {}) => {
+    const range = timeZoomRange(entries, trigger);
     return range
         ? [range[0] / entries.length * 100, (range[1] + 1) / entries.length * 100]
         : [0, 100];
 };
 
-export const buildSuperTemporalBars = (interactions = [], range = [0, 100]) => {
-    const [low, high] = normalizeSelectionBrushRange(range);
+export const superTimeBars = (interactions = [], range = [0, 100]) => {
+    const [low, high] = normRange(range);
     const [start, end] = high > low ? [low, high] : [0, 100];
     const span = end - start;
     const cellWidth = 100 / interactions.length;

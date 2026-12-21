@@ -59,32 +59,3 @@ export const PROVENANCE_BUTTON_TOOLTIP_DELAY_MS = 500;
 
 export const getProvenanceButtonTooltip = state =>
     provenanceButtonTooltips[state] ?? null;
-
-export const isInsideProvenanceInteraction = ({
-    eventTarget,
-    buttonElement,
-    target,
-}) => {
-    if (buttonElement?.contains?.(eventTarget)) return true;
-    const interaction = eventTarget?.closest?.(
-        "[data-provenance-chart-target], " +
-        "[data-widget-id], [data-provenance-widget]"
-    );
-    if (
-        interaction?.getAttribute?.(
-            "data-provenance-chart-target"
-        ) === target ||
-        interaction?.getAttribute?.("data-widget-id") === target ||
-        interaction?.getAttribute?.("id") === target
-    ) {
-        return true;
-    }
-
-    const safeTarget = String(target ?? "")
-        .replace(/[^a-zA-Z0-9_-]/g, "-");
-    const dropdownPanel = eventTarget?.closest?.(
-        `.provenance-dropdown-panel-${safeTarget}, ` +
-        `.provenance-multiselect-panel-${safeTarget}`
-    );
-    return Boolean(dropdownPanel);
-};

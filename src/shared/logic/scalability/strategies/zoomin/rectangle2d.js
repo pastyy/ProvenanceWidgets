@@ -4,7 +4,7 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
  * Normalize a pointer-created rectangle to the plot bounds. Coordinates are
  * always expressed relative to the temporal plot, not the page.
  */
-export const normalizeRectangle = ({
+export const normRect = ({
     startX,
     startY,
     endX,
@@ -27,7 +27,7 @@ export const normalizeRectangle = ({
     };
 };
 
-export const rectangleContainsPoint = (rectangle, point) => {
+export const inRect = (rectangle, point) => {
     if (!rectangle || !point) return false;
     return (
         point.x >= rectangle.left &&
@@ -37,8 +37,8 @@ export const rectangleContainsPoint = (rectangle, point) => {
     );
 };
 
-export const rectangleContainsAnyPoint = (rectangle, points) => (
+export const hasRectPoint = (rectangle, points) => (
     Array.isArray(points) && points.some(point =>
-        rectangleContainsPoint(rectangle, point)
+        inRect(rectangle, point)
     )
 );

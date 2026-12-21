@@ -1,4 +1,4 @@
-import savgol from "../../../../../../vendor/js-savgol-filter/js-savgol-filter.js";
+import savgol from "../../../../../../vendor/js-savgol-filter/filter.js";
 
 const { SavgolFilter } = savgol;
 

@@ -564,8 +564,6 @@ const MultiSelectDropdown = (props) => {
             setShowTimeline(open);
             if (open) {
                 dropdownRef.current?.show?.();
-            } else {
-                dropdownRef.current?.hide?.();
             }
         };
         window.addEventListener(
@@ -721,17 +719,6 @@ const MultiSelectDropdown = (props) => {
                     primeProps.onPanelHide?.(event);
                     multiSelectProps.onHide?.(event);
                     multiSelectProps.onPanelHide?.(event);
-                    if (showTimeline) {
-                        window.dispatchEvent(new CustomEvent(
-                            "provenance-dropdown-visibility",
-                            {
-                                detail: {
-                                    target: id,
-                                    open: false,
-                                },
-                            }
-                        ));
-                    }
                 }}
                 onFilter={event => {
                     primeProps.onFilter?.(event);

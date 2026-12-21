@@ -19,6 +19,8 @@ import useClippingBadge from "../shared/hooks/useClippingBadge.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import Chart from "./Chart.js";
 import {
+    binRangeHistory,
+    resolveSliderBinWidth,
     resolveRecordAggregateView,
     resolveSliderAggregateSmoothing,
 } from "../shared/logic/scalability/index.js";
@@ -72,6 +74,7 @@ const Rangeslider = (props) => {
         notifyWidget,
     } = useWidgetRegistry();
     const [isDropdownVisible, setDropdownVisible] = useState(false);
+    const [hasOpenedTemporalView, setHasOpenedTemporalView] = useState(false);
     const [measureContainer, { width: containerWidth }] =
         useElementSize();
     const elementRef = useRef(null);
@@ -121,6 +124,10 @@ const Rangeslider = (props) => {
         width: containerWidth,
         mode: provenanceMode,
     }), [serializedProvenance, strategy, strategyFactory, props.scalability, containerWidth, provenanceMode]);
+    const binWidth = resolveSliderBinWidth(props.scalability);
+    const binnedSegments = useMemo(() => binRangeHistory(
+        serializedProvenance.data, { min, max, binWidth }
+    ), [serializedProvenance.data, min, max, binWidth]);
     const smoothingSamples = useMemo(() => resolveSliderAggregateSmoothing({
         scalability: props.scalability,
         records: serializedProvenance.data,
@@ -304,6 +311,7 @@ const Rangeslider = (props) => {
     useEffect(() => {
         const handleToggle = event => {
             if (event.detail?.target !== props.id) return;
+            if (event.detail.open) setHasOpenedTemporalView(true);
             setDropdownVisible(Boolean(event.detail.open));
         };
         window.addEventListener(
@@ -391,6 +399,7 @@ const Rangeslider = (props) => {
                         >
                             <RangeSliderBars
                                 provenance={aggregateProvenance}
+                                binnedSegments={binnedSegments}
                                 smoothingSamples={smoothingSamples}
                                 smoothingMethod={props.scalability?.aggregate_view?.smoothing_options?.method?.type}
                                 smoothingGradientKey={`${props.id}-range`}
@@ -472,8 +481,10 @@ const Rangeslider = (props) => {
             </div>}
             </SliderAggregateViewport>
 
-            {visualize && isDropdownVisible && (
+            {visualize && hasOpenedTemporalView && (
                 <div
+                     hidden={!isDropdownVisible}
+                     data-provenance-temporal-panel={props.id}
                      style={{
                          position: "absolute",
                          top: "100%",

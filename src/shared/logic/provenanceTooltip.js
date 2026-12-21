@@ -79,6 +79,16 @@ export function formatAggregateTooltip({
 }) {
     if (!record) return null;
 
+    if (kind === 'range' && record.restoreRange) {
+        return [
+            `Label: ${label}`,
+            `Bin: ${formatValue(value)}`,
+            `Overlapping selections: ${record.count}`,
+            `Restore range: ${formatValue(record.restoreRange)}`,
+            `Last selected at: ${formatDate(record.time)}`,
+        ].join('\n');
+    }
+
     let valueLabel = 'Selected value';
     let countLabel = '# times selected';
     let timeLabel = 'Last selected at';

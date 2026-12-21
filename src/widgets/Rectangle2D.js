@@ -5,22 +5,23 @@ import {
     useState,
 } from "react";
 import * as d3 from "d3";
-import { rectangleZoomStyle } from "../shared/components/brushAppearance.js";
+import { buildAdaptiveSliderTicks } from "../shared/logic/sliderTicks.js";
+import { rectZoomStyle } from "../shared/components/brushAppearance.js";
 import {
-    formatTemporalTooltip,
+    formatTemporalTooltip as timeTooltip,
     getTooltipAnchorProps,
 } from "../shared/logic/provenanceTooltip.js";
 import {
-    getTemporalYPositions,
-    TEMPORAL_LINE_COLOR,
-    TEMPORAL_LINE_WIDTH,
+    getTemporalYPositions as timeYs,
+    TEMPORAL_LINE_COLOR as TIME_LINE_COLOR,
+    TEMPORAL_LINE_WIDTH as TIME_LINE_WIDTH,
 } from "../shared/logic/sliderTemporal.js";
 import {
-    normalizeRectangle,
-    rectangleContainsPoint,
+    normRect,
+    inRect,
 } from "../shared/logic/scalability/index.js";
 
-const TEMPORAL_AXIS_GUTTER = 64;
+const TIME_AXIS_GAP = 64;
 
 /**
  * Owns the rectangle interaction state. The caller supplies a mutable
@@ -46,7 +47,7 @@ export const useRectangle2D = ({ enabled, geometryRef }) => {
     useEffect(() => {
         if (!enabled) return undefined;
 
-        const getLocalPosition = event => {
+        const localPos = event => {
             const { width, height } = geometryRef.current;
             return {
                 x: Math.min(
@@ -64,7 +65,7 @@ export const useRectangle2D = ({ enabled, geometryRef }) => {
             const drag = dragRef.current;
             if (!drag) return;
             const { width, height } = geometryRef.current;
-            const position = getLocalPosition(event);
+            const position = localPos(event);
             const next = drag.mode === "move"
                 ? {
                     left: Math.min(
@@ -78,7 +79,7 @@ export const useRectangle2D = ({ enabled, geometryRef }) => {
                     width: Math.min(drag.width, width),
                     height: Math.min(drag.height, height),
                 }
-                : normalizeRectangle({
+                : normRect({
                     startX: drag.startX,
                     startY: drag.startY,
                     endX: position.x,
@@ -114,7 +115,7 @@ export const useRectangle2D = ({ enabled, geometryRef }) => {
 
             const geometry = geometryRef.current;
             const nextPoints = geometry.points.filter(point =>
-                rectangleContainsPoint(next, point)
+                inRect(next, point)
             );
             if (nextPoints.length === 0) {
                 clear();
@@ -171,7 +172,7 @@ export const useRectangle2D = ({ enabled, geometryRef }) => {
             Math.max(0, event.clientY - bounds.top)
         );
         const current = selectionRef.current;
-        const inside = current && rectangleContainsPoint(current, {
+        const inside = current && inRect(current, {
             x: startX,
             y: startY,
         });
@@ -192,7 +193,7 @@ export const useRectangle2D = ({ enabled, geometryRef }) => {
             height: inside ? current.height : 0,
             latestRectangle: inside
                 ? current
-                : normalizeRectangle({
+                : normRect({
                     startX,
                     startY,
                     endX: startX,
@@ -215,7 +216,7 @@ export const useRectangle2D = ({ enabled, geometryRef }) => {
     };
 };
 
-export const RectangleDerivedChart = ({
+export const RectChart = ({
     height,
     mode,
     placement = "inside",
@@ -252,9 +253,9 @@ export const RectangleDerivedChart = ({
         top: 10,
         right: 6,
         bottom: 28,
-        left: TEMPORAL_AXIS_GUTTER + 6,
+        left: TIME_AXIS_GAP + 6,
     };
-    const boundedWidth = Math.max(Number(width) || 0, 12) + TEMPORAL_AXIS_GUTTER;
+    const boundedWidth = Math.max(Number(width) || 0, 12) + TIME_AXIS_GAP;
     const plotWidth = Math.max(
         1,
         boundedWidth - axisMargin.left - axisMargin.right
@@ -263,7 +264,7 @@ export const RectangleDerivedChart = ({
         1,
         height - axisMargin.top - axisMargin.bottom
     );
-    const yPositions = getTemporalYPositions(
+    const yPositions = timeYs(
         rowEntries,
         mode,
         plotHeight
@@ -272,7 +273,14 @@ export const RectangleDerivedChart = ({
     const getX = value => domainSpan > 0
         ? axisMargin.left + (((value - domainMin) / domainSpan) * plotWidth)
         : axisMargin.left + (plotWidth / 2);
-    const xTicks = d3.ticks(domainMin, domainMax, 5).slice(0, 6);
+    const xTicks = buildAdaptiveSliderTicks({
+        min: Math.ceil(domainMin),
+        max: Math.floor(domainMax),
+        step: Math.max(1, Math.ceil(d3.tickStep(domainMin, domainMax, Math.max(1, Math.floor(plotWidth / 48))))),
+        pixelLength: domainSpan > 0
+            ? plotWidth * (Math.floor(domainMax) - Math.ceil(domainMin)) / domainSpan
+            : plotWidth,
+    });
     const yTickIndexes = Array.from(new Set(
         (rows.length <= 6
             ? rows.map((_, index) => index)
@@ -289,7 +297,7 @@ export const RectangleDerivedChart = ({
         }
         return rows[index]?.record?.sequenceIndex ?? rows[index]?.entryIndex + 1;
     };
-    const positionedPoints = rows.flatMap((row, rowIndex) =>
+    const plotPoints = rows.flatMap((row, rowIndex) =>
         row.points.map(point => ({
             ...point,
             x: getX(point.value),
@@ -298,7 +306,7 @@ export const RectangleDerivedChart = ({
         }))
     );
     const endpointLines = ["low", "high"].flatMap(endpoint => {
-        const endpointPoints = positionedPoints.filter(point =>
+        const endpointPoints = plotPoints.filter(point =>
             point.endpoint === endpoint
         );
         return endpointPoints.slice(0, -1).map((point, index) => {
@@ -317,17 +325,17 @@ export const RectangleDerivedChart = ({
         <div
             data-provenance-rectangle-derived="true"
             style={{
-                ...rectangleZoomStyle,
+                ...rectZoomStyle,
                 position: "relative",
                 width: isFullWidth
                     ? "100%"
-                    : `calc(100% + ${TEMPORAL_AXIS_GUTTER}px)`,
+                    : `calc(100% + ${TIME_AXIS_GAP}px)`,
                 height: `${height}px`,
                 minHeight: `${height}px`,
                 overflow: "hidden",
                 marginLeft: isFullWidth
                     ? 0
-                    : `-${TEMPORAL_AXIS_GUTTER}px`,
+                    : `-${TIME_AXIS_GAP}px`,
                 order: 3,
             }}
         >
@@ -431,19 +439,19 @@ export const RectangleDerivedChart = ({
                         y1={line.y1}
                         x2={line.x2}
                         y2={line.y2}
-                        stroke={TEMPORAL_LINE_COLOR}
-                        strokeWidth={TEMPORAL_LINE_WIDTH}
+                        stroke={TIME_LINE_COLOR}
+                        strokeWidth={TIME_LINE_WIDTH}
                     />
                 ))}
             </svg>
-            {positionedPoints.map((point, index) => {
+            {plotPoints.map((point, index) => {
                 const value = point.value;
                 const tooltipRecord = range
                     ? { ...point.record, value }
                     : point.record;
                 const tooltipProps = getTooltipAnchorProps(
                     tooltipId,
-                    () => formatTemporalTooltip({
+                    () => timeTooltip({
                         label: tooltipLabel,
                         value,
                         record: tooltipRecord,
@@ -482,7 +490,7 @@ export const RectangleDerivedChart = ({
                                 height: "8px",
                                 borderRadius: "50%",
                                 backgroundColor: color,
-                                border: `1px solid ${TEMPORAL_LINE_COLOR}`,
+                                border: `1px solid ${TIME_LINE_COLOR}`,
                                 pointerEvents: "none",
                             }}
                         />
@@ -492,3 +500,4 @@ export const RectangleDerivedChart = ({
         </div>
     );
 };
+export { RectChart as RectangleDerivedChart };

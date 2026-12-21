@@ -2,7 +2,7 @@
   "name": "jl-array1",
   "version": "1.0.0",
   "description": "Array with 1 to N indexing",
-  "main": "jl-array1.js",
+  "main": "array1.js",
   "scripts": {
     "test": "mocha --reporter list",
     "pretest": "eslint --ignore-path .gitignore ."

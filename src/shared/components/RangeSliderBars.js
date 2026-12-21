@@ -6,6 +6,7 @@ import SliderSmoothingCurve from "./SliderSmoothingCurve.js";
 
 const RangeSliderBars = ({
     provenance,
+    binnedSegments,
     min,
     max,
     width,
@@ -18,10 +19,12 @@ const RangeSliderBars = ({
     smoothingGradientKey,
 }) => {
     const smoothingActive = smoothingSamples?.length > 0;
-    const segments = getRangeBarSegments(provenance, min, max);
+    const segments = binnedSegments ?? getRangeBarSegments(provenance, min, max);
     const maxCount = Math.max(1, ...segments.map(segment => segment.count));
-    const latestIndex = provenance?.domain?.get('index')?.[1] ?? 0;
-    const indexDomain = provenance?.domain?.get('index') ?? [0, latestIndex];
+    const indexDomain = binnedSegments
+        ? [1, Math.max(1, ...segments.map(segment => segment.index))]
+        : provenance?.domain?.get('index') ?? [0, 0];
+    const latestIndex = indexDomain[1];
     const maxBarHeight = height * 0.8;
     const x = value => ((value - min) / (max - min)) * width;
     const recencyStops = segments.map(segment => ({
@@ -42,6 +45,7 @@ const RangeSliderBars = ({
             {!smoothingActive && segments.map(segment => {
                 const barHeight = (segment.count / maxCount) * maxBarHeight;
                 const isLatest = segment.index === latestIndex;
+                const restoreRange = segment.restoreRange ?? [segment.low, segment.high];
 
                 const tooltipProps = segment.time
                     ? getBarProps?.([segment.low, segment.high], segment) ?? {}
@@ -69,10 +73,10 @@ const RangeSliderBars = ({
                                     `${segment.low},${segment.high}`
                                 }
                                 aria-label={
-                                    `Restore range to ${segment.low}–${segment.high}`
+                                    `Restore range to ${restoreRange[0]}–${restoreRange[1]}`
                                 }
                                 onClick={() => onRangeSelect?.(
-                                    [segment.low, segment.high],
+                                    restoreRange,
                                     'history'
                                 )}
                                 onKeyDown={event => {
@@ -82,7 +86,7 @@ const RangeSliderBars = ({
                                     ) {
                                         event.preventDefault();
                                         onRangeSelect?.(
-                                            [segment.low, segment.high],
+                                            restoreRange,
                                             'history'
                                         );
                                     }

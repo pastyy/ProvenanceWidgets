@@ -5,10 +5,50 @@
 Sliders support `interactions`, `values`, and `interactions-values` dimensions
 through [Chart.js](../../../../../widgets/Chart.js) and its brush helpers.
 
+Automatic interaction/time selections are resolved before plot geometry and marks
+are generated. Opening or reopening a Slider with an already-triggered auto-zoom
+renders only the selected rows, without first mounting the full history. History
+and configuration changes also reconcile the selection before rendering. Full
+history data is still used to calculate the trigger, domain, and overview brush.
+
+Switching away from `zoom_in` or disabling a brush removes its selection, overlay,
+handles, and D3 state. Re-enabling starts from the current zoom configuration,
+without restoring a stale selection. Merely hiding the temporal panel preserves
+its selection.
+
+Slider temporal value axes adapt tick density to their measured plot width and
+recompute it when the component is resized. Configured `tickStep`/`ticksArray`
+remain the candidate ticks, but crowded ticks are omitted while domain endpoints
+are retained. The selected-value axis and two-dimensional derived view also use
+width-dependent tick spacing; this does not change value snapping or provenance.
+The two-dimensional derived view labels only integers inside the selected value
+domain; fractional selection boundaries and plotted values remain unchanged.
+
+In Slider time mode, the vertical history brush shows elapsed seconds from the
+start of the full history, with regular time ticks between its endpoints. The
+blue selected-range axis uses the same time origin and shows the selected elapsed
+seconds rather than interaction sequence numbers. Irregularly spaced timestamps
+retain their time-proportional positions. Interaction mode keeps interaction ticks.
+
+Manual time selections retain their continuous time boundaries instead of
+snapping to record positions, including ranges containing only one record or no
+records. Sampling updates preserve historical time bounds; a selection ending at
+the latest time follows now while retaining its elapsed-time duration, including
+idle sampling updates that replace the last sample without adding a record. A
+selected duration of 10 seconds always shows `[now - 10 seconds, now]`, even
+without further user interactions.
+The selected-range axis and plotted points use those same boundaries. Programmatic
+brush synchronization does not emit another user interaction.
+
+All zoom-in time axes label only whole seconds within the displayed time domain.
+Fractional selection boundaries and plotted timestamps remain exact rather than
+being rounded to match the labels. A domain containing no whole second has no
+time ticks.
+
 ## Categorical selection widgets
 
 CheckboxGroup, RadioGroup, SingleSelectDropdown, and MultiSelectDropdown use
-[useCategoricalTemporalScalability.js](../../../../hooks/useCategoricalTemporalScalability.js).
+[catTimeScale.js](../../../../hooks/catTimeScale.js).
 They share the slider `temporal_view.zoom_in_options` contract and support `modes: ["interactions"]`; categorical values do not currently have
 numeric value or two-dimensional brush semantics.
 
@@ -18,7 +58,7 @@ scalability={{
     strategy: "zoom_in",
     zoom_in_options: {
       modes: ["interactions"],
-      visibility: "all-active",
+      visibility: "always-shown",
       trigger: {
         type: "interaction",
         threshold: 50,
@@ -35,11 +75,18 @@ edges to resize it, or click outside it to clear the selection and restore the
 full history. Ticks show interaction positions, or elapsed seconds in time mode.
 The brush uses the same colors, opacity, and cursors as the slider brushes.
 
-Manual zoom is available immediately by default. There are no threshold-sized
-compressed blocks and no automatic reset when another block is reached.
-Explicit `visibility: "after-trigger"` and `trigger.auto_zoom` use the same
-shared trigger policy as sliders.
-`visibility: "off"` disables the brush and displays the full history.
+A historical selection that does not include the latest interaction/time keeps
+its actual interaction or elapsed-time bounds when history grows. New interactions
+and idle time samples only change the selection's percentage position and width on
+the full-history brush; the displayed history and selected-range axis stay fixed.
+This also applies to historical selections in SuperProvenance's horizontal brush.
+Selections including the latest position keep their existing growth behavior.
+
+The default `visibility: "always-shown"` makes manual zoom available immediately.
+With `visibility: "after-threshold"`, the tools appear when the interaction count
+or elapsed time reaches the threshold. In either mode, `trigger.auto_zoom: true`
+automatically selects the latest range when the threshold is first reached.
+Use `temporal_view.strategy: "none"` to display the full history without zoom tools.
 Interaction triggers default to 50; time triggers default to 3600 seconds.
 Changing temporal zoom does not filter aggregate statistics.
 
@@ -67,8 +114,9 @@ selection uses the four-way move cursor. Two-dimensional selections are unchange
 
 - [config.js](./config.js): modes, visibility, and trigger defaults.
 - [autoZoom.js](./autoZoom.js): automatic zoom decisions.
-- [TemporalZoomBrush.js](../../../../components/TemporalZoomBrush.js): categorical drag selection.
-- [CheckboxZoomAxis.js](../../../../components/CheckboxZoomAxis.js): selected-range axis.
+- [historyRange.js](./historyRange.js): preserve historical bounds as the full domain grows.
+- [TimeZoomBrush.js](../../../../components/TimeZoomBrush.js): categorical drag selection.
+- [CheckZoomAxis.js](../../../../components/CheckZoomAxis.js): selected-range axis.
 
 InputText supports the `interactions` mode through Chart's vertical history
 brush. It honors `visibility`, interaction/time triggers, `auto_zoom`, and

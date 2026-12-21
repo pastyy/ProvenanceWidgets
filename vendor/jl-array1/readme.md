@@ -3,7 +3,7 @@
 ```js
 const { Array1 } = require('jl-array1'); // from Node
 
-const { Array1 } = require('./jl-array1.js'); // from file
+const { Array1 } = require('./array1.js'); // from file
 
 const array1 = new Array1(4, 5); // Create an 4x5 array filled with zeros
 

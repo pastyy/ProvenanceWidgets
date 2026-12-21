@@ -1,10 +1,10 @@
 import { useLayoutEffect, useState } from "react";
-import { normalizeSelectionBrushRange } from "../logic/selectionTimeline.js";
-import { shouldCommitSliderChange } from "../logic/sliderInteraction.js";
-import { resolveSelectionTemporalView } from "../logic/scalability/index.js";
+import { normalizeSelectionBrushRange as normRange } from "../logic/selectionTimeline.js";
+import { shouldCommitSliderChange as commitSlider } from "../logic/sliderInteraction.js";
+import { selTimeView } from "../logic/scalability/index.js";
 
 /** Shared display-only clipping and brush state for categorical selection widgets. */
-export default function useSelectionTemporalScalability({
+export default function useSelTimeScale({
     id, widget, mode, provenance, scalability, records = [], elementRef,
 }) {
     const [width, setWidth] = useState(0);
@@ -20,7 +20,7 @@ export default function useSelectionTemporalScalability({
         return () => observer.disconnect();
     }, [elementRef]);
 
-    const view = resolveSelectionTemporalView({ scalability, mode, provenance, records, width });
+    const view = selTimeView({ scalability, mode, provenance, records, width });
     const brushKey = `${id}:${view.resetKey}`;
     const brushRange = selection?.key === brushKey ? selection.value : [0, 100];
     const commit = value => {
@@ -30,9 +30,9 @@ export default function useSelectionTemporalScalability({
         }));
     };
     const onChange = event => {
-        const range = normalizeSelectionBrushRange(event.value);
+        const range = normRange(event.value);
         setSelection({ key: brushKey, value: range });
-        if (shouldCommitSliderChange(event)) commit(range);
+        if (commitSlider(event)) commit(range);
     };
 
     return {
@@ -51,7 +51,7 @@ export default function useSelectionTemporalScalability({
             step: null,
             value: brushRange,
             onChange,
-            onSlideEnd: event => commit(normalizeSelectionBrushRange(event.value ?? brushRange)),
+            onSlideEnd: event => commit(normRange(event.value ?? brushRange)),
         },
     };
 }
