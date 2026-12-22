@@ -1,5 +1,25 @@
 import { color } from "d3-color";
+import { interpolateOranges } from "d3";
 import { normalize } from "./valueMath.js";
+
+export const ROW_HORIZONTAL_PADDING = 8;
+export const selectionTimelineColor = relativeTime => interpolateOranges(0.3 + relativeTime * 0.7);
+
+export function selectionTimelineBarStyle(left, width, fill) {
+    return {
+        position: "absolute",
+        top: 0,
+        left,
+        width,
+        minWidth: width === "0%" ? "1px" : undefined,
+        boxSizing: "border-box",
+        height: "24px",
+        background: fill ?? "transparent",
+        border: fill ? `1px solid ${color(fill).darker().formatHex()}` : undefined,
+        borderRadius: 0,
+        zIndex: 0,
+    };
+}
 
 export function getScentColor(value, provenance, orientationScheme, colorDomain = "index") {
     if (!provenance || !provenance.aggregateData || !provenance.domain) return null;

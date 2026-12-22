@@ -6,6 +6,7 @@ import { useRadioGroup } from "../shared/contexts/RadioGroupContext.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import TimelineVis from "./TimelineVis.js";
+import { useSelectionBins } from "../shared/components/SelectionBins.js";
 import DropdownBarLabel from "../shared/components/DropdownBarLabel.js";
 import {
     formatAggregateTooltip,
@@ -44,6 +45,7 @@ const Radiobutton = ({
     const radioGroup = useRadioGroup();
     const [containerRef, { width: containerWidth }] =
         useElementSize();
+    const binning = useSelectionBins(radioGroup?.binning, value, containerWidth);
     const tooltip = useProvenanceTooltip();
     const provenance = radioGroup?.provenance;
     const hasProvenance =
@@ -232,7 +234,7 @@ const Radiobutton = ({
 
                 {visualize &&
                     showTimeline &&
-                    (timelineData || radioGroup?.binning) && (
+                    (timelineData || binning) && (
                         <div data-provenance-selection-track={radioGroup?.id}
                             style={{
                                 position: "absolute",
@@ -244,8 +246,7 @@ const Radiobutton = ({
                         >
                             <TimelineVis
                                 {...timelineData}
-                                binning={radioGroup?.binning}
-                                trackWidth={containerWidth}
+                                binning={binning}
                                 mode={provenanceMode}
                                 timeDomain={radioGroup?.timeDomain}
                                 brushRange={radioGroup?.brushRange}
@@ -277,6 +278,7 @@ const Radiobutton = ({
                         display: "block",
                         minWidth: "60px",
                         padding: "2px 8px",
+                        pointerEvents: binning ? "none" : undefined,
                         cursor: disabled
                             ? "not-allowed"
                             : "pointer",
@@ -284,6 +286,7 @@ const Radiobutton = ({
                     }}
                 >
                     <DropdownBarLabel
+                        binning={binning}
                         value={value}
                         provenance={provenance}
                         orientationScheme={interpolateOranges}

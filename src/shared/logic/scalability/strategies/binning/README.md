@@ -7,7 +7,8 @@ Binning groups recorded interactions for display without changing history.
 SingleSelectDropdown and RadioGroup support `temporal_view: { strategy: "binning" }`.
 Auto splits each option at large gaps first. A clear always breaks a group.
 Gray marks show earlier groups and orange marks show the latest group per option.
-The thin line below each group shows actual selection intervals. Activate a group
+Bars span the same track behind the option labels as Checkbox. The thin line
+inside each group shows actual selection intervals. Activate a group
 to see individual records and activate a single record to restore its value.
 Samples advance time without increasing counts. Baselines do not count.
 
