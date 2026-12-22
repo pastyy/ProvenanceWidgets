@@ -78,6 +78,7 @@ const Checkbox = ({
         checkboxGroup?.showTimeline ?? false;
     const provenanceMode =
         checkboxGroup?.mode ?? "interaction";
+    const timeDomain = checkboxGroup?.timeDomain;
     const timelineVersion =
         provenance?.domain?.get?.("index")?.[1] ?? 0;
     const timeVersion =
@@ -141,6 +142,8 @@ const Checkbox = ({
         value,
         timelineVersion,
         timeVersion,
+        provenanceMode,
+        timeDomain,
     ]);
 
     const aggregateTooltipProps =
@@ -335,7 +338,7 @@ const Checkbox = ({
                                 records={timelineData.records}
                                 maxIndex={timelineData.maxIndex}
                                 mode={provenanceMode}
-                                timeDomain={checkboxGroup?.timeDomain}
+                                timeDomain={timeDomain}
                                 brushRange={checkboxGroup?.brushRange}
                                 clipping={checkboxGroup?.clipping}
                                 smoothing={checkboxGroup?.smoothing}

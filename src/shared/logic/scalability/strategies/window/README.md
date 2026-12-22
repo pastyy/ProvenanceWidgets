@@ -14,11 +14,12 @@ scalability: {
 }
 ```
 
-Windowing is mutually exclusive with aggregate clipping and smoothing.
+Windowing is mutually exclusive with aggregate binning, clipping, and smoothing.
 `window_options` is ignored unless `aggregate_view.strategy` is `"window"`.
-Existing configurations using only `window_options` must add `strategy: "window"`;
-there is no implicit activation. An omitted aggregate strategy still defaults to
-`none`. The temporal view remains independently configured and defaults to `zoom_in`.
+Existing configurations using only `window_options` must add `strategy: "window"`.
+An aggregate view without a strategy defaults to `none`. SingleSlider defaults to
+`binning` when the entire aggregate view is omitted. The temporal view remains
+independently configured and defaults to `zoom_in`.
 
 For a 0–100 slider this initially displays 30–50. `window_size` is a positive integer
 value span, independent of `step`; `window_start` is an absolute value, not an

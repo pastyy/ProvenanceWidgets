@@ -58,7 +58,7 @@ scalability={{
     strategy: "zoom_in",
     zoom_in_options: {
       modes: ["interactions"],
-      visibility: "all-active",
+      visibility: "always-shown",
       trigger: {
         type: "interaction",
         threshold: 50,
@@ -82,11 +82,11 @@ the full-history brush; the displayed history and selected-range axis stay fixed
 This also applies to historical selections in SuperProvenance's horizontal brush.
 Selections including the latest position keep their existing growth behavior.
 
-Manual zoom is available immediately by default. There are no threshold-sized
-compressed blocks and no automatic reset when another block is reached.
-Explicit `visibility: "after-trigger"` and `trigger.auto_zoom` use the same
-shared trigger policy as sliders.
-`visibility: "off"` disables the brush and displays the full history.
+The default `visibility: "always-shown"` makes manual zoom available immediately.
+With `visibility: "after-threshold"`, the tools appear when the interaction count
+or elapsed time reaches the threshold. In either mode, `trigger.auto_zoom: true`
+automatically selects the latest range when the threshold is first reached.
+Use `temporal_view.strategy: "none"` to display the full history without zoom tools.
 Interaction triggers default to 50; time triggers default to 3600 seconds.
 Changing temporal zoom does not filter aggregate statistics.
 

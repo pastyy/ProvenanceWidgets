@@ -13,6 +13,9 @@ import {
     getClippedSelectionRestorePoint,
 } from "../shared/logic/scalability/index.js";
 
+const UNSELECTED_COLOR = "#E5E5E5";
+const selectedColor = relativeTime => d3.interpolateOranges(0.3 + relativeTime * 0.7);
+
 const TimelineVis = ({
     records,
     maxIndex,
@@ -41,11 +44,7 @@ const TimelineVis = ({
             timeDomain,
             brushRange,
         }).map(bar => {
-            // Preserve the committed recency rule: only the latest interval is orange.
-            // Its relative start index fades as the global interaction domain grows.
-            const color = bar.isLatest
-                ? d3.interpolateOranges(0.3 + bar.relativeTime * 0.7)
-                : "#E5E5E5";
+            const color = bar.isLatest ? selectedColor(bar.relativeTime) : UNSELECTED_COLOR;
             return {
                 ...bar,
                 color,
@@ -188,7 +187,8 @@ const TimelineVis = ({
                                     ? "pointer"
                                     : "default",
                             }}
-                        />
+                        >
+                        </div>
                     );
                 })}
             </div>

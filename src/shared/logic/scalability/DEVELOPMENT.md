@@ -12,6 +12,7 @@ independent from React and browser rendering.
 scalability/
 ├── index.js                 # Stable shared entry point for widget consumers
 ├── strategies/
+│   ├── binning/             # Aggregate slider and text bins
 │   ├── clipping/            # Rolling history windows and hidden-record notices
 │   │   ├── README.md
 │   │   ├── index.js
@@ -41,17 +42,19 @@ scalability/
 
 | Directory | Public configuration value | Behavior |
 | --- | --- | --- |
-| No strategy module | `none` | Keep the unmodified view without zoom, clipping, smoothing, or windowing |
+| No strategy module | `none` | Keep the unmodified view |
+| [binning](strategies/binning/README.md) | `binning` | Group slider values, ranges, or text submissions |
 | [clipping](strategies/clipping/README.md) | `clipping` | Limit displayed history while preserving source records |
 | [smoothing](strategies/smoothing/README.md) | `smoothing` | Replace dense slider marks with display-only curves |
 | [zoomin](strategies/zoomin/README.md) | `zoom_in` | Select an interaction, value, or two-dimensional region |
 | [window](strategies/window/README.md) | `window` | Browse a scrollable aggregate slider viewport |
 
 The directory name `zoomin` does not change the existing `strategy: "zoom_in"`
-API. Aggregate views default to `none`; temporal views default to `zoom_in`.
+API. Aggregate views default to `none` and temporal views default to `zoom_in`.
+SingleSlider defaults to binning when its aggregate configuration is omitted.
 [Windowing](strategies/window/README.md) is an aggregate-only strategy for
 `Singleslider` and `Rangeslider`. Select `aggregate_view.strategy: "window"`
-explicitly; `window_options` alone no longer enables scrolling. Aggregate
+explicitly. Setting `window_options` alone does not enable scrolling. Aggregate
 strategies are mutually exclusive, while the temporal strategy is independent.
 
 ## Implementation rules

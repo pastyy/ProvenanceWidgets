@@ -20,6 +20,8 @@ import useClippingBadge from "../shared/hooks/useClippingBadge.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import Chart from "./Chart.js";
 import {
+    binRangeHistory,
+    resolveSliderBinWidth,
     resolveRecordAggregateView,
     resolveSliderAggregateSmoothing,
 } from "../shared/logic/scalability/index.js";
@@ -125,6 +127,10 @@ const Rangeslider = (props) => {
         width: containerWidth,
         mode: provenanceMode,
     }), [serializedProvenance, strategy, strategyFactory, props.scalability, containerWidth, provenanceMode]);
+    const binWidth = resolveSliderBinWidth(props.scalability);
+    const binnedSegments = useMemo(() => binRangeHistory(
+        serializedProvenance.data, { min, max, binWidth }
+    ), [serializedProvenance.data, min, max, binWidth]);
     const smoothingSamples = useMemo(() => resolveSliderAggregateSmoothing({
         scalability: props.scalability,
         records: serializedProvenance.data,
@@ -422,6 +428,7 @@ const Rangeslider = (props) => {
                             <RangeSliderBars
                                 provenance={aggregateProvenance}
                                 provenanceRevision={serializedProvenance}
+                                binnedSegments={binnedSegments}
                                 smoothingSamples={smoothingSamples}
                                 smoothingMethod={props.scalability?.aggregate_view?.smoothing_options?.method?.type}
                                 smoothingGradientKey={`${props.id}-range`}

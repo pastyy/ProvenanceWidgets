@@ -57,7 +57,7 @@ export default function useCatTimeScale(options) {
         const prior = previous.current;
         const reset = !prior || prior.key !== key || metric < prior.metric;
         const actions = timeZoomActions({
-            entries, trigger: config.trigger, enabled: enabled && config.visibility !== "off",
+            entries, trigger: config.trigger, enabled,
             previousMetric: reset ? 0 : prior.metric,
             alreadyAutoZoomed: !reset && prior.autoZoomed,
         });

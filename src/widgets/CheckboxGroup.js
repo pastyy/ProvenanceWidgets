@@ -198,10 +198,14 @@ const CheckboxGroup = (props) => {
             props.onProvenanceChange ?? props.provenanceChange,
         strategyFactory,
     });
+    const scalability = props.scalability;
+    const temporalView = scalability?.temporal_view;
+    const smoothing = temporalView?.strategy === "smoothing";
+    const smoothingBlurRadius = temporalView?.smoothing_options?.blur_radius;
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "checkbox-group",
-        scalability: props.scalability,
+        scalability,
         mode: provenanceMode,
         provenance: strategy,
         records: serializedProvenance.data,
@@ -209,7 +213,7 @@ const CheckboxGroup = (props) => {
         elementRef,
     });
     const { message: clippingMessage, revision: clippingRevision } = useClippingBadge({
-        records: serializedProvenance.data, scalability: props.scalability,
+        records: serializedProvenance.data, scalability,
         width: clipping.width, mode: provenanceMode, showTimeline,
     });
     const [selection, setSelection] = useState(
@@ -229,7 +233,6 @@ const CheckboxGroup = (props) => {
         () => getSelectionTimeDomain(serializedProvenance.data),
         [historyVersion]
     );
-
     useEffect(() => {
         const restored = resolveCheckboxGroupValue(
             availableOptions,
@@ -565,8 +568,8 @@ const CheckboxGroup = (props) => {
             timeDomain: clipping.timeDomain ?? timeDomain,
             brushRange: clipping.brushRange,
             clipping: clipping.enabled,
-            smoothing: props.scalability?.temporal_view?.strategy === "smoothing",
-            smoothingBlurRadius: props.scalability?.temporal_view?.smoothing_options?.blur_radius,
+            smoothing,
+            smoothingBlurRadius,
             tooltipLabel,
             restoreTemporalAtContext,
         }),
@@ -585,7 +588,8 @@ const CheckboxGroup = (props) => {
             timeDomain,
             clipping.brushRange,
             clipping.enabled,
-            props.scalability?.temporal_view?.strategy,
+            smoothing,
+            smoothingBlurRadius,
             tooltipLabel,
             restoreTemporalAtContext,
         ]

@@ -26,10 +26,8 @@ export const timeZoomConfig = scalability => {
     const modes = configuredModes.filter(value =>
         DEF_ZOOM_MODES.includes(value)
     );
-    const visibility = ["all-active", "after-trigger", "off"].includes(
-        options.visibility
-    )
-        ? options.visibility
+    const visibility = options.visibility === "after-threshold"
+        ? "after-threshold"
         : DEF_ZOOM_VIS;
     const triggerType = options.trigger?.type === "time"
         ? "time"

@@ -28,7 +28,7 @@ import type {
   CommonProvenanceWidgetProps,
   WidgetRegistration,
 } from "./provenance";
-import type { CheckboxScalability, ScalabilityOptions } from "./scalability";
+import type { ScalabilityOptions } from "./scalability";
 
 export type ProvenanceComponent<P> = (
   props: P
@@ -89,7 +89,7 @@ export interface CheckboxGroupProps<
   TOption extends ProvenanceOption<TValue> = ProvenanceOption<TValue>,
 > extends CommonProvenanceWidgetProps<TValue[]>, WidgetLayoutProps {
   /** Per-view scalability; checkbox supports the shared interactions zoom options. */
-  scalability?: CheckboxScalability;
+  scalability?: ScalabilityOptions;
   data?: Array<TOption | TValue>;
   options?: Array<TOption | TValue>;
   children?: ReactNode;

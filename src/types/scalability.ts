@@ -1,17 +1,30 @@
+import type { ProvenanceMode } from "@provenance-widgets/core";
+
+// #region Shared types
+
 export type ScalabilityStrategy =
   | "none"
   | "zoom_in"
   | "clipping"
   | "smoothing"
-  | "window";
+  | "window"
+  | "binning";
 
-export type TemporalScalabilityTriggerType =
-  | "interaction"
-  | "time";
+export interface ScalabilityThresholdTrigger {
+  /** Defaults to "interaction". */
+  type?: ProvenanceMode;
+  /** Recorded interactions or elapsed seconds. */
+  threshold?: number;
+}
 
-export type AggregateScalabilityTriggerType =
-  | TemporalScalabilityTriggerType
-  | "on_range_over";
+// #endregion
+
+// #region Temporal zoom
+
+// Reserved for aggregate zoom.
+// export type AggregateScalabilityTriggerType =
+//   | ProvenanceMode
+//   | "on_range_over";
 
 export type TemporalZoomMode =
   | "interactions"
@@ -19,95 +32,62 @@ export type TemporalZoomMode =
   | "interactions-values";
 
 export type TemporalZoomVisibility =
-  | "all-active"
-  | "after-trigger"
-  | "off";
-
-export type TemporalZoomTriggerType = "interaction" | "time";
-
-export interface ScalabilityThresholdTrigger<
-  TType extends string = string,
-> {
-  type?: TType;
-  threshold?: number;
-}
-
-export interface ScalabilityZoomTrigger<
-  TType extends string = string,
-> extends ScalabilityThresholdTrigger<TType> {
-  /** Whether the zoom tool is visible before the threshold is reached. */
-  tool_visible_before_trigger?: boolean;
-  /** Whether zooming happens automatically at the threshold. */
-  auto_zoom_on_trigger?: boolean;
-}
+  | "always-shown"
+  | "after-threshold";
 
 export interface TemporalZoomInOptions {
-  /** One or more interaction/value dimensions to use for temporal zooming. */
+  /** Defaults to all supported modes. */
   modes?: TemporalZoomMode[];
-  /** Whether zoom tools are always active, trigger-gated, or disabled. */
+  /** Defaults to "always-shown". Use "after-threshold" to hide tools until triggered. */
   visibility?: TemporalZoomVisibility;
-  trigger?: ScalabilityThresholdTrigger<TemporalZoomTriggerType> & {
-    /** Whether zooming happens automatically at the threshold. */
+  /** Defaults to 50 interactions or 3600 seconds. */
+  trigger?: ScalabilityThresholdTrigger & {
+    /** Zoom at the threshold regardless of tool visibility. Off by default. */
     auto_zoom?: boolean;
   };
 }
 
-export interface AggregateScalabilityZoomInOptions {
-  trigger?: ScalabilityZoomTrigger<AggregateScalabilityTriggerType>;
+// #endregion
+
+// #region Clipping
+
+/** Show recent history without deleting older records. */
+export interface ClippingOptions {
+  /** Missing or invalid thresholds use max(1, floor(widgetWidth / 10)). */
+  trigger?: ScalabilityThresholdTrigger;
 }
 
-/** Keeps a rolling threshold-sized display window; source provenance is preserved.
- * Omitted/invalid thresholds use max(1, floor(widgetWidth / 10)) after layout.
- */
-export interface ScalabilityClippingOptions<
-  TType extends string = TemporalScalabilityTriggerType,
-> {
-  /** Defaults to interaction; time uses recorded elapsed seconds. */
-  trigger?: ScalabilityThresholdTrigger<TType>;
-}
+export type TemporalClippingOptions = ClippingOptions;
+export type AggregateClippingOptions = ClippingOptions;
 
-export type TemporalScalabilityClippingOptions =
-  ScalabilityClippingOptions<TemporalScalabilityTriggerType>;
+// #endregion
 
-export type AggregateScalabilityClippingOptions =
-  ScalabilityClippingOptions<TemporalScalabilityTriggerType>;
-
-export type ScalabilitySmoothingTriggerType = "interaction" | "time";
+// #region Smoothing
 
 export interface SavgolSmoothingOptions {
-  /** Odd integer window size in grid samples >= 3; defaults to 5 (2*M+1).
-   * A window larger than the sample count leaves the signal unchanged.
-   */
+  /** Odd number of samples, at least 3. Defaults to 5. */
   window_size?: number;
-  /** Positive integer coefficient count (N+1); defaults to 3 (quadratic).
-   * Highest polynomial power is degree-1. Requires degree < window_size;
-   * invalid combinations leave the signal unchanged.
-   */
+  /** Coefficient count from 1 to window_size - 1. Default 3 fits a quadratic. */
   degree?: number;
 }
 
 export interface GaussianSmoothingOptions {
-  /** Positive Gaussian standard deviation in data-domain units; defaults to 2. */
+  /** Standard deviation in axis units. Must be positive. Defaults to 2. */
   sigma?: number;
-  /** Positive support radius in standard deviations; defaults to 3.
-   * The data-domain support radius is truncate * sigma.
-   */
+  /** Positive multiplier for sigma. Default cutoff is 3 × sigma. */
   truncate?: number;
 }
 
 export interface BsplineSmoothingOptions {
-  /** Integer spline degree in [1, 5]; defaults to 3 (cubic). */
+  /** Polynomial degree from 1 to 5. Defaults to 3 (cubic). */
   degree?: number;
-  /** Normalized smoothing strength in [0, 1]; defaults to 0.5.
-   * Larger values mean stronger smoothing; not a library-specific residual bound.
-   * Slider: 0 = unpenalized B-spline fit, 1 = least-squares line.
-   */
+  /** Ranges from 0 (unpenalized spline) to 1 (straight line). Defaults to 0.5. */
   smoothing_factor?: number;
-  /** Positive distance between interior knots in data-domain units; defaults to 10. */
+  /** Distance between knots in axis units. Must be positive. Defaults to 10. */
   knot_spacing?: number;
 }
 
-export type ScalabilitySmoothingMethod =
+export type SmoothingMethods =
   | {
       type: "savgol";
       options: SavgolSmoothingOptions;
@@ -121,90 +101,66 @@ export type ScalabilitySmoothingMethod =
       options: BsplineSmoothingOptions;
     };
 
-/** Gaussian/B-spline distances use the component's documented data domain.
- * Savgol window_size counts numerical grid samples; degree is N+1.
- * Degree, truncate, and smoothing_factor are dimensionless.
- * Slider aggregate and temporal views implement all three methods with
- * view-specific data adapters. Temporal interaction mode uses record-order
- * units; temporal time mode uses elapsed seconds.
- */
-export interface ScalabilitySmoothingOptions {
-  /** Selection widgets and SuperProvenance temporal tracks: horizontal whole-track Gaussian standard deviation, in percent
-   * of track width. Default 1.2; 0 disables blur. */
+/** The slider axis uses values in aggregate views and records or seconds in temporal views. */
+export interface SmoothingOptions {
+  /** Selection and SuperProvenance timelines use whole-track blur as a percentage of track width. Defaults to 1.2. Set to 0 to disable. */
   blur_radius?: number;
-  /** Selection timelines: blur radius on each side of a color boundary, as a
-   * percentage of track width. Default 1.2; 0 disables blur. Capped at one
-   * quarter of each adjacent segment to preserve solid colors and gaps. */
-  boundary_radius?: number;
-  /** Defaults to { type: "savgol", options: { window_size: 5, degree: 3 } }. */
-  method?: ScalabilitySmoothingMethod;
-  /** Defaults to interaction; threshold defaults to 50 interactions or 3600 seconds.
-   * Both views count recorded interaction events, rather than aggregate item count.
+  /** Blur on each side of a color change. Defaults to 1.2% of track width.
+   * Capped at 25% of each adjacent segment. Set to 0 to disable.
    */
-  trigger?: ScalabilityThresholdTrigger<ScalabilitySmoothingTriggerType>;
+  boundary_radius?: number;
+  /** Defaults to "savgol". */
+  method?: SmoothingMethods;
+  /** Both views default to 50 interactions or 3600 seconds. */
+  trigger?: ScalabilityThresholdTrigger;
 }
 
-export interface ScalabilityWindowOptions {
-  /** Slider: positive integer value span in domain units (independent of step).
-   * Defaults to max - min; invalid/noninteger sizes show the full domain.
-   * Windowing requires integer min and max.
-   * Other widgets: number of aggregate items; windowing is not implemented yet.
-   */
+// #endregion
+
+// #region Aggregate binning
+
+export interface AggregateBinningOptions {
+  /** Width in slider units. Defaults to 100. Set to 0 for ungrouped bars. */
+  bin_width?: number;
+}
+
+// #endregion
+
+// #region Windowing
+
+/** Both sliders support windowing with integer min and max values. */
+export interface WindowOptions {
+  /** Visible span in slider units. Use a positive integer or omit for the full range. */
   window_size?: number;
-  /** Slider: integer absolute value at the left edge, defaulting to min and clamped
-   * to [min, max - window_size]. Initializes scrolling and repositions when
-   * changed; user scrolling snaps to integer starts without recording history.
-   * Other widgets: zero-based item index; windowing is not implemented yet.
-   */
+  /** Integer left edge, clamped to [min, max - window_size]. Defaults to min. */
   window_start?: number;
 }
 
+// #endregion
+
+// #region View settings
+
 export interface TemporalViewScalability {
-  /** Defaults to zoom_in; none disables zoom, clipping, and smoothing. */
-  strategy?: Exclude<ScalabilityStrategy, "window">;
+  /** Defaults to "zoom_in". */
+  strategy?: Exclude<ScalabilityStrategy, "binning" | "window">;
   zoom_in_options?: TemporalZoomInOptions;
-  clipping_options?: TemporalScalabilityClippingOptions;
-  smoothing_options?: ScalabilitySmoothingOptions;
+  clipping_options?: TemporalClippingOptions;
+  smoothing_options?: SmoothingOptions;
 }
 
 export interface AggregateViewScalability {
-  /** Defaults to none; window is slider-only; aggregate zoom_in is not implemented. */
-  strategy?: ScalabilityStrategy;
-  zoom_in_options?: AggregateScalabilityZoomInOptions;
-  clipping_options?: AggregateScalabilityClippingOptions;
-  smoothing_options?: ScalabilitySmoothingOptions;
-  /** Applies only when strategy is window; mutually exclusive with clipping and smoothing. */
-  window_options?: ScalabilityWindowOptions;
+  /** Defaults to "none". SingleSlider uses "binning" if aggregate_view is omitted. */
+  strategy?: Exclude<ScalabilityStrategy, "zoom_in">;
+  clipping_options?: AggregateClippingOptions;
+  smoothing_options?: SmoothingOptions;
+  binning_options?: AggregateBinningOptions;
+  /** Applies only to sliders with strategy "window". */
+  window_options?: WindowOptions;
 }
 
 export interface ScalabilityOptions {
   temporal_view?: TemporalViewScalability;
-  /** Configured independently from temporal_view; omitted views keep their default strategy. */
   aggregate_view?: AggregateViewScalability;
 }
 
-/** Generic prop-object name for consumers that expose scalability directly. */
-export type ScalabilityProps = ScalabilityOptions;
-
-/** Alias used by widget-specific APIs such as SingleSlider. */
-export type SingleSliderScalability = ScalabilityOptions;
-
-/** CheckboxGroup uses temporal zoom_in with modes: ["interactions"]. */
-export type CheckboxScalability = ScalabilityOptions;
-
-/** Checkbox defaults to manual drag-to-zoom, using the shared slider trigger defaults. */
-export const DEF_CHECK_SCALE: CheckboxScalability = {
-  temporal_view: {
-    strategy: "zoom_in",
-    zoom_in_options: {
-      modes: ["interactions"],
-      visibility: "all-active",
-      trigger: {
-        type: "interaction",
-        threshold: 50,
-        auto_zoom: false,
-      },
-    },
-  },
-};
-export { DEF_CHECK_SCALE as DEFAULT_CHECKBOX_SCALABILITY };
+// #endregion
