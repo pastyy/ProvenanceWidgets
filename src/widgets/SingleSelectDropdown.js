@@ -2,8 +2,10 @@ import useClippingBadge from "../shared/hooks/useClippingBadge.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
 import CheckboxZoomAxis from "../shared/components/CheckboxZoomAxis.js";
 import { Dropdown as Dropdown_ } from "primereact/dropdown/dropdown.esm.js";
+import { PrimeReactContext, PrimeReactProvider } from "primereact/api";
 import {
     useCallback,
+    useContext,
     useEffect,
     useMemo,
     useRef,
@@ -21,6 +23,7 @@ import useWidgetRegistry from "../provenance/hooks/useWidgetRegistry.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import TimelineVis from "./TimelineVis.js";
+import { useSelectionBins } from "../shared/components/SelectionBins.js";
 import DropdownBarLabel from "../shared/components/DropdownBarLabel.js";
 import {
     formatAggregateTooltip,
@@ -58,6 +61,7 @@ const SingleSelectItem = ({
     timeDomain,
     brushRange,
     clipping,
+    binning: binHistory,
     smoothing,
     smoothingBlurRadius,
     target,
@@ -68,6 +72,7 @@ const SingleSelectItem = ({
 }) => {
     const [containerRef, { width: containerWidth }] =
         useElementSize();
+    const binning = useSelectionBins(binHistory, optionKey, containerWidth);
     const tooltip = useProvenanceTooltip();
     const timelineVersion =
         provenance?.domain?.get?.("index")?.[1] ?? 0;
@@ -75,6 +80,7 @@ const SingleSelectItem = ({
         provenance?.domain?.get?.("time")?.[2] ?? 0;
 
     const timelineData = useMemo(() => {
+        if (binHistory) return null;
         if (
             !showTimeline ||
             !hasProvenance ||
@@ -109,6 +115,7 @@ const SingleSelectItem = ({
         optionKey,
         timelineVersion,
         timeVersion,
+        binHistory,
     ]);
 
     const aggregateTooltipProps =
@@ -186,7 +193,7 @@ const SingleSelectItem = ({
 
             {visualize &&
                 showTimeline &&
-                timelineData && (
+                (timelineData || binning) && (
                     <div data-provenance-selection-track={"dropdown"}
                         style={{
                             position: "absolute",
@@ -200,8 +207,8 @@ const SingleSelectItem = ({
                         }}
                     >
                         <TimelineVis
-                            records={timelineData.records}
-                            maxIndex={timelineData.maxIndex}
+                            {...timelineData}
+                            binning={binning}
                             mode={mode}
                             timeDomain={timeDomain}
                             brushRange={brushRange}
@@ -221,6 +228,7 @@ const SingleSelectItem = ({
                 )}
 
             <DropdownBarLabel
+                binning={binning}
                 value={optionKey}
                 provenance={provenance}
                 orientationScheme={interpolateOranges}
@@ -359,6 +367,7 @@ const SingleSelectDropdown = (props) => {
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "select",
+        showTimeline,
         mode: provenanceMode,
         provenance: strategy,
         scalability: scalabilityProp,
@@ -666,7 +675,9 @@ const SingleSelectDropdown = (props) => {
         config
     );
 
-    return (
+    // Overlay resize needs the same PrimeReact context as the bundled dropdown.
+    const context = useContext(PrimeReactContext);
+    const dropdown = (
         <div
             ref={elementRef}
             data-label={tooltipLabel}
@@ -753,6 +764,7 @@ const SingleSelectDropdown = (props) => {
                             timeDomain={clipping.timeDomain ?? timeDomain}
                             brushRange={clipping.brushRange}
                             clipping={clipping.enabled}
+                            binning={clipping.binning}
                             smoothing={scalabilityProp?.temporal_view?.strategy === "smoothing"}
                             smoothingBlurRadius={scalabilityProp?.temporal_view?.smoothing_options?.blur_radius}
                             target={id}
@@ -819,6 +831,7 @@ const SingleSelectDropdown = (props) => {
             />
         </div>
     );
+    return context ? dropdown : <PrimeReactProvider>{dropdown}</PrimeReactProvider>;
 };
 
 export default SingleSelectDropdown;

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
-import * as d3 from "d3";
 import SelectionTimelineSmoothing from "../shared/components/SelectionTimelineSmoothing.js";
+import SelectionBins from "../shared/components/SelectionBins.js";
+import { selectionTimelineBarStyle, selectionTimelineColor } from "../shared/logic/barAppearance.js";
 import {
     formatTemporalTooltip,
     getTooltipAnchorProps,
@@ -14,9 +15,12 @@ import {
 } from "../shared/logic/scalability/index.js";
 
 const UNSELECTED_COLOR = "#E5E5E5";
-const selectedColor = relativeTime => d3.interpolateOranges(0.3 + relativeTime * 0.7);
 
-const TimelineVis = ({
+const TimelineVis = props => props.binning
+    ? <SelectionBins {...props} historyColor={UNSELECTED_COLOR} />
+    : <TimelineBars {...props} />;
+
+const TimelineBars = ({
     records,
     maxIndex,
     mode = "interaction",
@@ -44,7 +48,7 @@ const TimelineVis = ({
             timeDomain,
             brushRange,
         }).map(bar => {
-            const color = bar.isLatest ? selectedColor(bar.relativeTime) : UNSELECTED_COLOR;
+            const color = bar.isLatest ? selectionTimelineColor(bar.relativeTime) : UNSELECTED_COLOR;
             return {
                 ...bar,
                 color,
@@ -170,19 +174,8 @@ const TimelineVis = ({
                             }}
                             style={{
                                 ...tooltipProps.style,
-                                position: "absolute",
-                                left: bar.left,
-                                width: bar.width,
-                                minWidth: bar.width === "0%" ? "1px" : undefined,
-                                boxSizing: "border-box",
-                                height: "24px",
-                                top: 0,
-                                background: smoothing ? "transparent" : bar.background,
-                                border: !smoothing
-                                    ? `1px solid ${d3.color(bar.color).darker().formatHex()}` : undefined,
+                                ...selectionTimelineBarStyle(bar.left, bar.width, smoothing ? null : bar.background),
                                 opacity: 1,
-
-                                zIndex: 0,
                                 cursor: onRestore
                                     ? "pointer"
                                     : "default",

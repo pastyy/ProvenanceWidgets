@@ -7,6 +7,7 @@ import {
     resolveTemporalZoomIn as timeZoomConfig, isTemporalZoomToolVisible as showTimeZoom, temporalTriggerMetric as timeZoomMetric,
     resolveTemporalZoomActions as timeZoomActions, timeZoomRange,
     rebaseHistoricalZoomRange,
+    selectionBinConfig, selectionHistory,
 } from "../logic/scalability/index.js";
 
 /** Categorical widgets share checkbox zoom controls without axis compression. */
@@ -71,6 +72,7 @@ export default function useCatTimeScale(options) {
 
     if (!config.enabled) return {
         ...selectionView,
+        binning: options.showTimeline && selectionHistory(records, mode, selectionBinConfig(scalability, mode)),
         sliderProps: {
             ...selectionView.sliderProps, linkedBand,
             onChange: event => {
