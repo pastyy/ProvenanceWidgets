@@ -1,4 +1,4 @@
-export { smoothConfig } from "./config.js";
+export { smoothConfig, textSmoothingConfig } from "./config.js";
 export { shouldSmooth } from "./trigger.js";
 export { smoothSavgol } from "./savgol.js";
 export { smoothGaussian } from "./gaussian.js";
@@ -6,3 +6,4 @@ export { smoothBspline } from "./bspline.js";
 export { sliderAggPoints } from "./adapters/sliderAgg.js";
 export { sliderAggSmooth as resolveSliderAggregateSmoothing } from "./sliderAgg.js";
 export { timeSmoothView as resolveSliderTemporalSmoothing } from "./sliderTime.js";
+export { textHistory, textRange, textTracks } from "./text.js";

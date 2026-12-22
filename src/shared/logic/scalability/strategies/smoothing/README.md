@@ -1,4 +1,31 @@
-# Slider Smoothing
+# Smoothing
+
+## InputText temporal history
+
+```jsx
+scalability={{
+  temporal_view: {
+    strategy: "smoothing",
+    smoothing_options: { text_mode: "auto" },
+    zoom_in_options: { enabled: true },
+  },
+}}
+```
+
+Each distinct submitted string has one row. Repeated submissions keep their
+positions in interaction order. Baselines and samples are excluded in both
+recording modes. Select a row to restore its value.
+
+The default `auto` mode uses the visible track width per interaction. It shows
+`scatter` at 18 px or more, `bar` from 1 px to below 18 px, and `heatmap` below
+1 px. Set `text_mode` to any of these three names to pin the chart. Darker
+orange indicates later interactions in scatter and bar charts. Heatmap cells
+show the share of submissions in each bin, reaching the darkest color at 75%.
+
+The optional horizontal brush defaults to off. Drag to zoom and click outside
+the selection to reset. The selected range determines the Auto chart.
+`temporalBrush={false}` hides the brush. Slider fitting parameters and triggers
+do not apply to InputText.
 
 ## SuperProvenance Temporal Density
 
