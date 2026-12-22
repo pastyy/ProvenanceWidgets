@@ -3,6 +3,7 @@ import { InputText as InputText_ } from "primereact/inputtext/inputtext.esm.js";
 import {
     useCallback,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -22,12 +23,14 @@ import {
 } from "../shared/logic/barAppearance.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import Chart from "./Chart.js";
+import InputTextSmoothing from "./InputTextSmoothing.js";
 import { TextBinningAggregate } from "./InputTextBinning.js";
 import {
     groupTextBinningByLength,
     isBinning,
     resolveRecordAggregateView,
     textBinningPoints,
+    textSmoothingConfig,
 } from "../shared/logic/scalability/index.js";
 import {
     callInputTextCallbacks,
@@ -63,6 +66,7 @@ const InputText = (props) => {
     } = useWidgetRegistry();
     const [showSuggestions, setShowSuggestions] = useState(false);
     const [isDropdownVisible, setDropdownVisible] = useState(false);
+    const smoothing = textSmoothingConfig(props.scalability?.temporal_view);
     const aggregateBinning = isBinning(props.scalability?.aggregate_view);
     const elementRef = useRef(null);
     const [measureContainer, { width: containerWidth }] = useElementSize();
@@ -138,12 +142,13 @@ const InputText = (props) => {
         .map(record => record.timestamp)
         .join("|");
 
-    useEffect(() => {
+    // Apply the last commit before the next keystroke can start a new draft.
+    useLayoutEffect(() => {
         if (currentValue === undefined) return;
         setText(String(currentValue));
     }, [currentValue]);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const provenanceChanged =
             props.provenance !== previousProvenanceRef.current;
         const controlledChanged =
@@ -601,16 +606,28 @@ const InputText = (props) => {
                             "0 2px 4px -1px rgba(0, 0, 0, 0.06)",
                     }}
                 >
-                    <Chart
-                        widgetWidth={containerWidth}
-                        target={id}
-                        theme="light"
-                        provenance={serializedProvenance}
-                        provenanceStrategy={strategy}
-                        mode={provenanceMode}
-                        temporalBrush={temporalBrush}
-                        scalability={props.scalability}
-                    />
+                    {smoothing ? isDropdownVisible && (
+                        <InputTextSmoothing
+                            key={String(smoothing.zoom && temporalBrush)}
+                            id={id}
+                            label={tooltipLabel}
+                            records={serializedProvenance.data}
+                            mode={smoothing.mode}
+                            zoom={smoothing.zoom && temporalBrush}
+                            onRestore={applyRegisteredValue}
+                        />
+                    ) : (
+                        <Chart
+                            widgetWidth={containerWidth}
+                            target={id}
+                            theme="light"
+                            provenance={serializedProvenance}
+                            provenanceStrategy={strategy}
+                            mode={provenanceMode}
+                            temporalBrush={temporalBrush}
+                            scalability={props.scalability}
+                        />
+                    )}
                 </div>
             )}
         </div>
