@@ -84,6 +84,7 @@ const Radiobutton = ({
     ]);
 
     const timelineData = useMemo(() => {
+        if (radioGroup?.binning) return null;
         if (
             !showTimeline ||
             !hasProvenance ||
@@ -118,6 +119,7 @@ const Radiobutton = ({
         value,
         timelineVersion,
         timeVersion,
+        radioGroup?.binning,
     ]);
 
     const aggregateTooltipProps =
@@ -230,7 +232,7 @@ const Radiobutton = ({
 
                 {visualize &&
                     showTimeline &&
-                    timelineData && (
+                    (timelineData || radioGroup?.binning) && (
                         <div data-provenance-selection-track={radioGroup?.id}
                             style={{
                                 position: "absolute",
@@ -241,8 +243,9 @@ const Radiobutton = ({
                             }}
                         >
                             <TimelineVis
-                                records={timelineData.records}
-                                maxIndex={timelineData.maxIndex}
+                                {...timelineData}
+                                binning={radioGroup?.binning}
+                                trackWidth={containerWidth}
                                 mode={provenanceMode}
                                 timeDomain={radioGroup?.timeDomain}
                                 brushRange={radioGroup?.brushRange}

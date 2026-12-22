@@ -1,7 +1,23 @@
-# Aggregate binning
+# Binning
 
-Binning groups recorded interactions for display. It preserves the original
-history and leaves the temporal view unchanged.
+Binning groups recorded interactions for display without changing history.
+
+## Temporal selection
+
+SingleSelectDropdown and RadioGroup support `temporal_view: { strategy: "binning" }`.
+Auto splits each option at large gaps first. A clear always breaks a group.
+Gray marks show earlier groups and orange marks show the latest group per option.
+The thin line below each group shows actual selection intervals. Activate a group
+to see individual records and activate a single record to restore its value.
+Samples advance time without increasing counts. Baselines do not count.
+
+For manual grouping use `binning_options: { auto_binning: false, bin_width: 17, gap_px: 24 }`
+inside `temporal_view`. Width limits the full span, including intervening gaps.
+The default is 17 interactions or 170 seconds. The default maximum gap is
+24 CSS pixels. A width of zero restores the native timeline. Providing a width
+selects manual mode unless `auto_binning` is explicitly true.
+
+## Aggregate binning
 
 ```js
 const scalability = {

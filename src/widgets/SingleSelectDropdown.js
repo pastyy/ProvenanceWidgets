@@ -2,8 +2,10 @@ import useClippingBadge from "../shared/hooks/useClippingBadge.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
 import CheckboxZoomAxis from "../shared/components/CheckboxZoomAxis.js";
 import { Dropdown as Dropdown_ } from "primereact/dropdown/dropdown.esm.js";
+import { PrimeReactContext, PrimeReactProvider } from "primereact/api";
 import {
     useCallback,
+    useContext,
     useEffect,
     useMemo,
     useRef,
@@ -58,6 +60,7 @@ const SingleSelectItem = ({
     timeDomain,
     brushRange,
     clipping,
+    binning,
     smoothing,
     smoothingBlurRadius,
     target,
@@ -75,6 +78,7 @@ const SingleSelectItem = ({
         provenance?.domain?.get?.("time")?.[2] ?? 0;
 
     const timelineData = useMemo(() => {
+        if (binning) return null;
         if (
             !showTimeline ||
             !hasProvenance ||
@@ -109,6 +113,7 @@ const SingleSelectItem = ({
         optionKey,
         timelineVersion,
         timeVersion,
+        binning,
     ]);
 
     const aggregateTooltipProps =
@@ -186,7 +191,7 @@ const SingleSelectItem = ({
 
             {visualize &&
                 showTimeline &&
-                timelineData && (
+                (timelineData || binning) && (
                     <div data-provenance-selection-track={"dropdown"}
                         style={{
                             position: "absolute",
@@ -200,8 +205,9 @@ const SingleSelectItem = ({
                         }}
                     >
                         <TimelineVis
-                            records={timelineData.records}
-                            maxIndex={timelineData.maxIndex}
+                            {...timelineData}
+                            binning={binning}
+                            trackWidth={containerWidth}
                             mode={mode}
                             timeDomain={timeDomain}
                             brushRange={brushRange}
@@ -359,6 +365,7 @@ const SingleSelectDropdown = (props) => {
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "select",
+        showTimeline,
         mode: provenanceMode,
         provenance: strategy,
         scalability: scalabilityProp,
@@ -666,7 +673,9 @@ const SingleSelectDropdown = (props) => {
         config
     );
 
-    return (
+    // Overlay resize needs the same PrimeReact context as the bundled dropdown.
+    const context = useContext(PrimeReactContext);
+    const dropdown = (
         <div
             ref={elementRef}
             data-label={tooltipLabel}
@@ -753,6 +762,7 @@ const SingleSelectDropdown = (props) => {
                             timeDomain={clipping.timeDomain ?? timeDomain}
                             brushRange={clipping.brushRange}
                             clipping={clipping.enabled}
+                            binning={clipping.binning}
                             smoothing={scalabilityProp?.temporal_view?.strategy === "smoothing"}
                             smoothingBlurRadius={scalabilityProp?.temporal_view?.smoothing_options?.blur_radius}
                             target={id}
@@ -819,6 +829,7 @@ const SingleSelectDropdown = (props) => {
             />
         </div>
     );
+    return context ? dropdown : <PrimeReactProvider>{dropdown}</PrimeReactProvider>;
 };
 
 export default SingleSelectDropdown;

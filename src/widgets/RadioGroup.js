@@ -192,6 +192,7 @@ const RadioGroup = (props) => {
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "radio-group",
+        showTimeline,
         mode: provenanceMode,
         provenance: strategy,
         scalability: props.scalability,
@@ -525,6 +526,7 @@ const RadioGroup = (props) => {
             timeDomain: clipping.timeDomain ?? timeDomain,
             brushRange: clipping.brushRange,
             clipping: clipping.enabled,
+            binning: clipping.binning,
             smoothing: props.scalability?.temporal_view?.strategy === "smoothing",
             smoothingBlurRadius: props.scalability?.temporal_view?.smoothing_options?.blur_radius,
             tooltipLabel,
@@ -545,6 +547,7 @@ const RadioGroup = (props) => {
             timeDomain,
             clipping.brushRange,
             clipping.enabled,
+            clipping.binning,
             props.scalability?.temporal_view?.strategy,
             tooltipLabel,
             restoreTemporalValue,

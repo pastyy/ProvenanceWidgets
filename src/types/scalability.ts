@@ -117,7 +117,16 @@ export interface SmoothingOptions {
 
 // #endregion
 
-// #region Aggregate binning
+// #region Binning
+
+export interface TemporalBinningOptions {
+  /** Single-select dropdown and radio group. Defaults to auto unless bin_width is set. */
+  auto_binning?: boolean;
+  /** Manual maximum span in interactions or seconds. Zero disables manual binning. */
+  bin_width?: number;
+  /** Maximum gap in CSS pixels for manual bins. Defaults to 24. */
+  gap_px?: number;
+}
 
 export interface AggregateBinningOptions {
   /** Width in slider units. Defaults to 100. Set to 0 for ungrouped bars. */
@@ -142,7 +151,8 @@ export interface WindowOptions {
 
 export interface TemporalViewScalability {
   /** Defaults to "zoom_in". */
-  strategy?: Exclude<ScalabilityStrategy, "binning" | "window">;
+  strategy?: Exclude<ScalabilityStrategy, "window">;
+  binning_options?: TemporalBinningOptions;
   zoom_in_options?: TemporalZoomInOptions;
   clipping_options?: TemporalClippingOptions;
   smoothing_options?: SmoothingOptions;

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import * as d3 from "d3";
 import SelectionTimelineSmoothing from "../shared/components/SelectionTimelineSmoothing.js";
+import SelectionBins from "../shared/components/SelectionBins.js";
 import {
     formatTemporalTooltip,
     getTooltipAnchorProps,
@@ -16,7 +17,11 @@ import {
 const UNSELECTED_COLOR = "#E5E5E5";
 const selectedColor = relativeTime => d3.interpolateOranges(0.3 + relativeTime * 0.7);
 
-const TimelineVis = ({
+const TimelineVis = props => props.binning
+    ? <SelectionBins {...props} selectedColor={selectedColor} historyColor={UNSELECTED_COLOR} />
+    : <TimelineBars {...props} />;
+
+const TimelineBars = ({
     records,
     maxIndex,
     mode = "interaction",

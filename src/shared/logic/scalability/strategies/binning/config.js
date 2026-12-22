@@ -8,6 +8,16 @@ export function withDefaultScalabilityView(scalability, view, fallback) {
 
 export const isBinning = view => view?.strategy === "binning";
 
+export function selectionBinConfig(scalability, mode) {
+    const view = scalability?.temporal_view;
+    if (!isBinning(view)) return null;
+    const { auto_binning, bin_width, gap_px = 24 } = view.binning_options ?? {};
+    const auto = auto_binning ?? (bin_width == null);
+    const span = bin_width ?? (mode === "time" ? 170 : 17);
+    if (!auto && !(Number.isFinite(span) && span > 0)) return null;
+    return { auto, span, gap: Number.isFinite(gap_px) ? Math.max(0, gap_px) : 0 };
+}
+
 export function resolveSliderBinWidth(scalability) {
     const view = scalability?.aggregate_view;
     if (!isBinning(view)) return null;
