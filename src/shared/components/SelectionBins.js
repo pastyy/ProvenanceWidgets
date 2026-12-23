@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import useElementSize from "../hooks/useElementSize.js";
 import {
     getContrastColor,
@@ -6,16 +6,21 @@ import {
     selectionTimelineBarStyle,
     selectionTimelineColor,
 } from "../logic/barAppearance.js";
-import { binSelectionRow } from "../logic/scalability/index.js";
+import { binSelectionRow, selectionBinSnapshot } from "../logic/scalability/index.js";
 import { getTooltipAnchorProps } from "../logic/provenanceTooltip.js";
 
 // The bar and its overlaid option label need the same intervals, even after expansion.
 export function useSelectionBins(history, value, trackWidth) {
     const [expanded, setExpanded] = useState(null);
     const [labelRef, { width }] = useElementSize();
+    const groups = history && binSelectionRow(history, value, trackWidth);
+    useLayoutEffect(() => {
+        if (history && history.config.report && trackWidth > 0) {
+            history.config.report(value, selectionBinSnapshot(groups, trackWidth / history.end));
+        }
+    }, [history, value, trackWidth, groups]);
     if (!history) return null;
-    const bins = binSelectionRow(history, value, trackWidth)
-        .flatMap(bin => bin[0].index === expanded ? bin.map(r => [r]) : [bin]);
+    const bins = groups.flatMap(bin => bin[0].index === expanded ? bin.map(r => [r]) : [bin]);
     const latest = bins.at(-1);
     const last = latest?.at(-1);
     const latestFill = last && selectionTimelineColor(last.start / history.end);

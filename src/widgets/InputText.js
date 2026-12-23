@@ -46,8 +46,8 @@ import {
 import { resolveTemporalBrushEnabled } from "../shared/logic/sliderTemporal.js";
 
 /**
- * Typing updates the input immediately. Pressing Enter, choosing an Aggregate
- * suggestion, or restoring Temporal history commits one provenance record.
+ * Typing updates the input immediately. Pressing Enter or choosing an Aggregate
+ * suggestion commits one provenance record. Temporal history is read-only.
  * Repeating the same search remains a valid interaction and increases its
  * Aggregate frequency.
  */
@@ -614,7 +614,6 @@ const InputText = (props) => {
                             records={serializedProvenance.data}
                             mode={smoothing.mode}
                             zoom={smoothing.zoom && temporalBrush}
-                            onRestore={applyRegisteredValue}
                         />
                     ) : (
                         <Chart

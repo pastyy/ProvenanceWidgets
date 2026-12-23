@@ -52,6 +52,7 @@ export function binSelectionRow({ rows, config, end }, value, width) {
         // Gaps of at least 16 px are unconditional Auto cuts, even in a short span.
         if (!next || next.section !== prev.section || (config.auto
             ? gap >= 16
+            : config.starts ? config.starts.has(next.index)
             : gap > config.gap || next.stop - items[start].start > config.span)) {
             if (config.auto) split(start, i);
             else bins.push(items.slice(start, i));
@@ -59,4 +60,17 @@ export function binSelectionRow({ rows, config, end }, value, width) {
         }
     }
     return bins;
+}
+
+// Auto splits recursively, so the two manual limits alone cannot recreate every cut.
+export function selectionBinSnapshot(bins, scale) {
+    let span = 0, gap = 0;
+    const starts = bins.map(items => {
+        span = Math.max(span, items.at(-1).stop - items[0].start);
+        for (let i = 1; i < items.length; i++) {
+            gap = Math.max(gap, (items[i].start - items[i - 1].stop) * scale);
+        }
+        return items[0].index;
+    });
+    return { starts, span, gap };
 }

@@ -47,10 +47,7 @@ import {
     getClippedTemporalYPositions,
     resolveSliderTemporalSmoothing,
 } from "../shared/logic/scalability/index.js";
-import {
-    buildInputTextTemporalEntries,
-    restoreInputTextTemporalValue,
-} from '../shared/logic/inputTextValue.js';
+import { buildInputTextTemporalEntries } from '../shared/logic/inputTextValue.js';
 import {
     buildAdaptiveSliderTicks,
     getSliderPosition,
@@ -69,7 +66,7 @@ const TEMPORAL_BRUSH_HEIGHT = 240;
 // Keep the plot height stable as the interaction history grows.
 const TEMPORAL_SLIDER_HEIGHT = 250;
 // Text history uses a taller fixed plot without an inner scrollbar.
-const INPUT_TEXT_TEMPORAL_HEIGHT = 440;
+export const INPUT_TEXT_TEMPORAL_HEIGHT = 440;
 const TEMPORAL_ZOOM_BRUSH_CROSS_AXIS_SIZE = 32;
 const formatTimeTick = value => `${value}s`;
 
@@ -1524,25 +1521,9 @@ const Chart = ({
                                     alignItems: "center",
                                 }}
                             >
-                                <button
+                                <span
                                     {...tooltipProps}
-                                    type="button"
-                                    data-provenance-temporal-value={
-                                        value
-                                    }
-                                    aria-label={
-                                        `Restore ${chartData.tooltipLabel} ` +
-                                        `to ${value === ""
-                                            ? "<empty>"
-                                            : value}`
-                                    }
-                                    onClick={() =>
-                                        restoreInputTextTemporalValue({
-                                            restoreWidgetValue,
-                                            target,
-                                            value,
-                                        })
-                                    }
+                                    data-provenance-temporal-value={value}
                                     style={{
                                         ...tooltipProps.style,
                                         position: "relative",
@@ -1557,7 +1538,6 @@ const Chart = ({
                                                 .color(color)
                                                 .darker()}`,
                                         backgroundColor: color,
-                                        cursor: "pointer",
                                         opacity:
                                             record.kind === "sample"
                                                 ? 0.7
@@ -1571,7 +1551,6 @@ const Chart = ({
                                         overflow: "hidden",
                                         textOverflow: "ellipsis",
                                         whiteSpace: "nowrap",
-                                        fontSize: "12px",
                                         color: textColor,
                                     }}
                                 >

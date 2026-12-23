@@ -91,17 +91,3 @@ export const callInputTextCallbacks = (
     callbacks.delete(null);
     callbacks.forEach(callback => callback(value, event));
 };
-
-export const restoreInputTextTemporalValue = ({
-    restoreWidgetValue,
-    target,
-    value,
-}) => {
-    if (
-        typeof restoreWidgetValue !== "function" ||
-        value === undefined
-    ) {
-        return false;
-    }
-    return restoreWidgetValue(target, String(value), "history");
-};

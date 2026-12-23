@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { interpolateOranges } from "d3";
+import { INPUT_TEXT_TEMPORAL_HEIGHT } from "./Chart.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
 import ZoomedRangeAxis from "../shared/components/ZoomedRangeAxis.js";
@@ -14,22 +15,31 @@ const shapes = [
     "polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%)",
     "polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)",
 ];
-const labelWidth = 88;
-const names = { scatter: "Scatter", bar: "Bar", heatmap: "Heatmap" };
+const labelWidth = 104;
+const rowHeight = "calc(24px + 1rem)";
 
-function markStyle(type, { x, width, intensity }, icon) {
+function markStyle(type, marks, index, icon, trackWidth) {
+    const { x, width, intensity } = marks[index];
     const color = interpolateOranges(intensity);
-    if (type === "scatter") return {
-        left: x + width / 2, top: "50%", transform: "translate(-50%, -50%)",
-        width: Math.max(16, Math.min(19, width * 0.9)), aspectRatio: "1", clipPath: icon,
-        background: `color-mix(in srgb, ${color} 80%, black)`,
-    };
+    if (type === "scatter") {
+        const center = x + width / 2;
+        const spacing = Math.min(
+            x - (marks[index - 1]?.x ?? -Infinity),
+            (marks[index + 1]?.x ?? Infinity) - x,
+        );
+        const diameter = Math.min(11, spacing * 0.75, 2 * center, 2 * (trackWidth - center));
+        return {
+            left: center, top: "50%", transform: "translate(-50%, -50%)",
+            width: Math.max(1, diameter), aspectRatio: "1", clipPath: icon,
+            background: `color-mix(in srgb, ${color} 80%, black)`,
+        };
+    }
     if (type === "bar") return { left: x, width, height: 24, background: color };
     const gap = Math.min(1, width / 4);
     return { left: x + gap, width: width - 2 * gap, top: 2, height: 20, borderRadius: 2, background: color };
 }
 
-export default function InputTextSmoothing({ id, label, records, mode, zoom, onRestore }) {
+export default function InputTextSmoothing({ id, label, records, mode, zoom }) {
     const history = useMemo(() => textHistory(records), [records]);
     const total = history.values.length;
     const [measure, { width }] = useElementSize();
@@ -37,45 +47,54 @@ export default function InputTextSmoothing({ id, label, records, mode, zoom, onR
     const brush = zoom && total > 1;
     const [start, end] = brush && selection && selection[1] <= total ? selection : [0, total];
     const zoomed = start > 0 || end < total;
-    const { rows, type, px, span } = textTracks(history, width, mode, [start, end]);
+    // Reserve the brush and range axis, then fit only complete rows above them.
+    const availableHeight = INPUT_TEXT_TEMPORAL_HEIGHT - (brush ? 68 : 0) - (zoomed ? 36 : 0);
+    const { rows, type } = textTracks(history, width, mode, [start, end]);
     const heat = type === "heatmap";
-    const overlap = type === "scatter" ? px < 18 : type === "bar" && px < 1;
+    const list = useRef(null);
+    const [moreBelow, setMoreBelow] = useState(false);
+    const checkScroll = () => {
+        const el = list.current;
+        if (el) setMoreBelow(el.scrollHeight - el.clientHeight - el.scrollTop > 1);
+    };
+    useLayoutEffect(checkScroll, [history.labels.length, width, brush, zoomed]);
     if (!total) return <div style={{ padding: 10 }}>No interactions yet</div>;
 
     return (
         <div data-provenance-chart-target={id} data-text-mode={type}
-            style={{ padding: "8px 0", color: "#495057", fontSize: 12 }}>
-            <div style={{ padding: "0 8px 6px" }}>
-                {names[type]} · {total} {total === 1 ? "interaction" : "interactions"}
-                {zoomed && ` · #${start + 1}–${end}`}
-                {heat ? ` · up to ${span} per bin` : ` · ${px.toFixed(2)} px/event`}
-            </div>
-            <div style={{ maxHeight: 150, overflowY: "auto", overflowX: "hidden", scrollbarGutter: "stable" }}>
+            style={{ display: "flex", flexDirection: "column", maxHeight: INPUT_TEXT_TEMPORAL_HEIGHT,
+                boxSizing: "content-box", padding: "15px 0", color: "black" }}>
+            <div ref={list} onScroll={checkScroll}
+                style={{ display: "grid", gridAutoRows: rowHeight, maxHeight: `round(down, ${availableHeight}px, ${rowHeight})`,
+                    scrollSnapType: "y mandatory", overflowY: "auto", overflowX: "hidden", scrollbarGutter: "stable" }}>
                 {history.labels.map((value, index) => {
                     const icon = shapes[index % shapes.length];
                     const name = value || "<empty>";
                     return (
-                        <button key={value} type="button" data-provenance-temporal-value={value}
-                            aria-label={`Restore ${label} to ${name}`} onClick={() => onRestore(value)}
-                            style={{ display: "flex", width: "100%", alignItems: "center", padding: "3px 12px 3px 6px",
-                                border: 0, background: "transparent", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer" }}>
-                            <span title={name} style={{ width: labelWidth, boxSizing: "border-box", paddingRight: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                <span aria-hidden="true" style={{ display: "inline-block", width: 10, height: 10, clipPath: icon, background: "currentColor" }} /> {name}
+                        <div key={value} data-provenance-temporal-value={value}
+                            style={{ display: "flex", alignItems: "center", padding: "0 12px 0 6px", scrollSnapAlign: "start" }}>
+                            <span title={name} style={{ width: labelWidth, boxSizing: "border-box", paddingRight: 4,
+                                display: "flex", alignItems: "center", gap: 4 }}>
+                                <span aria-hidden="true" style={{ flex: "0 0 10px", height: 10, clipPath: icon, background: "currentColor" }} />
+                                <span style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2,
+                                    overflow: "hidden", overflowWrap: "anywhere", whiteSpace: "normal" }}>{name}</span>
                             </span>
                             <span ref={index === 0 ? measure : undefined} data-provenance-selection-track={id}
                                 style={{ flex: 1, height: 24, position: "relative", background: "#E5E5E5", overflow: "hidden" }}>
-                                {rows.get(value).map(mark => (
+                                {rows.get(value).map((mark, i, marks) => (
                                     <span key={mark.first}
                                         title={`${name} · #${mark.first}` + (heat ? `–${mark.last} · ${mark.count} of ${mark.last - mark.first + 1}` : "")}
-                                        style={{ position: "absolute", top: 0, ...markStyle(type, mark, icon) }} />
+                                        style={{ position: "absolute", top: 0, ...markStyle(type, marks, i, icon, width) }} />
                                 ))}
                             </span>
-                        </button>
+                        </div>
                     );
                 })}
             </div>
+            {moreBelow && <div aria-hidden="true" style={{ width: brush ? labelWidth : "100%", height: 15, marginBottom: -15,
+                textAlign: "center", color: "#495057", fontSize: 12, lineHeight: "15px" }}>▼</div>}
             {brush && width > 0 && (
-                <div style={{ marginLeft: labelWidth + 6, width }}>
+                <div style={{ marginLeft: labelWidth + 6, marginTop: -12, width }}>
                     <TemporalZoomBrush id={id} label={label} mode="interaction" domain={[1, total]}
                         value={[start / total * 100, end / total * 100]}
                         onChange={range => {
@@ -93,10 +112,6 @@ export default function InputTextSmoothing({ id, label, records, mode, zoom, onR
                     )}
                 </div>
             )}
-            <div style={{ padding: "6px 8px 0" }}>
-                Gray = unselected · Darker orange = {heat ? "higher share (max at 75%)" : "more recent"}
-                {overlap && " · Marks may overlap"}
-            </div>
         </div>
     );
 }

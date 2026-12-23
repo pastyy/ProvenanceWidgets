@@ -14,7 +14,7 @@ scalability={{
 
 Each distinct submitted string has one row. Repeated submissions keep their
 positions in interaction order. Baselines and samples are excluded in both
-recording modes. Select a row to restore its value.
+recording modes. The history rows are read-only.
 
 The default `auto` mode uses the visible track width per interaction. It shows
 `scatter` at 18 px or more, `bar` from 1 px to below 18 px, and `heatmap` below

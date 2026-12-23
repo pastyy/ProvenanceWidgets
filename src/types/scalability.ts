@@ -130,6 +130,10 @@ export interface TemporalBinningOptions {
   bin_width?: number;
   /** Maximum gap in CSS pixels for manual bins. Defaults to 24. */
   gap_px?: number;
+  /** Reports automatic groups per option for switching to manual mode. */
+  on_auto_bins?: (value: unknown, row: { starts: number[]; span: number; gap: number }) => void;
+  /** Preserve these one-based interaction boundaries until the manual limits are edited. */
+  bin_starts?: number[];
 }
 
 export interface AggregateBinningOptions {
