@@ -1,4 +1,5 @@
 import { cloneProvenanceValue as cloneProvValue } from "@provenance-widgets/core";
+import { resolveScalability } from "../../composite.js";
 import { clipConfig } from "./config.js";
 import { clipPeriod } from "./period.js";
 
@@ -6,6 +7,7 @@ import { clipPeriod } from "./period.js";
 export function recordAggView({
     records = [], provenance, strategyFactory, scalability, width = 0, mode = "interaction",
 }) {
+    scalability = resolveScalability(scalability, records);
     const config = clipConfig(scalability, { view: "aggregate_view", width });
     const period = clipPeriod({ records, config, mode });
     if (!period.boundary) return { ...period, aggregateProvenance: provenance };

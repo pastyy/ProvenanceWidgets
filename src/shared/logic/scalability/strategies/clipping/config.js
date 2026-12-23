@@ -2,12 +2,13 @@ import {
     DEF_AGG_METHOD,
     DEF_TIME_METHOD,
 } from "../../shared/defaults.js";
+import { strategyConfig } from "../../composite.js";
 
 /** CSS pixels per record (or second for time) in the default threshold. */
 export const PX_PER_RECORD = 10;
 
 export function clipConfig(scalability, { view = "temporal_view", width = 0 } = {}) {
-    const options = scalability?.[view];
+    const options = strategyConfig(scalability, view, "clipping");
     const strategy = options?.strategy ?? (view === "aggregate_view"
         ? DEF_AGG_METHOD : DEF_TIME_METHOD);
     const enabled = strategy === "clipping";

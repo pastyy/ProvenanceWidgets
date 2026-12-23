@@ -37,6 +37,7 @@ export default function useSelTimeScale({
 
     return {
         width,
+        period: view.period,
         enabled: view.clippingEnabled,
         showTemporalAxis: view.showTemporalAxis,
         brushRange,

@@ -3,7 +3,44 @@ export type ScalabilityStrategy =
   | "zoom_in"
   | "clipping"
   | "smoothing"
-  | "window";
+  | "window"
+  | "composite";
+
+export interface ScalabilityComparison {
+  lt?: number;
+  lte?: number;
+  gt?: number;
+  gte?: number;
+  eq?: number;
+}
+
+export interface ScalabilityCondition {
+  interactions?: ScalabilityComparison;
+  time?: ScalabilityComparison;
+  all?: ScalabilityCondition[];
+  any?: ScalabilityCondition[];
+}
+
+export type TemporalScalabilityAction =
+  | { strategy: "clipping"; clipping_options?: TemporalScalabilityClippingOptions }
+  | { strategy: "zoom_in"; zoom_in_options?: TemporalZoomInOptions }
+  | { strategy: "smoothing"; smoothing_options?: ScalabilitySmoothingOptions };
+
+export type AggregateScalabilityAction =
+  | { strategy: "clipping"; clipping_options?: AggregateScalabilityClippingOptions }
+  | { strategy: "smoothing"; smoothing_options?: ScalabilitySmoothingOptions }
+  | { strategy: "window"; window_options?: ScalabilityWindowOptions };
+
+export interface ScalabilityRule<TAction> {
+  when: ScalabilityCondition;
+  apply: TAction[];
+}
+
+export interface CompositeViewScalability<TAction> {
+  strategy: "composite";
+  rules?: ScalabilityRule<TAction>[];
+  default?: TAction[];
+}
 
 export type TemporalScalabilityTriggerType =
   | "interaction"
@@ -159,23 +196,29 @@ export interface ScalabilityWindowOptions {
   window_start?: number;
 }
 
-export interface TemporalViewScalability {
+export interface TemporalSingleViewScalability {
   /** Defaults to zoom_in; none disables zoom, clipping, and smoothing. */
-  strategy?: Exclude<ScalabilityStrategy, "window">;
+  strategy?: Exclude<ScalabilityStrategy, "window" | "composite">;
   zoom_in_options?: TemporalZoomInOptions;
   clipping_options?: TemporalScalabilityClippingOptions;
   smoothing_options?: ScalabilitySmoothingOptions;
 }
 
-export interface AggregateViewScalability {
+export interface AggregateSingleViewScalability {
   /** Defaults to none; window is slider-only; aggregate zoom_in is not implemented. */
-  strategy?: ScalabilityStrategy;
+  strategy?: Exclude<ScalabilityStrategy, "composite">;
   zoom_in_options?: AggregateScalabilityZoomInOptions;
   clipping_options?: AggregateScalabilityClippingOptions;
   smoothing_options?: ScalabilitySmoothingOptions;
   /** Applies only when strategy is window; mutually exclusive with clipping and smoothing. */
   window_options?: ScalabilityWindowOptions;
 }
+
+export type TemporalViewScalability = TemporalSingleViewScalability |
+  CompositeViewScalability<TemporalScalabilityAction>;
+
+export type AggregateViewScalability = AggregateSingleViewScalability |
+  CompositeViewScalability<AggregateScalabilityAction>;
 
 export interface ScalabilityOptions {
   temporal_view?: TemporalViewScalability;

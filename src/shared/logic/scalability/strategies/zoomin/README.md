@@ -1,5 +1,8 @@
 # Temporal zoom
 
+[Composite rules and combinations](../../COMPOSITE.md) preserve this strategy's
+options while allowing it to operate alongside compatible display strategies.
+
 [Source layout](../../../../../README.md)
 
 Sliders support `interactions`, `values`, and `interactions-values` dimensions

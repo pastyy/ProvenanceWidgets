@@ -1,3 +1,4 @@
+import { resolveScalability, strategyConfig } from "../shared/logic/scalability/composite.js";
 import { Slider as Slider_ } from "primereact/slider/slider.esm.js";
 import {
     memo,
@@ -118,27 +119,29 @@ const Singleslider = (props) => {
             props.onProvenanceChange ?? props.provenanceChange,
         strategyFactory,
     });
+    const scalability = useMemo(() => resolveScalability(props.scalability, serializedProvenance.data),
+        [props.scalability, serializedProvenance]);
     const { aggregateProvenance } = useMemo(() => resolveRecordAggregateView({
         records: serializedProvenance.data,
         provenance: strategy,
         strategyFactory,
-        scalability: props.scalability,
+        scalability,
         width: containerWidth,
         mode: provenanceMode,
-    }), [serializedProvenance, strategy, strategyFactory, props.scalability, containerWidth, provenanceMode]);
+    }), [serializedProvenance, strategy, strategyFactory, scalability, containerWidth, provenanceMode]);
     const smoothingSamples = useMemo(() => resolveSliderAggregateSmoothing({
-        scalability: props.scalability,
+        scalability,
         records: serializedProvenance.data,
         provenance: aggregateProvenance,
         min, max, step,
-    }), [serializedProvenance, aggregateProvenance, props.scalability, min, max, step]);
+    }), [serializedProvenance, aggregateProvenance, scalability, min, max, step]);
     const smoothingActive = smoothingSamples.length > 0;
     const {
         message: clippingMessage,
         revision: clippingRevision,
     } = useClippingBadge({
         records: serializedProvenance.data,
-        scalability: props.scalability,
+        scalability,
         width: containerWidth,
         mode: provenanceMode,
         showTimeline: isDropdownVisible,
@@ -417,7 +420,7 @@ const Singleslider = (props) => {
             }}
         >
             <SliderAggregateViewport
-                scalability={props.scalability}
+                scalability={scalability}
                 min={min}
                 max={max}
                 width={containerWidth}
@@ -451,7 +454,7 @@ const Singleslider = (props) => {
                                 provenance={aggregateProvenance}
                                 provenanceRevision={serializedProvenance}
                                 smoothingSamples={smoothingSamples}
-                                smoothingMethod={props.scalability?.aggregate_view?.smoothing_options?.method?.type}
+                                smoothingMethod={strategyConfig(scalability, "aggregate_view", "smoothing")?.smoothing_options?.method?.type}
                                 smoothingGradientKey={`${props.id}-single`}
                                 orientationScheme={interpolateOranges}
                                 barKeys={barKeys}
@@ -541,7 +544,7 @@ const Singleslider = (props) => {
                         provenance={serializedProvenance}
                         mode={provenanceMode}
                         temporalBrush={temporalBrush}
-                        scalability={props.scalability}
+                        scalability={scalability}
                         sliderStep={step}
                         sliderShowTicks={showTicks}
                         sliderTickStep={tickStep}

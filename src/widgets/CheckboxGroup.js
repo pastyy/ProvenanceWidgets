@@ -1,3 +1,4 @@
+import { resolveScalability, hasStrategy, strategyConfig } from "../shared/logic/scalability/composite.js";
 import CheckboxZoomAxis from "../shared/components/CheckboxZoomAxis.js";
 import useClippingBadge from "../shared/hooks/useClippingBadge.js";
 import {
@@ -198,10 +199,12 @@ const CheckboxGroup = (props) => {
             props.onProvenanceChange ?? props.provenanceChange,
         strategyFactory,
     });
+    const scalability = useMemo(() => resolveScalability(props.scalability, serializedProvenance.data),
+        [props.scalability, serializedProvenance]);
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "checkbox-group",
-        scalability: props.scalability,
+        scalability,
         mode: provenanceMode,
         provenance: strategy,
         records: serializedProvenance.data,
@@ -209,7 +212,7 @@ const CheckboxGroup = (props) => {
         elementRef,
     });
     const { message: clippingMessage, revision: clippingRevision } = useClippingBadge({
-        records: serializedProvenance.data, scalability: props.scalability,
+        records: serializedProvenance.data, scalability,
         width: clipping.width, mode: provenanceMode, showTimeline,
     });
     const [selection, setSelection] = useState(
@@ -565,8 +568,8 @@ const CheckboxGroup = (props) => {
             timeDomain: clipping.timeDomain ?? timeDomain,
             brushRange: clipping.brushRange,
             clipping: clipping.enabled,
-            smoothing: props.scalability?.temporal_view?.strategy === "smoothing",
-            smoothingBlurRadius: props.scalability?.temporal_view?.smoothing_options?.blur_radius,
+            smoothing: hasStrategy(scalability, "temporal_view", "smoothing"),
+            smoothingBlurRadius: strategyConfig(scalability, "temporal_view", "smoothing")?.smoothing_options?.blur_radius,
             tooltipLabel,
             restoreTemporalAtContext,
         }),
@@ -585,7 +588,7 @@ const CheckboxGroup = (props) => {
             timeDomain,
             clipping.brushRange,
             clipping.enabled,
-            props.scalability?.temporal_view?.strategy,
+            scalability,
             tooltipLabel,
             restoreTemporalAtContext,
         ]

@@ -34,6 +34,10 @@ import {
     restoreTemporalPoint,
 } from '../shared/logic/sliderTemporal.js';
 import {
+    resolveScalability,
+    hasStrategy,
+    strategyConfig,
+    isCompositeView,
     brushSelectionToValueRange,
     getRecordZoomTriggerEntries,
     getRecordAutoZoomRange,
@@ -55,6 +59,7 @@ import {
     buildAdaptiveSliderTicks,
     getSliderPosition,
 } from '../shared/logic/sliderTicks.js';
+import { projectTemporalSmoothing } from "../shared/logic/scalability/composite.js";
 import ZoomedRangeAxis, {
     ZOOM_AXIS_RIGHT_SPACE,
     ZOOM_AXIS_TOP_SPACE,
@@ -465,7 +470,7 @@ const Chart = ({
     provenanceStrategy,
     mode = "interaction",
     temporalBrush = true,
-    scalability,
+    scalability: configuredScalability,
     widgetWidth = 0,
     sliderStep = 1,
     sliderShowTicks = false,
@@ -490,6 +495,8 @@ const Chart = ({
         geometry.publish(timeRange);
     }, []);
     const [registeredComponents] = useProvenance();
+    const scalability = useMemo(() => resolveScalability(configuredScalability, provenance?.data ?? []),
+        [configuredScalability, provenance]);
     const { restoreWidgetValue } = useWidgetRegistry();
     const tooltipId = useProvenanceTooltip();
     const [brushRange, setBrushRange] = useState(null);
@@ -516,6 +523,7 @@ const Chart = ({
         temporalZoom.trigger.type ?? "",
         temporalZoom.trigger.threshold ?? "",
         temporalZoom.trigger.auto_zoom ?? "",
+        temporalZoom.trigger.on_enable ?? false,
     ].join("|");
     const rectangleConfigured =
         temporalZoom.enabled &&
@@ -1006,7 +1014,8 @@ const Chart = ({
     }), [chartData, temporalBrush, temporalZoom]);
 
     const temporalHistoryKey = JSON.stringify([
-        target, mode, temporalBrush, temporalZoomKey, clipping.resetKey,
+        target, mode, temporalBrush, temporalZoomKey,
+        isCompositeView(scalability) ? null : clipping.resetKey,
     ]);
     const focusEntries = sourceChartData?.isInputText
         ? sourceChartData.inputTextEntries : sourceChartData?.detailedDataEntries ?? [];
@@ -1040,7 +1049,9 @@ const Chart = ({
         const previousTimeExtent = previousHistory?.timeExtent;
         const timeAdvanced = timeExtent && previousTimeExtent &&
             timeExtent[1] > previousTimeExtent[1];
-        const historyReset = entryCount < previousEntryCount;
+        const sourceCount = focusEntries.length;
+        const historyReset = isCompositeView(scalability)
+            ? sourceCount < (previousHistory?.sourceCount ?? 0) : entryCount < previousEntryCount;
         const currentMetric = temporalTriggerMetric(
             triggerEntries,
             temporalZoom.trigger.type
@@ -1064,13 +1075,43 @@ const Chart = ({
         let nextBrushRange = configurationReset || historyReset ? null : brushRange;
         let nextBrushTimeRange = configurationReset || historyReset ? null : brushTimeRange;
 
+        if (isCompositeView(scalability) && previousHistory?.entries && !configurationReset && !historyReset) {
+            const previousEntries = previousHistory.entries;
+            const entryPosition = entry => mode === "time"
+                ? new Date(entry?.[1]?.[0]?.time).getTime()
+                : Number(entry?.[1]?.[0]?.sequenceIndex);
+            if (nextBrushRange && entries.length && previousEntries.length) {
+                const valueAt = position => {
+                    const lower = Math.max(0, Math.min(previousEntries.length - 1, Math.floor(position)));
+                    const upper = Math.min(previousEntries.length - 1, lower + 1);
+                    return entryPosition(previousEntries[lower]) +
+                        (entryPosition(previousEntries[upper]) - entryPosition(previousEntries[lower])) * (position - lower);
+                };
+                const positionAt = value => {
+                    const upper = entries.findIndex(entry => entryPosition(entry) >= value);
+                    if (upper < 0) return entries.length - 1;
+                    if (upper === 0) return 0;
+                    const before = entryPosition(entries[upper - 1]);
+                    const after = entryPosition(entries[upper]);
+                    return upper - 1 + (after > before ? (value - before) / (after - before) : 0);
+                };
+                const low = Math.max(valueAt(nextBrushRange[0]), entryPosition(entries[0]));
+                const high = Math.min(valueAt(nextBrushRange[1]), entryPosition(entries.at(-1)));
+                nextBrushRange = high > low ? [positionAt(low), positionAt(high)] : null;
+            }
+            if (nextBrushTimeRange && timeExtent) {
+                const start = Math.max(nextBrushTimeRange[0], timeExtent[0]);
+                const end = Math.min(nextBrushTimeRange[1], timeExtent[1]);
+                nextBrushTimeRange = end > start ? [start, end] : null;
+            }
+        }
         if (shouldAutoZoom) {
             const autoRange = getRecordAutoZoomRange(entries, temporalZoom.trigger);
             nextBrushRange = autoRange;
             nextBrushTimeRange = mode === "time"
                 ? getTemporalTimeExtent(entries, autoRange)
                 : null;
-        } else if (!historyReset && (entryCount > previousEntryCount || timeAdvanced)) {
+        } else if (!isCompositeView(scalability) && !historyReset && (entryCount > previousEntryCount || timeAdvanced)) {
             if (
                 nextBrushTimeRange && previousTimeExtent && timeExtent &&
                 nextBrushTimeRange[1] >= previousTimeExtent[1]
@@ -1097,7 +1138,9 @@ const Chart = ({
         if (configurationReset) setValueBrushRange(null);
         if (
             configurationReset || historyReset || shouldAutoZoom ||
-            entryCount > previousEntryCount || timeAdvanced
+            entryCount > previousEntryCount || timeAdvanced ||
+            JSON.stringify(nextBrushRange) !== JSON.stringify(brushRange) ||
+            JSON.stringify(nextBrushTimeRange) !== JSON.stringify(brushTimeRange)
         ) {
             setBrushSyncRevision(revision => revision + 1);
         }
@@ -1106,6 +1149,8 @@ const Chart = ({
             key: temporalHistoryKey,
             chartData,
             entryCount,
+            sourceCount,
+            entries,
             timeExtent,
             metric: currentMetric,
             autoZoomed: shouldAutoZoom || (!historyReset && previousHistory?.autoZoomed === true),
@@ -1184,7 +1229,7 @@ const Chart = ({
             sortedEntries,
             chartData.mode ?? mode,
             temporalPlotHeight,
-            clippedTimeRange ?? (brushEnabled ? selectedTimeRange : null)
+            brushEnabled && selectedTimeRange ? selectedTimeRange : clippedTimeRange
         );
         const brushYPositions = getTemporalYPositions(
             allSortedEntries,
@@ -1199,23 +1244,22 @@ const Chart = ({
             : null;
         const allInputTextEntries = chartData.inputTextEntries ?? [];
         const inputTextBrushEnabled =
-            !clipping.enabled &&
             inputTextZoom.visible;
         const reserveInputTextZoomAxisSpace = inputTextZoom.enabled;
         const inputTextEntries = inputTextBrushEnabled
             ? filterTemporalEntries(allInputTextEntries, brushRange, selectedTimeRange)
             : allInputTextEntries;
         const inputTextPlotHeight = INPUT_TEXT_TEMPORAL_HEIGHT;
-        const inputTextYPositions = clipping.enabled
+        const inputTextYPositions = clipping.enabled && !inputTextBrushEnabled
             ? getClippedTemporalYPositions(clipping, inputTextPlotHeight)
             : getTemporalYPositions(
                 inputTextEntries,
                 mode,
                 inputTextPlotHeight,
-                inputTextBrushEnabled ? selectedTimeRange : null
+                inputTextBrushEnabled && selectedTimeRange ? selectedTimeRange : clippedTimeRange
             );
         const inputTextBrushYPositions = clipping.enabled
-            ? inputTextYPositions
+            ? getClippedTemporalYPositions(clipping, inputTextPlotHeight)
             : getTemporalYPositions(
                 allInputTextEntries,
                 mode,
@@ -1290,7 +1334,7 @@ const Chart = ({
         const temporalSmoothing = chartData.isSingleSlider || chartData.isRangeSlider
             ? resolveSliderTemporalSmoothing({
                 scalability,
-                entries: sortedEntries,
+                entries: isCompositeView(scalability) ? allSortedEntries : sortedEntries,
                 mode: chartData.mode ?? mode,
                 range: chartData.isRangeSlider,
                 min: domainMin,
@@ -1301,7 +1345,9 @@ const Chart = ({
             selectedTimeRange[1] > selectedTimeRange[0]
             ? getTemporalTimeExtent(sortedEntries)
             : null;
-        const temporalSmoothingSamples = smoothingTimeExtent
+        const temporalSmoothingSamples = isCompositeView(scalability) && brushEnabled
+            ? projectTemporalSmoothing(temporalSmoothing.samples, allSortedEntries, sortedEntries, selectedTimeRange, chartData.mode ?? mode)
+            : smoothingTimeExtent
             ? temporalSmoothing.samples.map(sample => ({
                 ...sample,
                 offset: (smoothingTimeExtent[0] - selectedTimeRange[0] +
@@ -1986,9 +2032,9 @@ const Chart = ({
                                       <TimelineVis
                                           records={records}
                                           maxIndex={maxIndex}
-                                          smoothing={scalability?.temporal_view?.strategy === "smoothing"}
+                                          smoothing={hasStrategy(scalability, "temporal_view", "smoothing")}
                                           smoothingWholeBar
-                                          smoothingBlurRadius={scalability?.temporal_view?.smoothing_options?.blur_radius}
+                                          smoothingBlurRadius={strategyConfig(scalability, "temporal_view", "smoothing")?.smoothing_options?.blur_radius}
                                           tooltipId={tooltipId}
                                           widgetId={chartData.tooltipLabel}
                                           value={label}

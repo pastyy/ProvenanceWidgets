@@ -1,3 +1,4 @@
+import { resolveScalability, projectClippedZoomRange } from "../logic/scalability/composite.js";
 import { useEffect, useRef, useState } from "react";
 import { Tooltip } from "react-tooltip";
 import TimeZoomBrush from "./TimeZoomBrush.js";
@@ -26,6 +27,7 @@ export default function SuperTemper({
     id, interactions, widgetIds, onRestore, scalability, temporalBrush = true,
 }) {
     const [measure, { width }] = useElementSize();
+    scalability = resolveScalability(scalability, interactions.map(interaction => ({ ...interaction, kind: "interaction" })));
     const temporalView = resolveSuperTemporalView({ interactions, scalability, width });
     const visibleInteractions = temporalView.interactions;
     const { config, entries, enabled, visible } = superTimeZoom({
@@ -38,14 +40,17 @@ export default function SuperTemper({
     });
     const [selection, setSelection] = useState(null);
     const previous = useRef(null);
-    const key = JSON.stringify([id, temporalBrush, config, temporalView.clipping.resetKey]);
+    const key = JSON.stringify([id, temporalBrush, config]);
+    const domain = [temporalView.clipping.startCount, temporalView.clipping.end];
     const focus = useLinkedFocusSource(id, key, interactions);
     const linkedTimeRange = useLinkedFocus(id);
     const metric = timeZoomMetric(entries, config.trigger.type);
     const reset = !previous.current || previous.current.key !== key ||
-        entries.length < previous.current.count || metric < previous.current.metric;
+        interactions.length < previous.current.sourceCount;
     const range = visible && !reset && selection?.key === key
-        ? rebaseHistoricalZoomRange(selection.value, selection.end, visibleInteractions.length)
+        ? temporalView.clipping.boundary > 0 || selection.domain?.[0] > 0
+            ? projectClippedZoomRange(selection.value, selection.domain, domain)
+            : rebaseHistoricalZoomRange(selection.value, selection.end, visibleInteractions.length)
         : [0, 100];
     const zoomed = range[0] > 0 || range[1] < 100;
     const bars = superTimeBars(visibleInteractions, range);
@@ -65,17 +70,17 @@ export default function SuperTemper({
         });
         if (reset) setSelection(null);
         if (actions.shouldAutoZoom) {
-            setSelection({ key, value: superZoomRange(entries, config.trigger), end: visibleInteractions.length });
+            setSelection({ key, value: superZoomRange(entries, config.trigger), end: visibleInteractions.length, domain });
         }
         previous.current = {
-            key, metric, count: entries.length,
+            key, metric, sourceCount: interactions.length,
             autoZoomed: actions.shouldAutoZoom || (!reset && prior.autoZoomed),
         };
-    }, [key, metric, entries.length, visibleInteractions.length]);
+    }, [key, metric, entries.length, visibleInteractions.length, interactions.length]);
 
     const changeRange = value => {
         const normalized = normRange(value);
-        setSelection({ key, value: normalized[1] > normalized[0] ? normalized : [0, 100], end: visibleInteractions.length });
+        setSelection({ key, value: normalized[1] > normalized[0] ? normalized : [0, 100], end: visibleInteractions.length, domain });
         focus.publish(normalized[1] <= normalized[0] || (normalized[0] === 0 && normalized[1] === 100)
             ? null : focusTimeExtent(superTimeBars(visibleInteractions, normalized).map(bar => bar.interaction)));
     };
@@ -117,9 +122,13 @@ export default function SuperTemper({
                     <div style={{ padding: "0.5rem", position: "relative", zIndex: 3 }}>
                         <label style={{ fontSize: 14, fontWeight: 500, color: "#999" }}>{target}</label>
                     </div>
-                    <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "none" }}>
+                    <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "none", overflow: "hidden" }}>
                         {smoothing.active ? (
-                            <div data-provenance-super-smoothing={target} style={{ opacity: 0.6 }}>
+                            <div data-provenance-super-smoothing={target} style={{
+                                opacity: 0.6, position: "absolute", height: "100%",
+                                left: `${-range[0] / (range[1] - range[0]) * 100}%`,
+                                width: `${10000 / (range[1] - range[0])}%`,
+                            }}>
                                 <SelectionTimelineSmoothing
                                     bars={smoothing.tracks.get(target) ?? []}
                                     wholeBar

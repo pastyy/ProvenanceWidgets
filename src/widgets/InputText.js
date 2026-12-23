@@ -1,3 +1,4 @@
+import { resolveScalability } from "../shared/logic/scalability/composite.js";
 import useClippingBadge from "../shared/hooks/useClippingBadge.js";
 import { InputText as InputText_ } from "primereact/inputtext/inputtext.esm.js";
 import {
@@ -103,17 +104,19 @@ const InputText = (props) => {
         // Searching the same text twice is meaningful for frequency.
         valuesEqual: () => false,
     });
+    const scalability = useMemo(() => resolveScalability(props.scalability, serializedProvenance.data),
+        [props.scalability, serializedProvenance]);
     const { aggregateProvenance } = useMemo(() => resolveRecordAggregateView({
         records: serializedProvenance.data,
         provenance: strategy,
         strategyFactory,
-        scalability: props.scalability,
+        scalability,
         width: containerWidth,
         mode: provenanceMode,
-    }), [serializedProvenance, strategy, strategyFactory, props.scalability, containerWidth, provenanceMode]);
+    }), [serializedProvenance, strategy, strategyFactory, scalability, containerWidth, provenanceMode]);
     const { message: clippingMessage, revision: clippingRevision } = useClippingBadge({
         records: serializedProvenance.data,
-        scalability: props.scalability,
+        scalability,
         width: containerWidth,
         mode: provenanceMode,
         showTimeline: isDropdownVisible,
@@ -582,7 +585,7 @@ const InputText = (props) => {
                         provenanceStrategy={strategy}
                         mode={provenanceMode}
                         temporalBrush={temporalBrush}
-                        scalability={props.scalability}
+                        scalability={scalability}
                     />
                 </div>
             )}

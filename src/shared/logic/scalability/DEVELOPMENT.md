@@ -46,13 +46,16 @@ scalability/
 | [smoothing](strategies/smoothing/README.md) | `smoothing` | Replace dense slider marks with display-only curves |
 | [zoomin](strategies/zoomin/README.md) | `zoom_in` | Select an interaction, value, or two-dimensional region |
 | [window](strategies/window/README.md) | `window` | Browse a scrollable aggregate slider viewport |
+| [composite](COMPOSITE.md) | `composite` | Select the first matching rule and compose its display strategies |
 
 The directory name `zoomin` does not change the existing `strategy: "zoom_in"`
 API. Aggregate views default to `none`; temporal views default to `zoom_in`.
 [Windowing](strategies/window/README.md) is an aggregate-only strategy for
 `Singleslider` and `Rangeslider`. Select `aggregate_view.strategy: "window"`
 explicitly; `window_options` alone no longer enables scrolling. Aggregate
-strategies are mutually exclusive, while the temporal strategy is independent.
+single-strategy configurations remain mutually exclusive. Select
+`strategy: "composite"` for [ordered rules and supported combinations](COMPOSITE.md).
+The temporal and aggregate configurations remain independent.
 
 ## Implementation rules
 

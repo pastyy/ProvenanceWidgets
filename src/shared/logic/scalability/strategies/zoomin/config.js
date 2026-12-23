@@ -6,6 +6,7 @@ import {
     DEF_ZOOM_TYPE,
     DEF_ZOOM_VIS,
 } from "../../shared/defaults.js";
+import { strategyConfig, isCompositeView } from "../../composite.js";
 
 const unique = values => Array.from(new Set(values));
 
@@ -17,7 +18,7 @@ const normLimit = (value, fallback) => {
 };
 
 export const timeZoomConfig = scalability => {
-    const temporalView = scalability?.temporal_view;
+    const temporalView = strategyConfig(scalability, "temporal_view", "zoom_in");
     const strategy = temporalView?.strategy ?? DEF_TIME_METHOD;
     const options = temporalView?.zoom_in_options ?? {};
     const configuredModes = Array.isArray(options.modes)
@@ -41,7 +42,7 @@ export const timeZoomConfig = scalability => {
     return {
         enabled: strategy === "zoom_in",
         modes: modes.length > 0 ? modes : DEF_ZOOM_MODES,
-        visibility,
+        visibility: isCompositeView(scalability) && visibility === "after-trigger" ? "all-active" : visibility,
         trigger: {
             type: triggerType,
             threshold: normLimit(
@@ -49,6 +50,7 @@ export const timeZoomConfig = scalability => {
                 defaultLimit
             ),
             auto_zoom: options.trigger?.auto_zoom === true,
+            ...(isCompositeView(scalability) ? { on_enable: true } : {}),
         },
     };
 };

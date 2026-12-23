@@ -1,3 +1,4 @@
+import { resolveScalability } from "../../composite.js";
 import { clipConfig } from "./config.js";
 import { clipPeriod } from "./period.js";
 
@@ -5,6 +6,7 @@ export const NO_HIDDEN = "No hidden records";
 export { NO_HIDDEN as NO_HIDDEN_RECORDS };
 
 export function clipPeriods({ records, scalability, width, mode }) {
+    scalability = resolveScalability(scalability, records);
     return ["temporal_view", "aggregate_view"].map(view => clipPeriod({
         records, mode, config: clipConfig(scalability, { view, width }),
     }));

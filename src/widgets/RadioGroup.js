@@ -1,3 +1,4 @@
+import { resolveScalability, hasStrategy, strategyConfig } from "../shared/logic/scalability/composite.js";
 import useClippingBadge from "../shared/hooks/useClippingBadge.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
 import CheckboxZoomAxis from "../shared/components/CheckboxZoomAxis.js";
@@ -189,18 +190,20 @@ const RadioGroup = (props) => {
     const [selection, setSelection] = useState(currentValue ?? null);
     const currentValueRef = useRef(currentValue);
     const selectionRef = useRef(selection);
+    const scalability = useMemo(() => resolveScalability(props.scalability, serializedProvenance.data),
+        [props.scalability, serializedProvenance]);
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "radio-group",
         mode: provenanceMode,
         provenance: strategy,
-        scalability: props.scalability,
+        scalability,
         records: serializedProvenance.data,
         elementRef,
         temporalBrush,
     });
     const { message: clippingMessage, revision: clippingRevision } = useClippingBadge({
-        records: serializedProvenance.data, scalability: props.scalability,
+        records: serializedProvenance.data, scalability,
         width: clipping.width, mode: provenanceMode, showTimeline,
     });
 
@@ -525,8 +528,8 @@ const RadioGroup = (props) => {
             timeDomain: clipping.timeDomain ?? timeDomain,
             brushRange: clipping.brushRange,
             clipping: clipping.enabled,
-            smoothing: props.scalability?.temporal_view?.strategy === "smoothing",
-            smoothingBlurRadius: props.scalability?.temporal_view?.smoothing_options?.blur_radius,
+            smoothing: hasStrategy(scalability, "temporal_view", "smoothing"),
+            smoothingBlurRadius: strategyConfig(scalability, "temporal_view", "smoothing")?.smoothing_options?.blur_radius,
             tooltipLabel,
             restoreTemporalValue,
         }),
@@ -545,7 +548,7 @@ const RadioGroup = (props) => {
             timeDomain,
             clipping.brushRange,
             clipping.enabled,
-            props.scalability?.temporal_view?.strategy,
+            scalability,
             tooltipLabel,
             restoreTemporalValue,
         ]

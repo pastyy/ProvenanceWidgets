@@ -1,5 +1,8 @@
 # Slider Smoothing
 
+[Composite rules and combinations](../../COMPOSITE.md) preserve this strategy's
+options while allowing it to operate alongside compatible display strategies.
+
 ## SuperProvenance Temporal Density
 
 SuperProvenance temporal histories are categorical, not numeric signals. After

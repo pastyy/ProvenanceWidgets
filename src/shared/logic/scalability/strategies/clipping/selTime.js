@@ -1,4 +1,5 @@
 import { SelectionProvenance as SelProvenance } from "@provenance-widgets/core";
+import { resolveScalability, hasStrategy } from "../../composite.js";
 import { clipConfig } from "./config.js";
 import { clipPeriod } from "./period.js";
 
@@ -38,6 +39,7 @@ function clippedView(records, provenance, config, mode) {
 export function selTimeView({
     scalability, provenance, records = [], mode = "interaction", width = 0,
 }) {
+    scalability = resolveScalability(scalability, records);
     const resolveView = view => clippedView(
         records, provenance, clipConfig(scalability, { view, width }), mode
     );
@@ -53,12 +55,13 @@ export function selTimeView({
             : null,
         // Clipping replaces the display period; its brush cannot recover older periods.
         clippingEnabled: clipped,
-        showTemporalAxis: temporal.config.strategy === "zoom_in",
+        showTemporalAxis: hasStrategy(scalability, "temporal_view", "zoom_in") || !scalability?.temporal_view?.strategy,
         axis: temporal.config.enabled
             ? { active: false, domain: [start, end], unit: mode === "time" ? "seconds" : "interactions" }
             : null,
         startLabel: temporal.startLabel,
         nowLabel: temporal.nowLabel,
         resetKey: temporal.resetKey,
+        period: temporal,
     };
 }

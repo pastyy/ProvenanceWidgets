@@ -25,7 +25,7 @@ export const timeZoomActions = ({
     entries = [], trigger = {}, previousMetric = 0, enabled = true,
     alreadyAutoZoomed: autoZoomed = false,
 } = {}) => {
-    const crossed = enabled && crossedZoom({ entries, trigger, previousMetric });
+    const crossed = enabled && (trigger.on_enable === true || crossedZoom({ entries, trigger, previousMetric }));
     const shouldAutoZoom = crossed && entries.length > 1 && !autoZoomed &&
         trigger.auto_zoom === true;
     return { crossed, shouldAutoZoom };

@@ -1,3 +1,4 @@
+import { resolveScalability, strategyConfig, hasStrategy } from "../composite.js";
 import {
     buildSuperAggregateBoxes,
     getSuperInteractionRecords,
@@ -25,6 +26,7 @@ export function resolveSuperAggregateView({
 }) {
     const widgetIds = Array.from(superProvenance?.registeredWidgets?.keys() ?? []);
     const records = getSuperInteractionRecords(superProvenance);
+    scalability = resolveScalability(scalability, records);
     const clippingConfig = clipConfig(scalability, {
         view: "aggregate_view",
         width,
@@ -98,6 +100,7 @@ export function resolveSuperTemporalView({ interactions = [], scalability, width
         timestamp: interaction.time,
         kind: "interaction",
     }));
+    scalability = resolveScalability(scalability, records);
     const config = clipConfig(scalability, { view: "temporal_view", width });
     const clipping = clipPeriod({ records, config });
     const visibleInteractions = clipping.boundary > 0
@@ -115,14 +118,15 @@ export function resolveSuperTemporalSmoothing({
     widgetIds = [],
     scalability,
 }) {
+    scalability = resolveScalability(scalability, interactions.map(interaction => ({ ...interaction, kind: "interaction" })));
     const config = smoothConfig(scalability, "temporal_view");
-    const radius = scalability?.temporal_view?.smoothing_options?.blur_radius;
+    const radius = strategyConfig(scalability, "temporal_view", "smoothing")?.smoothing_options?.blur_radius;
     const blurRadius = Number.isFinite(radius) ? Math.max(0, radius) : 1.2;
     const records = interactions.map(interaction => ({
         kind: "interaction",
         timestamp: interaction.time,
     }));
-    const active = scalability?.temporal_view?.strategy === "smoothing" &&
+    const active = hasStrategy(scalability, "temporal_view", "smoothing") &&
         shouldSmooth(records, config.trigger);
     const tracks = new Map(widgetIds.map(widgetId => [widgetId, []]));
     if (active) {

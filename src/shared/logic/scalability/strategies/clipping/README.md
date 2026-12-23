@@ -1,5 +1,8 @@
 # Display clipping for widgets
 
+[Composite rules and combinations](../../COMPOSITE.md) preserve this strategy's
+options while allowing it to operate alongside compatible display strategies.
+
 [Source layout](../../../../../README.md)
 
 All seven widgets share temporal and aggregate clipping: `CheckboxGroup`, `RadioGroup`,

@@ -1,3 +1,4 @@
+import { resolveScalability } from "../../composite.js";
 import { timeZoomConfig } from "./config.js";
 import { showTimeZoom } from "./visibility.js";
 import { timeZoomRange } from "./autoZoom.js";
@@ -6,6 +7,7 @@ import { normalizeSelectionBrushRange as normRange } from "../../../selectionTim
 export const superTimeZoom = ({
     interactions = [], scalability, temporalBrush = true,
 } = {}) => {
+    scalability = resolveScalability(scalability, interactions.map(interaction => ({ ...interaction, kind: "interaction" })));
     const config = timeZoomConfig(scalability);
     const entries = interactions.map((interaction, index) => [index, [interaction]]);
     const enabled = config.enabled && config.modes.includes("interactions") && temporalBrush;

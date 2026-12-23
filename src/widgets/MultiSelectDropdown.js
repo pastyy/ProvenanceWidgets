@@ -1,3 +1,4 @@
+import { resolveScalability, hasStrategy, strategyConfig } from "../shared/logic/scalability/composite.js";
 import useClippingBadge from "../shared/hooks/useClippingBadge.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
 import CheckboxZoomAxis from "../shared/components/CheckboxZoomAxis.js";
@@ -359,18 +360,20 @@ const MultiSelectDropdown = (props) => {
     );
     const currentValueRef = useRef(currentValue);
     const selectionRef = useRef(selection);
+    const scalability = useMemo(() => resolveScalability(scalabilityProp, serializedProvenance.data),
+        [scalabilityProp, serializedProvenance]);
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "multiselect",
         mode: provenanceMode,
         provenance: strategy,
-        scalability: scalabilityProp,
+        scalability,
         records: serializedProvenance.data,
         elementRef,
         temporalBrush,
     });
     const { message: clippingMessage, revision: clippingRevision } = useClippingBadge({
-        records: serializedProvenance.data, scalability: scalabilityProp,
+        records: serializedProvenance.data, scalability,
         width: clipping.width, mode: provenanceMode, showTimeline,
     });
 
@@ -746,8 +749,8 @@ const MultiSelectDropdown = (props) => {
                             timeDomain={clipping.timeDomain ?? timeDomain}
                             brushRange={clipping.brushRange}
                             clipping={clipping.enabled}
-                            smoothing={scalabilityProp?.temporal_view?.strategy === "smoothing"}
-                            smoothingBlurRadius={scalabilityProp?.temporal_view?.smoothing_options?.blur_radius}
+                            smoothing={hasStrategy(scalability, "temporal_view", "smoothing")}
+                            smoothingBlurRadius={strategyConfig(scalability, "temporal_view", "smoothing")?.smoothing_options?.blur_radius}
                             target={id}
                             tooltipLabel={tooltipLabel}
                             visualize={visualize}
