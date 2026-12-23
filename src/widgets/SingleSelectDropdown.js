@@ -648,6 +648,21 @@ const SingleSelectDropdown = (props) => {
         });
     };
 
+    const handleOptionRowClick = event => {
+        const row = event.target.closest?.(".p-dropdown-item");
+        if (!row || event.target.closest?.("[data-provenance-option]")) {
+            return;
+        }
+        const optionKey = row.querySelector("[data-provenance-option]")
+            ?.getAttribute("data-provenance-option");
+        const option = options.find(candidate =>
+            String(getSingleSelectOptionKey(candidate, config)) === optionKey
+        );
+        if (option !== undefined) {
+            selectOption(option, event);
+        }
+    };
+
     const handleTemporalRestore = optionKey => {
         restoreSingleSelectTemporalValue({
             restoreWidgetValue,
@@ -680,6 +695,7 @@ const SingleSelectDropdown = (props) => {
     const dropdown = (
         <div
             ref={elementRef}
+            onClickCapture={handleOptionRowClick}
             data-label={tooltipLabel}
             data-widget-id={id}
             data-provenance-open={
