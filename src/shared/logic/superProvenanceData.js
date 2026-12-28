@@ -278,5 +278,10 @@ export const buildSuperInteractionSequence = ({
     const width = interactions.length > 0
         ? `${100 / interactions.length}%`
         : "0%";
-    return interactions.map(interaction => ({ ...interaction, width }));
+    const ordinals = new Map();
+    return interactions.map(interaction => {
+        const focusOrdinal = (ordinals.get(interaction.widgetId) ?? 0) + 1;
+        ordinals.set(interaction.widgetId, focusOrdinal);
+        return { ...interaction, focusOrdinal, width };
+    });
 };

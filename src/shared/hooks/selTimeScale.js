@@ -1,4 +1,5 @@
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { useLinkedSelection } from "../contexts/LinkedFocusContext.js";
 import { normalizeSelectionBrushRange as normRange } from "../logic/selectionTimeline.js";
 import { shouldCommitSliderChange as commitSlider } from "../logic/sliderInteraction.js";
 import { selTimeView } from "../logic/scalability/index.js";
@@ -9,6 +10,10 @@ export default function useSelTimeScale({
 }) {
     const [width, setWidth] = useState(0);
     const [selection, setSelection] = useState(null);
+    const linkedSelection = useLinkedSelection();
+    useEffect(() => {
+        if (linkedSelection) setSelection(null);
+    }, [linkedSelection?.sourceId, linkedSelection?.owner]);
     useLayoutEffect(() => {
         const element = elementRef?.current;
         if (!element) return undefined;

@@ -106,6 +106,7 @@ const temporalRangeSliderStyles = `
 `;
 
 const TemporalRangeSlider = ({
+    selectionState,
     id,
     startLabel,
     clipCount = 0,
@@ -212,6 +213,7 @@ const TemporalRangeSlider = ({
                 `pw-temporal-range-slider--${placement}`
             }
             data-provenance-temporal-brush={id}
+            data-provenance-selection-state={selectionState}
             title={
                 axis
                     ? undefined
@@ -219,6 +221,7 @@ const TemporalRangeSlider = ({
             }
         >
             <style>{temporalRangeSliderStyles}</style>
+            {(selectionState === "empty" || selectionState === "outside") && <div role="status">{selectionState === "empty" ? "No interactions in selected range" : "Selected interactions are outside the current view"}</div>}
             {placement === "footer" && labels}
             <div
                 ref={trackRef}

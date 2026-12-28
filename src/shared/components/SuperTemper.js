@@ -1,12 +1,12 @@
 import { resolveScalability, projectClippedZoomRange } from "../logic/scalability/composite.js";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Tooltip } from "react-tooltip";
 import TimeZoomBrush from "./TimeZoomBrush.js";
 import ZoomedRangeAxis from "./ZoomRangeAxis.js";
 import SelectionTimelineSmoothing from "./SelectionTimelineSmoothing.js";
 import useElementSize from "../hooks/useElementSize.js";
-import { useLinkedFocus, useLinkedFocusSource } from "../contexts/LinkedFocusContext.js";
-import { focusTimeExtent, projectFocus } from "../logic/linkedFocus.js";
+import { useLinkedSelection, useLinkedSequence, useLinkedFocusSource } from "../contexts/LinkedFocusContext.js";
+import { focusRecordKey, selectFocusPoints } from "../logic/linkedFocus.js";
 import { normalizeSelectionBrushRange as normRange } from "../logic/selectionTimeline.js";
 import {
     superTimeBars,
@@ -26,6 +26,13 @@ import {
 export default function SuperTemper({
     id, interactions, widgetIds, onRestore, scalability, temporalBrush = true,
 }) {
+    const sequence = useLinkedSequence();
+    interactions = useMemo(() => {
+        if (!sequence.length) return interactions;
+        const order = new Map(sequence.map((record, index) => [record.key, index]));
+        return [...interactions].sort((left, right) =>
+            (order.get(focusRecordKey(sequence, id, left)) ?? Infinity) - (order.get(focusRecordKey(sequence, id, right)) ?? Infinity));
+    }, [interactions, sequence, id]);
     const [measure, { width }] = useElementSize();
     scalability = resolveScalability(scalability, interactions.map(interaction => ({ ...interaction, kind: "interaction" })));
     const temporalView = resolveSuperTemporalView({ interactions, scalability, width });
@@ -43,21 +50,25 @@ export default function SuperTemper({
     const key = JSON.stringify([id, temporalBrush, config]);
     const domain = [temporalView.clipping.startCount, temporalView.clipping.end];
     const focus = useLinkedFocusSource(id, key, interactions);
-    const linkedTimeRange = useLinkedFocus(id);
+    const linkedSelection = useLinkedSelection();
+    useEffect(() => {
+        if (linkedSelection) setSelection(null);
+    }, [linkedSelection?.sourceId, linkedSelection?.owner]);
+    const linked = selectFocusPoints(linkedSelection, visibleInteractions.map((record, index) => ({ record, position: index, end: index + 1 })), id);
+    const fullLinked = selectFocusPoints(linkedSelection, interactions.map((record, index) => ({ record, position: index })), id);
+    const selectionState = linked ? linked.state === "empty" && fullLinked.state === "selected" ? "outside" : linked.state : null;
     const metric = timeZoomMetric(entries, config.trigger.type);
     const reset = !previous.current || previous.current.key !== key ||
         interactions.length < previous.current.sourceCount;
-    const range = visible && !reset && selection?.key === key
+    const range = linked ? linked.range?.map(position => position / Math.max(visibleInteractions.length, 1) * 100) ?? [0, 0]
+        : visible && !reset && selection?.key === key
         ? temporalView.clipping.boundary > 0 || selection.domain?.[0] > 0
             ? projectClippedZoomRange(selection.value, selection.domain, domain)
             : rebaseHistoricalZoomRange(selection.value, selection.end, visibleInteractions.length)
         : [0, 100];
     const zoomed = range[0] > 0 || range[1] < 100;
-    const bars = superTimeBars(visibleInteractions, range);
-    const linkedBand = projectFocus({
-        timeRange: linkedTimeRange, mode: "interaction", domain: [0, visibleInteractions.length],
-        points: visibleInteractions.map((record, index) => ({ record, position: index, end: index + 1 })),
-    });
+    const bars = linked?.state === "empty" ? [] : superTimeBars(visibleInteractions, range);
+    const linkedBand = null;
 
     useEffect(() => {
         const prior = previous.current;
@@ -82,11 +93,12 @@ export default function SuperTemper({
         const normalized = normRange(value);
         setSelection({ key, value: normalized[1] > normalized[0] ? normalized : [0, 100], end: visibleInteractions.length, domain });
         focus.publish(normalized[1] <= normalized[0] || (normalized[0] === 0 && normalized[1] === 100)
-            ? null : focusTimeExtent(superTimeBars(visibleInteractions, normalized).map(bar => bar.interaction)));
+            ? null : { mode: "interaction", records: superTimeBars(visibleInteractions, normalized).map(bar => bar.interaction) });
     };
 
     return (
         <div ref={measure} data-provenance-super-temporal={id}>
+            {(selectionState === "empty" || selectionState === "outside") && <div role="status">{selectionState === "empty" ? "No interactions in selected range" : "Selected interactions are outside the current view"}</div>}
             {temporalView.clippingNotice && <div
                 role="status"
                 aria-live="polite"
@@ -123,7 +135,7 @@ export default function SuperTemper({
                         <label style={{ fontSize: 14, fontWeight: 500, color: "#999" }}>{target}</label>
                     </div>
                     <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "none", overflow: "hidden" }}>
-                        {smoothing.active ? (
+                        {smoothing.active && !linked ? (
                             <div data-provenance-super-smoothing={target} style={{
                                 opacity: 0.6, position: "absolute", height: "100%",
                                 left: `${-range[0] / (range[1] - range[0]) * 100}%`,
@@ -160,7 +172,7 @@ export default function SuperTemper({
             {visible && (
                 <TimeZoomBrush
                     id={id} label="SuperProvenance" mode="interaction"
-                    domain={[0, visibleInteractions.length]} value={range} linkedBand={linkedBand}
+                    domain={[0, visibleInteractions.length]} value={range} linkedBand={linkedBand} selectionState={selectionState}
                     onChange={changeRange}
                     onCommit={value => window.dispatchEvent(new CustomEvent("provenance-widgets", {
                         detail: { id, widget: "super-provenance", mode: "interaction",

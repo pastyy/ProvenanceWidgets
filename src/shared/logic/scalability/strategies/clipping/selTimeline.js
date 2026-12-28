@@ -8,7 +8,7 @@ export function selEventCount(provenance) {
 /** Convert selection records into the clipped temporal timeline contract. */
 export function clipSelBars(options) {
     return selTimeBars(options).filter(bar =>
-        bar.visibleMax > bar.visibleMin &&
+        bar.visibleMax === bar.visibleMin || bar.visibleMax > bar.visibleMin &&
         bar.endValue > bar.visibleMin &&
         bar.startValue < bar.visibleMax
     );

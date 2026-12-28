@@ -1,8 +1,8 @@
 import { resolveScalability, projectClippedZoomRange, isCompositeView } from "../logic/scalability/composite.js";
 import { useEffect, useRef, useState } from "react";
 import useSelTimeScale from "./selTimeScale.js";
-import { useLinkedFocus, useLinkedFocusSource } from "../contexts/LinkedFocusContext.js";
-import { categoricalFocusPoints, focusFromPercent, focusTimeExtent, projectFocus } from "../logic/linkedFocus.js";
+import { useLinkedSelection, useLinkedFocusSource } from "../contexts/LinkedFocusContext.js";
+import { categoricalFocusPoints, focusFromPercent, focusTimeExtent, selectFocusPoints } from "../logic/linkedFocus.js";
 import { getSelectionTimeDomain as selTimeDomain, normalizeSelectionBrushRange as normRange } from "../logic/selectionTimeline.js";
 import {
     resolveTemporalZoomIn as timeZoomConfig, isTemporalZoomToolVisible as showTimeZoom, temporalTriggerMetric as timeZoomMetric,
@@ -26,7 +26,7 @@ export default function useCatTimeScale(options) {
     const key = JSON.stringify([id, mode, temporalBrush, config]);
     const sourceCount = records.filter(record => record.kind === "interaction").length;
     const focus = useLinkedFocusSource(id, JSON.stringify([mode, temporalBrush, scalability]), records);
-    const linkedTimeRange = useLinkedFocus(id);
+    const linkedSelection = useLinkedSelection();
     const [selection, setSelection] = useState(null);
     const previous = useRef(null);
     const timeDomain = selTimeDomain(records);
@@ -40,21 +40,32 @@ export default function useCatTimeScale(options) {
         ? selectionView.temporalProvenance.temporalData.map((record, index) => ({
             ...record, value: Array.from(record.value), kind: index === 0 ? "baseline" : "interaction",
         })) : records;
-    const points = categoricalFocusPoints(displayRecords);
-    const linkedBand = projectFocus({
-        timeRange: linkedTimeRange, mode, points,
-        timeDomain: selectionView.timeDomain ?? focusTimeExtent(records),
-        domain: [0, selectionView.enabled ? Math.max(points.at(-1)?.position ?? 0, 1) : end],
-    });
+    let ordinal = 0;
+    const fullPoints = categoricalFocusPoints(records).map(point => ({ ...point,
+        record: { ...point.record, focusOrdinal: point.record.kind === "interaction" ? ++ordinal : 0 } }));
+    const retainedPoints = fullPoints.slice(period.cutoff + 1).filter(point => point.record.kind === "interaction");
+    const points = selectionView.enabled ? categoricalFocusPoints(displayRecords).map((point, index) => ({ ...point,
+        record: { ...point.record, focusOrdinal: index === 0 ? 0 : retainedPoints[index - 1]?.record.focusOrdinal } })) : fullPoints;
+    const linked = selectFocusPoints(linkedSelection, points, id);
+    const fullLinked = selectFocusPoints(linkedSelection, fullPoints, id);
+    const linkedBand = null;
+    const rangeEnd = selectionView.enabled ? Math.max(points.at(-1)?.position ?? 0, 1) : end;
+    const linkedTimeRange = linkedSelection?.mode === "time" ? linkedSelection.timeRange
+        : linked && focusTimeExtent(linked.points.map(point => point.record));
+    const linkedRange = !linked ? null : !linked.range ? [-1, -1] : mode === "time"
+        ? linkedTimeRange.map(time => Math.max(0, Math.min(100, (time - (selectionView.timeDomain ?? timeDomain)[0]) /
+            ((selectionView.timeDomain ?? timeDomain)[1] - (selectionView.timeDomain ?? timeDomain)[0]) * 100)))
+        : linked.range.map(position => position / rangeEnd * 100);
+    const selectionState = linked ? linked.state === "empty" && fullLinked.state === "selected" ? "outside" : linked.state : null;
     const publishFocus = value => focus.publish(focusFromPercent({
         value, mode, timeDomain: selectionView.timeDomain ?? focusTimeExtent(records),
         points, end: selectionView.enabled ? Math.max(points.at(-1)?.position ?? 0, 1) : end,
     }));
-    const range = visible && selection?.key === key
+    const range = linkedRange ?? (visible && selection?.key === key
         ? period.boundary > 0 || selection.domain?.[0] > 0
             ? projectClippedZoomRange(selection.value, selection.domain, domain)
             : rebaseHistoricalZoomRange(selection.value, selection.end, end)
-        : [0, 100];
+        : [0, 100]);
     const autoRange = () => {
         const indexes = timeZoomRange(entries, config.trigger);
         if (!indexes) return [0, 100];
@@ -65,6 +76,9 @@ export default function useCatTimeScale(options) {
             : Math.max(0, startIndex - (isCompositeView(scalability) ? 1 : 0));
         return normRange([(start - domain[0]) / (domain[1] - domain[0]) * 100, 100]);
     };
+    useEffect(() => {
+        if (linkedSelection) setSelection(null);
+    }, [linkedSelection?.sourceId, linkedSelection?.owner]);
     useEffect(() => {
         const prior = previous.current;
         const reset = !prior || prior.key !== key || sourceCount < prior.sourceCount;
@@ -83,8 +97,10 @@ export default function useCatTimeScale(options) {
 
     if (!config.enabled) return {
         ...selectionView,
+        brushRange: linkedRange ?? selectionView.brushRange,
         sliderProps: {
-            ...selectionView.sliderProps, linkedBand,
+            ...selectionView.sliderProps, linkedBand, selectionState,
+            value: linkedRange?.[0] < 0 ? [0, 0] : linkedRange ?? selectionView.brushRange,
             onChange: event => {
                 selectionView.sliderProps.onChange(event);
                 publishFocus(normRange(event.value));
@@ -99,11 +115,11 @@ export default function useCatTimeScale(options) {
         ...selectionView,
         showTemporalAxis: visible,
         brushRange: range,
-        zoomedDomain: visible && range[1] > range[0] && (range[0] > 0 || range[1] < 100)
+        zoomedDomain: visible && range[0] >= 0 && range[1] >= range[0] && (range[0] > 0 || range[1] < 100)
             ? range.map(percent => domain[0] + (domain[1] - domain[0]) * percent / 100)
             : null,
         zoomProps: {
-            domain, value: range, linkedBand,
+            domain, value: range[0] < 0 ? [0, 0] : range, linkedBand, selectionState,
             onChange: value => {
                 const normalized = normRange(value);
                 setSelection({ key, value: normalized, end, domain });

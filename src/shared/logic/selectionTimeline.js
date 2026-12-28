@@ -34,6 +34,7 @@ export const buildSelectionTimelineBars = ({
     brushRange = [0, 100],
 }) => {
     if (!Array.isArray(records)) return [];
+    if (brushRange?.[0] < 0) return [];
 
     const normalizedBrush = normalizeSelectionBrushRange(brushRange);
     const usesTime = mode === "time";
@@ -67,7 +68,7 @@ export const buildSelectionTimelineBars = ({
                 indexOffset
             ) - indexOffset;
         if (startRaw === null || endRaw === null) return null;
-        if (endRaw < visibleMin || startRaw > visibleMax) {
+        if (endRaw < visibleMin || startRaw > visibleMax || (visibleMin === visibleMax && endRaw <= visibleMin && startRaw < visibleMin)) {
             return null;
         }
 
@@ -78,7 +79,7 @@ export const buildSelectionTimelineBars = ({
             visibleMax
         );
         const left = ((start - visibleMin) / visibleSpan) * 100;
-        const width = Math.max(
+        const width = visibleMin === visibleMax ? 100 : Math.max(
             0,
             ((end - start) / visibleSpan) * 100
         );

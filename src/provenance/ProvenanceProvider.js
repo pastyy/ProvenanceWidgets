@@ -247,7 +247,7 @@ const ProvenanceProvider = ({ children, linkedFocus = false }) => {
 
     return (
         <ProvenanceContext.Provider value={value}>
-            <LinkedFocusProvider enabled={linkedFocus}>{children}</LinkedFocusProvider>
+            <LinkedFocusProvider enabled={linkedFocus} registrations={widgetRegistrations}>{children}</LinkedFocusProvider>
             {activeTooltip && typeof document !== 'undefined' && createPortal(
                 <div
                     id={tooltipId}

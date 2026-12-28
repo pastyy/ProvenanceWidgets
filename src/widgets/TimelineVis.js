@@ -129,7 +129,7 @@ const TimelineVis = ({
                     overflow: "hidden",
                 }}
             >
-                {smoothing && <div style={{
+                {smoothing && (!brushRange || brushRange[1] > brushRange[0]) && <div style={{
                     position: "absolute", height: "100%",
                     left: `${-smoothingRange[0] / (smoothingRange[1] - smoothingRange[0]) * 100}%`,
                     width: `${10000 / (smoothingRange[1] - smoothingRange[0])}%`,

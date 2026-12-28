@@ -6,7 +6,7 @@ import { styleZoomBrush } from "./brushAppearance.js";
 import { buildTemporalTimeTickValues } from "../logic/sliderTemporal.js";
 
 /** Horizontal counterpart of the sliders' drag-to-zoom interaction brush. */
-export default function TimeZoomBrush({ id, label, mode, domain, value, onChange, onCommit, linkedBand }) {
+export default function TimeZoomBrush({ id, label, mode, domain, value, onChange, onCommit, linkedBand, selectionState }) {
     const [measure, { width }] = useElementSize();
     const brushRef = useRef(null);
     const live = useRef({ value, onChange, onCommit });
@@ -48,7 +48,8 @@ export default function TimeZoomBrush({ id, label, mode, domain, value, onChange
     }, [value[0], value[1], width]);
 
     return (
-        <div ref={measure} data-provenance-temporal-brush={id}>
+        <div ref={measure} data-provenance-temporal-brush={id} data-provenance-selection-state={selectionState}>
+            {(selectionState === "empty" || selectionState === "outside") && <div role="status">{selectionState === "empty" ? "No interactions in selected range" : "Selected interactions are outside the current view"}</div>}
             <svg width="100%" height="68" style={{ display: "block", overflow: "visible" }}
                 aria-label={`Drag horizontally to zoom ${label} history`}>
                 <title>Drag horizontally to zoom history. Click outside the selection to reset.</title>
