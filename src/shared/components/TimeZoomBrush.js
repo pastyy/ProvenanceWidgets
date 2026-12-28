@@ -1,12 +1,11 @@
 import { useEffect, useRef } from "react";
 import { brushX, select, ticks } from "d3";
 import useElementSize from "../hooks/useElementSize.js";
-import LinkedFocusOverlay from "./LinkedFocusOverlay.js";
 import { styleZoomBrush } from "./brushAppearance.js";
 import { buildTemporalTimeTickValues } from "../logic/sliderTemporal.js";
 
 /** Horizontal counterpart of the sliders' drag-to-zoom interaction brush. */
-export default function TimeZoomBrush({ id, label, mode, domain, value, onChange, onCommit, linkedBand, selectionState }) {
+export default function TimeZoomBrush({ id, label, mode, domain, value, onChange, onCommit, selectionState }) {
     const [measure, { width }] = useElementSize();
     const brushRef = useRef(null);
     const live = useRef({ value, onChange, onCommit });
@@ -55,9 +54,6 @@ export default function TimeZoomBrush({ id, label, mode, domain, value, onChange
                 <title>Drag horizontally to zoom history. Click outside the selection to reset.</title>
                 <line x1="0" x2="100%" y1="8" y2="8" stroke="#6c757d" />
                 <g ref={brushRef} transform="translate(0,8)" />
-                <g transform="translate(0,8)" pointerEvents="none">
-                    <LinkedFocusOverlay id={id} band={linkedBand} svg width={width} height={32} />
-                </g>
                 <g pointerEvents="none">
                     {tickValues.map(tick => (
                         <g key={tick} transform={`translate(${max > min ? (tick - min) / (max - min) * width : 0},8)`}>

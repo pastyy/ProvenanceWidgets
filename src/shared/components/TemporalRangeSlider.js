@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Slider } from "primereact/slider/slider.esm.js";
-import LinkedFocusOverlay from "./LinkedFocusOverlay.js";
 import { axisToInteraction } from "../logic/scalability/index.js";
 
 const clamp = (value, min, max) =>
@@ -119,7 +118,6 @@ const TemporalRangeSlider = ({
     onChange,
     onSlideEnd,
     placement = "inline",
-    linkedBand,
     value,
 }) => {
     const [tooltip, setTooltip] = useState(null);
@@ -247,7 +245,6 @@ const TemporalRangeSlider = ({
                     onSlideEnd={onSlideEnd}
                     aria-label={`${label} temporal range`}
                 />
-                <LinkedFocusOverlay id={id} band={linkedBand} />
                 {ticks.filter(tick => tick.position > 0).map((tick, index) => (
                     <span
                         key={`${tick.position}-${index}`}

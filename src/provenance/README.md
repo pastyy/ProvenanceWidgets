@@ -6,10 +6,7 @@
 - [`ProvenanceProvider.js`](./ProvenanceProvider.js): manages widget registration, restored values, colors, and tooltips.
 - [`hooks`](./hooks): connects React widgets to core and shared provenance state.
 
-## Linked temporal selection
-
-The existing `<ProvenanceProvider linkedFocus>` highlights the corresponding time
-range without filtering. If both props are enabled, `crossFilter` takes precedence.
+## Cross-filtering
 
 Enable `<ProvenanceProvider crossFilter>` to synchronize actual temporal
 selections while dragging. Interaction selections use the closed interval between

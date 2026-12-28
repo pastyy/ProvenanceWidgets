@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFocusSequence, focusRecordKey, interactionKey, resolveFocusSelection, selectFocusPoints } from "./linkedFocus.js";
+import { buildFocusSequence, focusRecordKey, interactionKey, resolveFocusSelection, selectFocusPoints } from "./crossFilter.js";
 
 const stamp = index => new Date(Date.UTC(2026, 0, 1) + index * 1000).toISOString();
 const record = (index, kind = "interaction") => ({ timestamp: stamp(index), kind, value: index });

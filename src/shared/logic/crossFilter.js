@@ -40,25 +40,11 @@ export const focusFromPercent = ({ value, mode, timeDomain, points, end }) => {
     return focusFromPoints(points, value.map(percent => percent / 100 * end));
 };
 
-export const projectFocus = ({ timeRange, mode, points = [], timeDomain, domain, range = [0, 100] }) => {
-    timeRange = timeRange?.timeRange ?? timeRange;
-    if (!timeRange) return null;
-    let selected;
-    const base = mode === "time" ? timeDomain : domain;
-    if (!base || !(base[1] > base[0])) return null;
-    if (mode === "time") selected = timeRange;
-    else {
-        const matches = points.filter(({ record }) => {
-            const time = focusTimestamp(record);
-            return isFocusInteraction(record) && time !== null && time >= timeRange[0] && time <= timeRange[1];
-        });
-        if (!matches.length) return null;
-        selected = [Math.min(...matches.map(point => point.position)),
-            Math.max(...matches.map(point => point.end ?? point.position))];
-    }
-    const visible = range.map(percent => base[0] + percent / 100 * (base[1] - base[0]));
-    if (!(visible[1] > visible[0]) || selected[1] < visible[0] || selected[0] > visible[1]) return null;
-    return selected.map(value => Math.max(0, Math.min(100, (value - visible[0]) / (visible[1] - visible[0]) * 100)));
+export const projectTimeRange = ({ timeRange, timeDomain }) => {
+    if (!timeRange || !timeDomain || !(timeDomain[1] > timeDomain[0])) return null;
+    const [start, end] = timeDomain;
+    if (timeRange[1] < start || timeRange[0] > end) return null;
+    return timeRange.map(value => Math.max(0, Math.min(100, (value - start) / (end - start) * 100)));
 };
 
 export const interactionKey = (widgetId, ordinal) => JSON.stringify([widgetId, ordinal]);
@@ -126,19 +112,4 @@ export const selectFocusPoints = (selection, points, widgetId) => {
     return { state: matches.length ? "selected" : "empty", points: matches,
         range: matches.length ? [Math.min(...matches.map(point => point.position)),
             Math.max(...matches.map(point => point.end ?? point.position))] : null };
-};
-
-export const recordFocusBand = ({ entries, positions, mode, timeRange, timeDomain, height }) => {
-    const points = entries.map(([, records], index) => ({ record: records[0], position: positions[index] }));
-    if (mode === "time") {
-        const domain = timeDomain ?? focusTimeExtent(points.map(point => point.record));
-        if (domain && domain[0] === domain[1]) {
-            const validPositions = positions.filter(Number.isFinite);
-            return timeRange && timeRange[0] <= domain[0] && timeRange[1] >= domain[0] && validPositions.length
-                ? [Math.min(...validPositions), Math.max(...validPositions)].map(position => position / height * 100) : null;
-        }
-        const band = projectFocus({ timeRange, mode, timeDomain: domain });
-        return band?.map(percent => (8 + percent / 100 * Math.max(0, height - 16)) / height * 100) ?? null;
-    }
-    return projectFocus({ timeRange, mode, points, domain: [0, height] });
 };

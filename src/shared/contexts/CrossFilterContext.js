@@ -1,22 +1,22 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { PROVENANCE_INSERT_EVENT } from "@provenance-widgets/core";
-import { buildFocusSequence, focusRecordKey, focusTimestamp, interactionKey, resolveFocusSelection } from "../logic/linkedFocus.js";
+import { buildFocusSequence, focusRecordKey, focusTimestamp, interactionKey, resolveFocusSelection } from "../logic/crossFilter.js";
 
 const noop = () => {};
 const emptyRegistrations = new Map();
-const LinkedFocusContext = createContext({ enabled: false, focus: null, selection: null, sequence: [], publish: noop, clear: noop });
+const CrossFilterContext = createContext({ enabled: false, selection: null, sequence: [], publish: noop, clear: noop });
 
-export function LinkedFocusProvider({ enabled = false, filter = true, registrations = emptyRegistrations, children }) {
+export function CrossFilterProvider({ enabled = false, registrations = emptyRegistrations, children }) {
     const [focus, setFocus] = useState(null);
     const [revision, setRevision] = useState(0);
     const liveOrder = useRef(new Map());
     const insertionCount = useRef(0);
-    const sequence = useMemo(() => enabled && filter ? buildFocusSequence(registrations, liveOrder.current) : [], [enabled, filter, registrations, revision]);
+    const sequence = useMemo(() => enabled ? buildFocusSequence(registrations, liveOrder.current) : [], [enabled, registrations, revision]);
     const sequenceRef = useRef(sequence);
     sequenceRef.current = sequence;
-    useEffect(() => { setFocus(null); }, [enabled, filter]);
+    useEffect(() => { if (!enabled) setFocus(null); }, [enabled]);
     useEffect(() => {
-        if (!enabled || !filter) return undefined;
+        if (!enabled) return undefined;
         const cleanups = [];
         for (const [widgetId, registration] of registrations) {
             let ordinal = sequence.filter(record => record.widgetId === widgetId).length;
@@ -30,7 +30,7 @@ export function LinkedFocusProvider({ enabled = false, filter = true, registrati
             cleanups.push(() => registration.provenance?.removeEventListener?.(PROVENANCE_INSERT_EVENT, insert));
         }
         return () => cleanups.forEach(cleanup => cleanup());
-    }, [enabled, filter, registrations]);
+    }, [enabled, registrations]);
     const clear = useCallback((sourceId, owner) => {
         setFocus(current => current?.sourceId === sourceId && current?.owner === owner ? null : current);
     }, []);
@@ -42,7 +42,7 @@ export function LinkedFocusProvider({ enabled = false, filter = true, registrati
         }
         const currentSequence = sequenceRef.current;
         let next;
-        if (filter && input.mode === "interaction") {
+        if (input.mode === "interaction") {
             const keys = new Set(input.records.map(record => focusRecordKey(currentSequence, sourceId, record)));
             const matches = currentSequence.filter(record => keys.has(record.key));
             next = { mode: "interaction", startKey: matches[0]?.key, endKey: matches.at(-1)?.key };
@@ -58,23 +58,18 @@ export function LinkedFocusProvider({ enabled = false, filter = true, registrati
             const candidate = { ...next, sourceId, owner };
             return JSON.stringify(current) === JSON.stringify(candidate) ? current : candidate;
         });
-    }, [enabled, filter, clear]);
+    }, [enabled, clear]);
     const selection = useMemo(() => enabled ? resolveFocusSelection(focus, sequence) : null, [enabled, focus, sequence]);
-    const value = useMemo(() => ({ enabled, focus: selection, selection: filter ? selection : null, sequence, publish, clear }), [enabled, filter, selection, sequence, publish, clear]);
-    return <LinkedFocusContext.Provider value={value}>{children}</LinkedFocusContext.Provider>;
+    const value = useMemo(() => ({ enabled, selection, sequence, publish, clear }), [enabled, selection, sequence, publish, clear]);
+    return <CrossFilterContext.Provider value={value}>{children}</CrossFilterContext.Provider>;
 }
 
-export const useLinkedFocus = id => {
-    const { focus } = useContext(LinkedFocusContext);
-    return focus?.sourceId !== id ? focus?.timeRange ?? null : null;
-};
+export const useLinkedSelection = () => useContext(CrossFilterContext).selection;
+export const useLinkedSequence = () => useContext(CrossFilterContext).sequence;
+export const useCrossFilterEnabled = () => useContext(CrossFilterContext).enabled;
 
-export const useLinkedSelection = () => useContext(LinkedFocusContext).selection;
-export const useLinkedSequence = () => useContext(LinkedFocusContext).sequence;
-export const useLinkedFocusEnabled = () => useContext(LinkedFocusContext).enabled;
-
-export function useLinkedFocusSource(id, resetKey, records = []) {
-    const { enabled, publish, clear } = useContext(LinkedFocusContext);
+export function useCrossFilterSource(id, resetKey, records = []) {
+    const { enabled, publish, clear } = useContext(CrossFilterContext);
     const owner = useId();
     const previous = useRef(null);
     const history = enabled ? records.filter(record => record.kind !== "sample")

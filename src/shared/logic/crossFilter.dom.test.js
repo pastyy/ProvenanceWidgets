@@ -33,14 +33,14 @@ const compiled = await build({
         'export { default as ProvenanceProvider } from "./src/provenance/ProvenanceProvider.js";' +
         'export { default as SuperTemper } from "./src/shared/components/SuperTemper.js";' +
         'export { default as useWidgetRegistry } from "./src/provenance/hooks/useWidgetRegistry.js";' +
-        'export { useLinkedFocusSource, useLinkedSelection } from "./src/shared/contexts/LinkedFocusContext.js";',
+        'export { useCrossFilterSource, useLinkedSelection } from "./src/shared/contexts/CrossFilterContext.js";',
         resolveDir: process.cwd() },
     bundle: true, write: false, platform: "node", format: "cjs", loader: { ".js": "jsx" }, jsx: "automatic",
     external: ["react", "react-dom", "react-dom/client"],
 });
 const componentModule = { exports: {} };
 new Function("require", "module", "exports", compiled.outputFiles[0].text)(createRequire(import.meta.url), componentModule, componentModule.exports);
-const { Singleslider, InputText, CheckboxGroup, RadioGroup, SingleSelectDropdown, ProvenanceProvider, SuperTemper, useWidgetRegistry, useLinkedFocusSource, useLinkedSelection } = componentModule.exports;
+const { Singleslider, InputText, CheckboxGroup, RadioGroup, SingleSelectDropdown, ProvenanceProvider, SuperTemper, useWidgetRegistry, useCrossFilterSource, useLinkedSelection } = componentModule.exports;
 after(() => browserWindow.close());
 const origin = Date.UTC(2026, 0, 1);
 const stamp = index => new Date(origin + index * 1000).toISOString();
@@ -63,7 +63,7 @@ async function mount(initial = {}) {
     window.addEventListener("provenance-widgets", listener);
     function Probe() {
         registry = useWidgetRegistry();
-        source = useLinkedFocusSource("manual", "manual", []);
+        source = useCrossFilterSource("manual", "manual", []);
         linked = useLinkedSelection();
         return null;
     }
@@ -72,7 +72,7 @@ async function mount(initial = {}) {
         ...(id === "w3" ? configuration.categoryProps : {}), ...extra });
     const render = async extra => {
         configuration = { ...configuration, ...extra };
-        await act(async () => root.render(element(StrictMode, null, element(ProvenanceProvider, { crossFilter: configuration.enabled, linkedFocus: configuration.linkedFocus },
+        await act(async () => root.render(element(StrictMode, null, element(ProvenanceProvider, { crossFilter: configuration.enabled },
             element(Probe), widget(Singleslider, "w1", configuration.first), widget(Singleslider, "w2", configuration.second),
             widget(configuration.categoryWidget ?? CheckboxGroup, "w3", configuration.category), widget(InputText, "text", configuration.text, configuration.textProps),
             configuration.super && element(SuperTemper, { id: "super", interactions: configuration.super, widgetIds: ["w1", "w2", "w3"], scalability: zoom, onRestore: () => {} }),
@@ -247,14 +247,14 @@ test("real drag updates other widget points and actual brush before mouseup, wit
     } finally { await mounted.close(); }
 });
 
-test("legacy linkedFocus highlights a real drag without restricting receiving histories", async () => {
-    const mounted = await mount({ enabled: false, linkedFocus: true });
+test("disabling crossFilter keeps a real drag local to the source", async () => {
+    const mounted = await mount({ enabled: false });
     try {
         await emit(brush(mounted, "w2").querySelector(".overlay"), "mousedown", -10, 155, 1);
         await emit(window, "mousemove", -10, 238, 1);
         await emit(window, "mouseup", -10, 238);
         assert.deepEqual(values(mounted, "w1"), [0, 10, 20, 30]);
-        assert.ok(mounted.container.querySelector('[data-provenance-linked-focus="w1"]'));
+        assert.deepEqual(values(mounted, "w2"), [20, 30]);
         assert.equal(mounted.linked(), null);
         assert.equal(mounted.changes.length, 0);
     } finally { await mounted.close(); }

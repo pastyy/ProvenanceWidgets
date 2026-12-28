@@ -14,9 +14,9 @@ import {
     unregisterWidgetFromMap,
 } from '@provenance-widgets/core';
 import ProvenanceContext from "./ProvenanceContext.js";
-import { LinkedFocusProvider } from "../shared/contexts/LinkedFocusContext.js";
+import { CrossFilterProvider } from "../shared/contexts/CrossFilterContext.js";
 
-const ProvenanceProvider = ({ children, crossFilter = false, linkedFocus = false }) => {
+const ProvenanceProvider = ({ children, crossFilter = false }) => {
     const reactId = useId();
     const tooltipId = useMemo(
         () => `provenance-widget-tooltip-${reactId.replace(/:/g, '')}`,
@@ -247,7 +247,7 @@ const ProvenanceProvider = ({ children, crossFilter = false, linkedFocus = false
 
     return (
         <ProvenanceContext.Provider value={value}>
-            <LinkedFocusProvider enabled={crossFilter || linkedFocus} filter={crossFilter} registrations={widgetRegistrations}>{children}</LinkedFocusProvider>
+            <CrossFilterProvider enabled={crossFilter} registrations={widgetRegistrations}>{children}</CrossFilterProvider>
             {activeTooltip && typeof document !== 'undefined' && createPortal(
                 <div
                     id={tooltipId}

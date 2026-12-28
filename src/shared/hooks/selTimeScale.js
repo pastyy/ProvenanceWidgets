@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "react";
-import { useLinkedSelection } from "../contexts/LinkedFocusContext.js";
-import { focusFromPercent, projectFocus } from "../logic/linkedFocus.js";
+import { useLinkedSelection } from "../contexts/CrossFilterContext.js";
+import { focusFromPercent, projectTimeRange } from "../logic/crossFilter.js";
 import { getSelectionTimeDomain, normalizeSelectionBrushRange as normRange } from "../logic/selectionTimeline.js";
 import { shouldCommitSliderChange as commitSlider } from "../logic/sliderInteraction.js";
 import { selTimeView } from "../logic/scalability/index.js";
@@ -30,7 +30,7 @@ export default function useSelTimeScale({
     const brushKey = mode === "time" ? JSON.stringify([id, mode, view.period.config]) : `${id}:${view.resetKey}`;
     const timeDomain = view.timeDomain ?? getSelectionTimeDomain(records);
     const brushRange = selection?.key === brushKey
-        ? selection.timeRange ? projectFocus({ timeRange: selection.timeRange, mode, timeDomain }) ?? [-1, -1] : selection.value
+        ? selection.timeRange ? projectTimeRange({ timeRange: selection.timeRange, timeDomain }) ?? [-1, -1] : selection.value
         : [0, 100];
     const selectRange = value => setSelection({ key: brushKey, value, timeRange: mode === "time"
         ? focusFromPercent({ value, mode, timeDomain }) : null });

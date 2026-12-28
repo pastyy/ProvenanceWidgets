@@ -1,7 +1,6 @@
 import TimelineVis from "./TimelineVis.js";
-import LinkedFocusOverlay from "../shared/components/LinkedFocusOverlay.js";
-import { useLinkedFocusSource, useLinkedSelection, useLinkedFocus } from "../shared/contexts/LinkedFocusContext.js";
-import { focusFromPoints, focusTimeExtent, recordFocusBand, selectFocusPoints } from "../shared/logic/linkedFocus.js";
+import { useCrossFilterSource, useLinkedSelection } from "../shared/contexts/CrossFilterContext.js";
+import { focusFromPoints, focusTimeExtent, selectFocusPoints } from "../shared/logic/crossFilter.js";
 import { rectangleZoomStyle, styleZoomBrush } from "../shared/components/brushAppearance.js";
 import {
     useCallback,
@@ -78,7 +77,6 @@ const formatTimeTick = value => `${value}s`;
 const TemporalBrush = ({
     height = TEMPORAL_BRUSH_HEIGHT,
     interactionLabels,
-    linkedBand,
     interactive = true,
     mode,
     onInteractionStart,
@@ -288,10 +286,6 @@ const TemporalBrush = ({
                     </g>
                 ))}
                 <g ref={brushRef} transform="translate(58,0)" />
-                <g transform={`translate(${58 - TEMPORAL_ZOOM_BRUSH_CROSS_AXIS_SIZE},0)`} pointerEvents="none">
-                    <LinkedFocusOverlay id={target} band={linkedBand} vertical svg
-                        width={TEMPORAL_ZOOM_BRUSH_CROSS_AXIS_SIZE} height={height} />
-                </g>
             </svg>
         </div>
     );
@@ -477,7 +471,6 @@ const Chart = ({
 }) => {
     const chartRef = useRef(null);
     const linkedSelection = useLinkedSelection();
-    const linkedTimeBand = useLinkedFocus(target);
     const focusGeometryRef = useRef(null);
     const handleRectangleFocus = useCallback(rectangle => {
         const geometry = focusGeometryRef.current;
@@ -1025,7 +1018,7 @@ const Chart = ({
     ]);
     const focusEntries = sourceChartData?.isInputText
         ? sourceChartData.inputTextEntries : sourceChartData?.detailedDataEntries ?? [];
-    const focusSource = useLinkedFocusSource(target, JSON.stringify([mode, temporalBrush, scalability]),
+    const focusSource = useCrossFilterSource(target, JSON.stringify([mode, temporalBrush, scalability]),
         focusEntries.flatMap(([, records]) => Array.isArray(records) ? records : []));
     if (
         temporalHistory?.chartData !== chartData ||
@@ -1280,12 +1273,6 @@ const Chart = ({
             entries: focusPlotEntries, positions: focusPlotPositions,
             timeDomain: focusPlotTimeDomain, height: focusPlotHeight,
         };
-        const linkedBand = !linkedSelection ? recordFocusBand({
-            entries: focusIsText ? allInputTextEntries : allSortedEntries,
-            positions: focusIsText ? inputTextBrushYPositions : brushYPositions,
-            mode: chartData.mode ?? mode, timeRange: linkedTimeBand,
-            timeDomain: clippedTimeRange, height: focusPlotHeight,
-        }) : null;
         const fullLinked = selectFocusPoints(linkedSelection,
             focusEntries.map(([, records], position) => ({ record: records[0], position })), target);
         const emptyMessage = linkedSelection && !(focusIsText ? linkedText : linkedRecords).points.length
@@ -1481,7 +1468,6 @@ const Chart = ({
                 }}
             >
                 <TemporalBrush
-                    linkedBand={linkedBand}
                     interactive={inputTextBrushEnabled}
                     interactionLabels={allInputTextEntries.map(
                         ([, records], index) =>
@@ -1632,7 +1618,6 @@ const Chart = ({
              >
                  {showInteractionAxis && (
                      <TemporalBrush
-                         linkedBand={linkedBand}
                          interactionLabels={allSortedEntries.map(([, records]) => records[0]?.sequenceIndex)}
                          height={temporalPlotHeight}
                          interactive={brushEnabled}

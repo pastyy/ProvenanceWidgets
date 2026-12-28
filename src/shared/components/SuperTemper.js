@@ -5,8 +5,8 @@ import TimeZoomBrush from "./TimeZoomBrush.js";
 import ZoomedRangeAxis from "./ZoomRangeAxis.js";
 import SelectionTimelineSmoothing from "./SelectionTimelineSmoothing.js";
 import useElementSize from "../hooks/useElementSize.js";
-import { useLinkedSelection, useLinkedSequence, useLinkedFocus, useLinkedFocusSource } from "../contexts/LinkedFocusContext.js";
-import { focusFromPoints, focusRecordKey, projectFocus, selectFocusPoints } from "../logic/linkedFocus.js";
+import { useLinkedSelection, useLinkedSequence, useCrossFilterSource } from "../contexts/CrossFilterContext.js";
+import { focusFromPoints, focusRecordKey, selectFocusPoints } from "../logic/crossFilter.js";
 import { normalizeSelectionBrushRange as normRange } from "../logic/selectionTimeline.js";
 import {
     superTimeBars,
@@ -49,7 +49,7 @@ export default function SuperTemper({
     const previous = useRef(null);
     const key = JSON.stringify([id, temporalBrush, config]);
     const domain = [temporalView.clipping.startCount, temporalView.clipping.end];
-    const focus = useLinkedFocusSource(id, key, interactions);
+    const focus = useCrossFilterSource(id, key, interactions);
     const linkedSelection = useLinkedSelection();
     useEffect(() => {
         if (linkedSelection) setSelection(null);
@@ -68,11 +68,6 @@ export default function SuperTemper({
         : [0, 100];
     const zoomed = range[0] > 0 || range[1] < 100;
     const bars = linked?.state === "empty" ? [] : superTimeBars(visibleInteractions, range);
-    const linkedTimeBand = useLinkedFocus(id);
-    const linkedBand = !linkedSelection ? projectFocus({
-        timeRange: linkedTimeBand, mode: "interaction", domain: [0, visibleInteractions.length],
-        points: visibleInteractions.map((record, index) => ({ record, position: index, end: index + 1 })),
-    }) : null;
 
     useEffect(() => {
         const prior = previous.current;
@@ -177,7 +172,7 @@ export default function SuperTemper({
             {visible && (
                 <TimeZoomBrush
                     id={id} label="SuperProvenance" mode="interaction"
-                    domain={[0, visibleInteractions.length]} value={range} linkedBand={linkedBand} selectionState={selectionState}
+                    domain={[0, visibleInteractions.length]} value={range} selectionState={selectionState}
                     onChange={changeRange}
                     onCommit={value => window.dispatchEvent(new CustomEvent("provenance-widgets", {
                         detail: { id, widget: "super-provenance", mode: "interaction",

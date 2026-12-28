@@ -7,7 +7,7 @@ import useWidgetRegistry from '../../provenance/hooks/useWidgetRegistry.js';
 import { scaleOrdinal } from 'd3-scale';
 import { schemeCategory10 } from 'd3-scale-chromatic';
 import ProvenanceContext from '../../provenance/ProvenanceContext.js';
-import { useLinkedFocusEnabled } from '../contexts/LinkedFocusContext.js';
+import { useCrossFilterEnabled } from '../contexts/CrossFilterContext.js';
 import {
     buildSuperInteractionSequence,
     getSuperWidgetIds,
@@ -17,7 +17,7 @@ import {
 const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush }) => {
     const [open, setOpen] = useState(false);
     const [hasOpened, setHasOpened] = useState(false);
-    const linkedFocusEnabled = useLinkedFocusEnabled();
+    const crossFilterEnabled = useCrossFilterEnabled();
     const [registeredComponents] = useProvenance()
     const [widgetColors] = useWidgetColors()
     const { registrations } = useWidgetRegistry();
@@ -213,7 +213,7 @@ const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush }) => {
                     }
                 />
             </div>
-            {(open || (linkedFocusEnabled && hasOpened)) && <div hidden={!open}>
+            {(open || (crossFilterEnabled && hasOpened)) && <div hidden={!open}>
                 <div
                     style={{
                         position: 'absolute',

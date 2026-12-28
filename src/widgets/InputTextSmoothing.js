@@ -2,8 +2,8 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { interpolateOranges } from "d3";
 import { INPUT_TEXT_TEMPORAL_HEIGHT } from "./Chart.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
-import { useLinkedFocus, useLinkedFocusSource, useLinkedSelection } from "../shared/contexts/LinkedFocusContext.js";
-import { focusFromPoints, projectFocus, selectFocusPoints } from "../shared/logic/linkedFocus.js";
+import { useCrossFilterSource, useLinkedSelection } from "../shared/contexts/CrossFilterContext.js";
+import { focusFromPoints, selectFocusPoints } from "../shared/logic/crossFilter.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
 import ZoomedRangeAxis from "../shared/components/ZoomedRangeAxis.js";
 import { textHistory, textRange, textTracks } from "../shared/logic/scalability/index.js";
@@ -46,8 +46,7 @@ export default function InputTextSmoothing({ id, label, records, mode, zoom }) {
     const points = useMemo(() => sourceRecords.map((record, position) => ({ record, position, ordinal: position + 1 })), [sourceRecords]);
     const linkedSelection = useLinkedSelection();
     const linked = useMemo(() => selectFocusPoints(linkedSelection, points, id), [linkedSelection, points, id]);
-    const linkedTimeBand = useLinkedFocus(id);
-    const source = useLinkedFocusSource(id, JSON.stringify([mode, zoom]), records);
+    const source = useCrossFilterSource(id, JSON.stringify([mode, zoom]), records);
     const history = useMemo(() => textHistory(linked ? linked.points.map(point => point.record) : sourceRecords), [linked, sourceRecords]);
     const total = sourceRecords.length;
     const [measure, { width }] = useElementSize();
@@ -107,7 +106,6 @@ export default function InputTextSmoothing({ id, label, records, mode, zoom }) {
                 <div style={{ marginLeft: labelWidth + 6, marginTop: -12, width }}>
                     <TemporalZoomBrush id={id} label={label} mode="interaction" domain={[1, total]}
                         value={[start / total * 100, end / total * 100]}
-                        linkedBand={!linkedSelection ? projectFocus({ timeRange: linkedTimeBand, mode: "interaction", points, domain: [0, total] }) : null}
                         selectionState={linked?.state}
                         onChange={range => {
                             const next = textRange(range, total);

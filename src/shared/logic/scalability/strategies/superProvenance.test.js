@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { focusTimeExtent, projectFocus } from "../../linkedFocus.js";
+import { focusTimeExtent, selectFocusPoints } from "../../crossFilter.js";
 import { superTimeBars } from "./zoomin/superProvenance.js";
 import {
     resolveSuperAggregateView,
@@ -153,7 +153,7 @@ test("time-based clipping and untriggered clipping use recorded timestamps", () 
     assert.equal(untriggered.interactions.length, source.length);
 });
 
-test("linked focus projects onto clipped Super interactions instead of the full history", () => {
+test("cross-filtering matches only retained Super interactions", () => {
     const view = resolveSuperTemporalView({
         interactions,
         scalability: {
@@ -166,13 +166,11 @@ test("linked focus projects onto clipped Super interactions instead of the full 
     const points = view.interactions.map((record, index) => ({
         record, position: index, end: index + 1,
     }));
-    const project = timeRange => projectFocus({
-        timeRange, mode: "interaction", domain: [0, view.interactions.length], points,
-    });
+    const select = timeRange => selectFocusPoints({ mode: "time", timeRange }, points, "super");
 
-    assert.deepEqual(project(focusTimeExtent([interactions[3]])), [0, 50]);
-    assert.deepEqual(project(focusTimeExtent([interactions[4]])), [50, 100]);
-    assert.equal(project(focusTimeExtent([interactions[1]])), null);
+    assert.deepEqual(select(focusTimeExtent([interactions[3]])).range, [0, 1]);
+    assert.deepEqual(select(focusTimeExtent([interactions[4]])).range, [1, 2]);
+    assert.equal(select(focusTimeExtent([interactions[1]])).state, "empty");
 });
 
 test("manual Super focus uses the same clipped bars as the rendered selection", () => {
