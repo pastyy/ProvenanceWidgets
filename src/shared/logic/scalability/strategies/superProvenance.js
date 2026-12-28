@@ -1,3 +1,4 @@
+import { resolveScalability, strategyConfig, hasStrategy, isCompositeView } from "../composite.js";
 import {
     buildSuperAggregateBoxes,
     getSuperInteractionRecords,
@@ -25,6 +26,7 @@ export function resolveSuperAggregateView({
 }) {
     const widgetIds = Array.from(superProvenance?.registeredWidgets?.keys() ?? []);
     const records = getSuperInteractionRecords(superProvenance);
+    scalability = resolveScalability(scalability, records);
     const clippingConfig = clipConfig(scalability, {
         view: "aggregate_view",
         width,
@@ -43,6 +45,7 @@ export function resolveSuperAggregateView({
     });
 
     const smoothing = smoothConfig(scalability, "aggregate_view");
+    const smoothed = !isCompositeView(scalability, "aggregate_view") && smoothing.enabled && shouldSmooth(records, smoothing.trigger);
     const displayCounts = new Map(interactionCounts);
     const activeWidgetIds = widgetIds
         .filter(widgetId => interactionCounts.get(widgetId) > 0)
@@ -54,7 +57,7 @@ export function resolveSuperAggregateView({
             if (rightTime === undefined) return 1;
             return leftTime - rightTime;
         });
-    if (smoothing.enabled && shouldSmooth(records, smoothing.trigger) && activeWidgetIds.length > 1) {
+    if (smoothed && activeWidgetIds.length > 1) {
         const samples = activeWidgetIds.map((widgetId, index) => ({
             value: index,
             count: interactionCounts.get(widgetId) ?? 0,
@@ -84,12 +87,12 @@ export function resolveSuperAggregateView({
             getColor,
             width,
             interactionCounts,
-            displayCounts,
+            displayCounts: smoothed ? displayCounts : undefined,
             lastInteractionTimes,
         }),
         clipping,
         clippingNotice: clipNotice([clipping]),
-        smoothed: smoothing.enabled && shouldSmooth(records, smoothing.trigger),
+        ...(smoothed ? { smoothed } : {}),
     };
 }
 
@@ -98,6 +101,7 @@ export function resolveSuperTemporalView({ interactions = [], scalability, width
         timestamp: interaction.time,
         kind: "interaction",
     }));
+    scalability = resolveScalability(scalability, records);
     const config = clipConfig(scalability, { view: "temporal_view", width });
     const clipping = clipPeriod({ records, config });
     const visibleInteractions = clipping.boundary > 0
@@ -115,14 +119,15 @@ export function resolveSuperTemporalSmoothing({
     widgetIds = [],
     scalability,
 }) {
+    scalability = resolveScalability(scalability, interactions.map(interaction => ({ ...interaction, kind: "interaction" })));
     const config = smoothConfig(scalability, "temporal_view");
-    const radius = scalability?.temporal_view?.smoothing_options?.blur_radius;
+    const radius = strategyConfig(scalability, "temporal_view", "smoothing")?.smoothing_options?.blur_radius;
     const blurRadius = Number.isFinite(radius) ? Math.max(0, radius) : 1.2;
     const records = interactions.map(interaction => ({
         kind: "interaction",
         timestamp: interaction.time,
     }));
-    const active = scalability?.temporal_view?.strategy === "smoothing" &&
+    const active = hasStrategy(scalability, "temporal_view", "smoothing") &&
         shouldSmooth(records, config.trigger);
     const tracks = new Map(widgetIds.map(widgetId => [widgetId, []]));
     if (active) {

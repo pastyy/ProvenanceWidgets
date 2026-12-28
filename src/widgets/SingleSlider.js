@@ -1,3 +1,4 @@
+import { resolveScalability, strategyConfig } from "../shared/logic/scalability/composite.js";
 import { Slider as Slider_ } from "primereact/slider/slider.esm.js";
 import {
     memo,
@@ -60,7 +61,7 @@ const callValueCallbacks = (props, value, event) => {
  */
 const Singleslider = (props) => {
     const options = props.options ?? {};
-    const scalability = useMemo(() => withDefaultScalabilityView(
+    const defaultedScalability = useMemo(() => withDefaultScalabilityView(
         props.scalability, "aggregate_view", binningDefaults.singleSliderAggregate
     ), [props.scalability]);
     const min = props.min ?? options.floor ?? 0;
@@ -126,6 +127,8 @@ const Singleslider = (props) => {
             props.onProvenanceChange ?? props.provenanceChange,
         strategyFactory,
     });
+    const scalability = useMemo(() => resolveScalability(defaultedScalability, serializedProvenance.data),
+        [defaultedScalability, serializedProvenance]);
     const { aggregateProvenance } = useMemo(() => resolveRecordAggregateView({
         records: serializedProvenance.data,
         provenance: strategy,
@@ -134,7 +137,6 @@ const Singleslider = (props) => {
         width: containerWidth,
         mode: provenanceMode,
     }), [serializedProvenance, strategy, strategyFactory, scalability, containerWidth, provenanceMode]);
-    const aggregateView = scalability?.aggregate_view;
     const binWidth = resolveSliderBinWidth(scalability);
     const binnedAggregate = useMemo(() => {
         if (!binWidth || max <= min) return null;
@@ -477,7 +479,7 @@ const Singleslider = (props) => {
                                 provenance={aggregateProvenance}
                                 provenanceRevision={serializedProvenance}
                                 smoothingSamples={smoothingSamples}
-                                smoothingMethod={aggregateView?.smoothing_options?.method?.type}
+                                smoothingMethod={strategyConfig(scalability, "aggregate_view", "smoothing")?.smoothing_options?.method?.type}
                                 smoothingGradientKey={`${props.id}-single`}
                                 orientationScheme={interpolateOranges}
                                 barKeys={barKeys}

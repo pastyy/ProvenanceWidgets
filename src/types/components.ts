@@ -182,6 +182,7 @@ export interface InputTextProps
   onKeyUp?: KeyboardEventHandler<HTMLInputElement>;
   onFocus?: FocusEventHandler<HTMLInputElement>;
   inputProps?: PrimeInputTextProps;
+  temporalHistoryRestore?: boolean;
 }
 
 export interface SingleSelectDropdownProps<
@@ -284,6 +285,7 @@ export interface ProvenanceButtonProps {
 
 export interface ProvenanceProviderProps {
   children?: ReactNode;
+  crossFilter?: boolean;
   linkedFocus?: boolean;
 }
 

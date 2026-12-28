@@ -8,7 +8,44 @@ export type ScalabilityStrategy =
   | "clipping"
   | "smoothing"
   | "window"
-  | "binning";
+  | "binning"
+  | "composite";
+
+export interface ScalabilityComparison {
+  lt?: number;
+  lte?: number;
+  gt?: number;
+  gte?: number;
+  eq?: number;
+}
+
+export interface ScalabilityCondition {
+  interactions?: ScalabilityComparison;
+  time?: ScalabilityComparison;
+  all?: ScalabilityCondition[];
+  any?: ScalabilityCondition[];
+}
+
+export type TemporalScalabilityAction =
+  | { strategy: "clipping"; clipping_options?: TemporalClippingOptions }
+  | { strategy: "zoom_in"; zoom_in_options?: TemporalZoomInOptions }
+  | { strategy: "smoothing"; smoothing_options?: SmoothingOptions };
+
+export type AggregateScalabilityAction =
+  | { strategy: "clipping"; clipping_options?: AggregateClippingOptions }
+  | { strategy: "smoothing"; smoothing_options?: SmoothingOptions }
+  | { strategy: "window"; window_options?: WindowOptions };
+
+export interface ScalabilityRule<TAction> {
+  when: ScalabilityCondition;
+  apply: TAction[];
+}
+
+export interface CompositeViewScalability<TAction> {
+  strategy: "composite";
+  rules?: ScalabilityRule<TAction>[];
+  default?: TAction[];
+}
 
 export interface ScalabilityThresholdTrigger {
   /** Defaults to "interaction". */
@@ -32,6 +69,9 @@ export type TemporalZoomMode =
   | "interactions-values";
 
 export type TemporalZoomVisibility =
+  | "all-active"
+  | "after-trigger"
+  | "off"
   | "always-shown"
   | "after-threshold";
 
@@ -40,7 +80,7 @@ export interface TemporalZoomInOptions {
   enabled?: boolean;
   /** Defaults to all supported modes. */
   modes?: TemporalZoomMode[];
-  /** Defaults to "always-shown". Use "after-threshold" to hide tools until triggered. */
+  /** Defaults to "all-active". The legacy names "always-shown" and "after-threshold" are also accepted. */
   visibility?: TemporalZoomVisibility;
   /** Defaults to 50 interactions or 3600 seconds. */
   trigger?: ScalabilityThresholdTrigger & {
@@ -157,24 +197,30 @@ export interface WindowOptions {
 
 // #region View settings
 
-export interface TemporalViewScalability {
-  /** Defaults to "zoom_in". */
-  strategy?: Exclude<ScalabilityStrategy, "window">;
+export interface TemporalSingleViewScalability {
+  /** Defaults to zoom_in; none disables zoom, clipping, and smoothing. */
+  strategy?: Exclude<ScalabilityStrategy, "window" | "composite">;
   binning_options?: TemporalBinningOptions;
   zoom_in_options?: TemporalZoomInOptions;
   clipping_options?: TemporalClippingOptions;
   smoothing_options?: SmoothingOptions;
 }
 
-export interface AggregateViewScalability {
+export interface AggregateSingleViewScalability {
   /** Defaults to "none". SingleSlider uses "binning" if aggregate_view is omitted. */
-  strategy?: Exclude<ScalabilityStrategy, "zoom_in">;
+  strategy?: Exclude<ScalabilityStrategy, "zoom_in" | "composite">;
   clipping_options?: AggregateClippingOptions;
   smoothing_options?: SmoothingOptions;
   binning_options?: AggregateBinningOptions;
   /** Applies only to sliders with strategy "window". */
   window_options?: WindowOptions;
 }
+
+export type TemporalViewScalability = TemporalSingleViewScalability |
+  CompositeViewScalability<TemporalScalabilityAction>;
+
+export type AggregateViewScalability = AggregateSingleViewScalability |
+  CompositeViewScalability<AggregateScalabilityAction>;
 
 export interface ScalabilityOptions {
   temporal_view?: TemporalViewScalability;

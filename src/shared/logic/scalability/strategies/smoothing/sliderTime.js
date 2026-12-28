@@ -1,3 +1,4 @@
+import { resolveScalability } from "../../composite.js";
 import { smoothConfig } from "./config.js";
 import { shouldSmooth } from "./trigger.js";
 import {
@@ -27,6 +28,7 @@ export function timeSmoothView({
     min,
     max,
 }) {
+    scalability = resolveScalability(scalability, triggerRecords(entries));
     const config = smoothConfig(scalability, "temporal_view");
     const inactive = { active: false, method: config.method.type, samples: [] };
     if (!config.enabled) return inactive;

@@ -1,5 +1,5 @@
 // Project the log once per widget. Samples extend the clock but never add selections.
-export function selectionHistory(records, mode, config) {
+export function selectionHistory(records, mode, config, include = () => true) {
     if (!config) return null;
     const timed = mode === "time";
     const events = records.filter(r => r.kind === "interaction");
@@ -7,13 +7,16 @@ export function selectionHistory(records, mode, config) {
     const position = (r, i) => timed ? (Date.parse(r.timestamp) - origin) / 1000 : i;
     const end = events.length ? position(records.at(-1), events.length) : 0;
     const rows = new Map(), gaps = [];
+    let section = 0;
     events.forEach((record, i) => {
         const value = Array.isArray(record.value) ? record.value[0] : record.value;
         const start = position(record, i);
         const stop = events[i + 1] ? position(events[i + 1], i + 1) : end;
-        const item = { start, stop, index: i + 1, section: gaps.length };
-        if (value == null) gaps.push(item);
-        else {
+        const item = { start, stop, index: i + 1, section };
+        if (value == null) {
+            if (include(record, i + 1)) gaps.push(item);
+            section += 1;
+        } else if (include(record, i + 1)) {
             if (!rows.has(value)) rows.set(value, []);
             rows.get(value).push(item);
         }

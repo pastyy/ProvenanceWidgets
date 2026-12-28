@@ -4,6 +4,7 @@ export * from "./strategies/clipping/index.js";
 export * from "./strategies/smoothing/index.js";
 export * from "./strategies/zoomin/index.js";
 export * from "./strategies/window/index.js";
+export { resolveScalability, strategyConfig, hasStrategy, isCompositeView } from "./composite.js";
 
 export {
     DEF_EVENT_LIMIT,

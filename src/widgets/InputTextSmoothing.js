@@ -2,6 +2,8 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { interpolateOranges } from "d3";
 import { INPUT_TEXT_TEMPORAL_HEIGHT } from "./Chart.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
+import { useLinkedFocus, useLinkedFocusSource, useLinkedSelection } from "../shared/contexts/LinkedFocusContext.js";
+import { focusFromPoints, projectFocus, selectFocusPoints } from "../shared/logic/linkedFocus.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
 import ZoomedRangeAxis from "../shared/components/ZoomedRangeAxis.js";
 import { textHistory, textRange, textTracks } from "../shared/logic/scalability/index.js";
@@ -40,16 +42,23 @@ function markStyle(type, marks, index, icon, trackWidth) {
 }
 
 export default function InputTextSmoothing({ id, label, records, mode, zoom }) {
-    const history = useMemo(() => textHistory(records), [records]);
-    const total = history.values.length;
+    const sourceRecords = useMemo(() => records.filter(record => record.kind === "interaction" && typeof record.value === "string"), [records]);
+    const points = useMemo(() => sourceRecords.map((record, position) => ({ record, position, ordinal: position + 1 })), [sourceRecords]);
+    const linkedSelection = useLinkedSelection();
+    const linked = useMemo(() => selectFocusPoints(linkedSelection, points, id), [linkedSelection, points, id]);
+    const linkedTimeBand = useLinkedFocus(id);
+    const source = useLinkedFocusSource(id, JSON.stringify([mode, zoom]), records);
+    const history = useMemo(() => textHistory(linked ? linked.points.map(point => point.record) : sourceRecords), [linked, sourceRecords]);
+    const total = sourceRecords.length;
     const [measure, { width }] = useElementSize();
     const [selection, setSelection] = useState(null);
     const brush = zoom && total > 1;
-    const [start, end] = brush && selection && selection[1] <= total ? selection : [0, total];
-    const zoomed = start > 0 || end < total;
+    const localRange = brush && selection && selection[1] <= total ? selection : [0, total];
+    const [start, end] = linked ? linked.range ? [linked.range[0], linked.range[1] + 1] : [0, 0] : localRange;
+    const zoomed = end > start && (start > 0 || end < total);
     // Reserve the brush and range axis, then fit only complete rows above them.
     const availableHeight = INPUT_TEXT_TEMPORAL_HEIGHT - (brush ? 68 : 0) - (zoomed ? 36 : 0);
-    const { rows, type } = textTracks(history, width, mode, [start, end]);
+    const { rows, type } = textTracks(history, width, mode, linked ? [0, history.values.length] : [start, end]);
     const heat = type === "heatmap";
     const list = useRef(null);
     const [moreBelow, setMoreBelow] = useState(false);
@@ -64,6 +73,7 @@ export default function InputTextSmoothing({ id, label, records, mode, zoom }) {
         <div data-provenance-chart-target={id} data-text-mode={type}
             style={{ display: "flex", flexDirection: "column", maxHeight: INPUT_TEXT_TEMPORAL_HEIGHT,
                 boxSizing: "content-box", padding: "15px 0", color: "black" }}>
+            {linked?.state === "empty" && <div data-provenance-empty-selection={id}>No interactions in the selected range</div>}
             <div ref={list} onScroll={checkScroll}
                 style={{ display: "grid", gridAutoRows: rowHeight, maxHeight: `round(down, ${availableHeight}px, ${rowHeight})`,
                     scrollSnapType: "y mandatory", overflowY: "auto", overflowX: "hidden", scrollbarGutter: "stable" }}>
@@ -97,9 +107,16 @@ export default function InputTextSmoothing({ id, label, records, mode, zoom }) {
                 <div style={{ marginLeft: labelWidth + 6, marginTop: -12, width }}>
                     <TemporalZoomBrush id={id} label={label} mode="interaction" domain={[1, total]}
                         value={[start / total * 100, end / total * 100]}
+                        linkedBand={!linkedSelection ? projectFocus({ timeRange: linkedTimeBand, mode: "interaction", points, domain: [0, total] }) : null}
+                        selectionState={linked?.state}
                         onChange={range => {
                             const next = textRange(range, total);
-                            setSelection(next[0] === 0 && next[1] === total ? null : next);
+                            const full = next[0] === 0 && next[1] === total;
+                            setSelection(full ? null : next);
+                            const selected = points.slice(next[0], next[1]).map(point => ({ ...point,
+                                record: { ...point.record, focusOrdinal: point.ordinal },
+                            }));
+                            source.publish(full ? null : focusFromPoints(selected, [0, Infinity]));
                         }}
                         onCommit={range => window.dispatchEvent(new CustomEvent("provenance-widgets", {
                             detail: { id, widget: "input-text", mode: "interaction", interaction: "brush-end", data: { selection: range } },

@@ -2,6 +2,7 @@ import {
     DEF_EVENT_LIMIT,
     DEF_TIME_LIMIT,
 } from "../../shared/defaults.js";
+import { strategyConfig, isCompositeView } from "../../composite.js";
 
 const positive = (value, fallback) =>
     typeof value === "number" && Number.isFinite(value) && value > 0
@@ -9,7 +10,7 @@ const positive = (value, fallback) =>
 
 /** Smoothing is opt-in per view. Unsupported methods never fall back to Savgol. */
 export function smoothConfig(scalability, view = "aggregate_view") {
-    const config = scalability?.[view];
+    const config = strategyConfig(scalability, view, "smoothing");
     const options = config?.smoothing_options ?? {};
     const method = options.method ?? { type: "savgol", options: {} };
     const methodOptions = method.options ?? {};
@@ -46,7 +47,7 @@ export function smoothConfig(scalability, view = "aggregate_view") {
     return {
         enabled: config?.strategy === "smoothing" && ["savgol", "gaussian", "bspline"].includes(method.type),
         method: smoothMethod,
-        trigger: { type, threshold: Math.max(1, Math.floor(threshold)) },
+        trigger: { type, threshold: isCompositeView(scalability, view) ? 0 : Math.max(1, Math.floor(threshold)) },
     };
 }
 

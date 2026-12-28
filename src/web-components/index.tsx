@@ -422,6 +422,7 @@ const WebProvenanceInputText = createElementClass({
         "placeholder",
         "disabled",
         "inputProps",
+        "temporalHistoryRestore",
     ],
     attributes: {
         value: {

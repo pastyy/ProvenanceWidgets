@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { interpolateOranges } from "d3";
 import SelectionTimelineSmoothing from "../shared/components/SelectionTimelineSmoothing.js";
 import SelectionBins from "../shared/components/SelectionBins.js";
 import { selectionTimelineBarStyle, selectionTimelineColor } from "../shared/logic/barAppearance.js";
@@ -67,7 +68,17 @@ const TimelineBars = ({
         ]
     );
 
-    const zoomed = !clipping && Array.isArray(brushRange) &&
+    const smoothingRange = Array.isArray(brushRange) && brushRange[1] > brushRange[0]
+        ? brushRange : [0, 100];
+    const smoothingBars = useMemo(() => (clipping
+        ? buildClippedSelectionBars : buildSelectionTimelineBars)({
+        records, maxIndex, mode, timeDomain, brushRange: [0, 100],
+    }).map(bar => ({
+        ...bar,
+        color: bar.isLatest ? interpolateOranges(0.3 + bar.relativeTime * 0.7) : "#E5E5E5",
+        left: `${bar.left}%`, width: `${bar.width}%`,
+    })), [records, maxIndex, mode, timeDomain, clipping]);
+    const zoomed = Array.isArray(brushRange) &&
         (brushRange[0] > 0 || brushRange[1] < 100);
 
     const restoreBar = (bar, event) => {
@@ -122,7 +133,11 @@ const TimelineBars = ({
                     overflow: "hidden",
                 }}
             >
-                {smoothing && <SelectionTimelineSmoothing bars={bars} boundaryRadius={smoothingBoundaryRadius} wholeBar={smoothingWholeBar} blurRadius={smoothingBlurRadius} />}
+                {smoothing && (!brushRange || brushRange[1] > brushRange[0]) && <div style={{
+                    position: "absolute", height: "100%",
+                    left: `${-smoothingRange[0] / (smoothingRange[1] - smoothingRange[0]) * 100}%`,
+                    width: `${10000 / (smoothingRange[1] - smoothingRange[0])}%`,
+                }}><SelectionTimelineSmoothing bars={smoothingBars} boundaryRadius={smoothingBoundaryRadius} wholeBar={smoothingWholeBar} blurRadius={smoothingBlurRadius} /></div>}
                 {bars.map(bar => {
                     const tooltipProps = getTooltipAnchorProps(
                         tooltipId,

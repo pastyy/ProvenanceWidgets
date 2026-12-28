@@ -1,3 +1,4 @@
+import { resolveScalability, hasStrategy, strategyConfig } from "../shared/logic/scalability/composite.js";
 import CheckboxZoomAxis from "../shared/components/CheckboxZoomAxis.js";
 import useClippingBadge from "../shared/hooks/useClippingBadge.js";
 import {
@@ -198,10 +199,8 @@ const CheckboxGroup = (props) => {
             props.onProvenanceChange ?? props.provenanceChange,
         strategyFactory,
     });
-    const scalability = props.scalability;
-    const temporalView = scalability?.temporal_view;
-    const smoothing = temporalView?.strategy === "smoothing";
-    const smoothingBlurRadius = temporalView?.smoothing_options?.blur_radius;
+    const scalability = useMemo(() => resolveScalability(props.scalability, serializedProvenance.data),
+        [props.scalability, serializedProvenance]);
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "checkbox-group",
@@ -568,8 +567,8 @@ const CheckboxGroup = (props) => {
             timeDomain: clipping.timeDomain ?? timeDomain,
             brushRange: clipping.brushRange,
             clipping: clipping.enabled,
-            smoothing,
-            smoothingBlurRadius,
+            smoothing: hasStrategy(scalability, "temporal_view", "smoothing"),
+            smoothingBlurRadius: strategyConfig(scalability, "temporal_view", "smoothing")?.smoothing_options?.blur_radius,
             tooltipLabel,
             restoreTemporalAtContext,
         }),
@@ -588,8 +587,7 @@ const CheckboxGroup = (props) => {
             timeDomain,
             clipping.brushRange,
             clipping.enabled,
-            smoothing,
-            smoothingBlurRadius,
+            scalability,
             tooltipLabel,
             restoreTemporalAtContext,
         ]

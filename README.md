@@ -17,7 +17,8 @@ npm install provenance-widgets
 
 Scalability options help keep longer histories readable through zooming, clipping,
 smoothing, and scrollable views, with support varying by widget. See the
-[scalability guide](./src/shared/logic/scalability/DEVELOPMENT.md) for details.
+[scalability guide](./src/shared/logic/scalability/DEVELOPMENT.md) and
+[composite rules](./src/shared/logic/scalability/COMPOSITE.md) for details.
 
 ## Development
 

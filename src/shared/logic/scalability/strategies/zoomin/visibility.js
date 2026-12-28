@@ -15,7 +15,8 @@ export const showTimeZoom = ({
     trigger = {},
 }) => {
     // Only delayed visibility depends on the threshold. Auto-zoom is handled separately.
-    if (visibility !== "after-threshold") return true;
+    if (visibility === "off") return false;
+    if (visibility !== "after-trigger" && visibility !== "after-threshold") return true;
 
     const threshold = Number(trigger.threshold);
     if (!Number.isFinite(threshold) || threshold <= 0) return false;

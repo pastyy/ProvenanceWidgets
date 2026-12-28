@@ -1,6 +1,9 @@
+import { strategyConfig } from "../../composite.js";
+
 /** Slider windows use absolute values and domain spans, never item indices. */
+
 export function aggWinConfig({ scalability, min, max }) {
-    const aggregateView = scalability?.aggregate_view;
+    const aggregateView = strategyConfig(scalability, "aggregate_view", "window");
     const options = aggregateView?.strategy === "window"
         ? aggregateView.window_options : undefined;
     const domainValid = Number.isFinite(min) && Number.isFinite(max) &&

@@ -1,0 +1,487 @@
+import test, { after } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { build } from "esbuild";
+import { JSDOM } from "jsdom";
+
+const dom = new JSDOM("<html><body></body></html>", { url: "http://localhost/", pretendToBeVisual: true });
+const browserWindow = dom.window;
+for (const key of ["window", "document", "HTMLElement", "Element", "SVGElement", "Event", "EventTarget", "CustomEvent", "Node", "MutationObserver"]) {
+    globalThis[key] = key === "window" ? browserWindow : browserWindow[key];
+}
+Object.assign(globalThis, {
+    getComputedStyle: browserWindow.getComputedStyle.bind(browserWindow),
+    requestAnimationFrame: browserWindow.requestAnimationFrame.bind(browserWindow),
+    cancelAnimationFrame: browserWindow.cancelAnimationFrame.bind(browserWindow),
+    ResizeObserver: class { observe() {} disconnect() {} },
+    IS_REACT_ACT_ENVIRONMENT: true,
+});
+Object.defineProperty(globalThis, "navigator", { configurable: true, value: browserWindow.navigator });
+for (const key of ["clientWidth", "offsetWidth"]) Object.defineProperty(browserWindow.HTMLElement.prototype, key, { configurable: true, get: () => 400 });
+const bounds = () => ({ left: 0, top: 0, right: 400, bottom: 250, width: 400, height: 250 });
+browserWindow.HTMLElement.prototype.getBoundingClientRect = bounds;
+browserWindow.SVGElement.prototype.getBoundingClientRect = bounds;
+browserWindow.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+const { createElement: element, act, StrictMode } = await import("react");
+const { createRoot } = await import("react-dom/client");
+const compiled = await build({
+    stdin: { contents: 'export { default as Singleslider } from "./src/widgets/SingleSlider.js";' +
+        'export { default as InputText } from "./src/widgets/InputText.js";' +
+        'export { default as RadioGroup } from "./src/widgets/RadioGroup.js";' +
+        'export { default as SingleSelectDropdown } from "./src/widgets/SingleSelectDropdown.js";' +
+        'export { default as CheckboxGroup } from "./src/widgets/CheckboxGroup.js";' +
+        'export { default as ProvenanceProvider } from "./src/provenance/ProvenanceProvider.js";' +
+        'export { default as SuperTemper } from "./src/shared/components/SuperTemper.js";' +
+        'export { default as useWidgetRegistry } from "./src/provenance/hooks/useWidgetRegistry.js";' +
+        'export { useLinkedFocusSource, useLinkedSelection } from "./src/shared/contexts/LinkedFocusContext.js";',
+        resolveDir: process.cwd() },
+    bundle: true, write: false, platform: "node", format: "cjs", loader: { ".js": "jsx" }, jsx: "automatic",
+    external: ["react", "react-dom", "react-dom/client"],
+});
+const componentModule = { exports: {} };
+new Function("require", "module", "exports", compiled.outputFiles[0].text)(createRequire(import.meta.url), componentModule, componentModule.exports);
+const { Singleslider, InputText, CheckboxGroup, RadioGroup, SingleSelectDropdown, ProvenanceProvider, SuperTemper, useWidgetRegistry, useLinkedFocusSource, useLinkedSelection } = componentModule.exports;
+after(() => browserWindow.close());
+const origin = Date.UTC(2026, 0, 1);
+const stamp = index => new Date(origin + index * 1000).toISOString();
+const zoom = { temporal_view: { strategy: "zoom_in", zoom_in_options: { modes: ["interactions"], visibility: "all-active", trigger: { auto_zoom: false } } } };
+const fixture = (id, times, widgetType = "single-slider", mode = "interaction") => ({ schemaVersion: 2, widgetId: id, widgetType, mode, sampleIntervalMs: 1000,
+    data: [0, ...times].map((time, index) => ({ value: widgetType === "checkbox-group" ? [index % 2 ? "b" : "a"] : widgetType === "input-text" ? "query-" + index : index * 10,
+        timestamp: stamp(time), kind: index ? "interaction" : "baseline", source: index ? "user" : "initial" })) });
+
+async function mount(initial = {}) {
+    const container = document.createElement("div"); document.body.append(container);
+    const root = createRoot(container);
+    let configuration = { enabled: true, mode: "interaction", first: fixture("w1", [1, 3, 5]),
+        second: fixture("w2", [2, 4, 7]), category: fixture("w3", [6], "checkbox-group"), ...initial };
+    let registry;
+    let source;
+    let linked;
+    const changes = [];
+    const events = [];
+    const listener = event => events.push(event.detail);
+    window.addEventListener("provenance-widgets", listener);
+    function Probe() {
+        registry = useWidgetRegistry();
+        source = useLinkedFocusSource("manual", "manual", []);
+        linked = useLinkedSelection();
+        return null;
+    }
+    const widget = (Widget, id, provenance, extra = {}) => provenance && element(Widget, { key: id, id, provenance, mode: configuration.mode,
+        freeze: configuration.freeze ?? true, scalability: configuration.scalability ?? zoom, options: ["a", "b"], onProvenanceChange: (...args) => changes.push(args),
+        ...(id === "w3" ? configuration.categoryProps : {}), ...extra });
+    const render = async extra => {
+        configuration = { ...configuration, ...extra };
+        await act(async () => root.render(element(StrictMode, null, element(ProvenanceProvider, { crossFilter: configuration.enabled, linkedFocus: configuration.linkedFocus },
+            element(Probe), widget(Singleslider, "w1", configuration.first), widget(Singleslider, "w2", configuration.second),
+            widget(configuration.categoryWidget ?? CheckboxGroup, "w3", configuration.category), widget(InputText, "text", configuration.text, configuration.textProps),
+            configuration.super && element(SuperTemper, { id: "super", interactions: configuration.super, widgetIds: ["w1", "w2", "w3"], scalability: zoom, onRestore: () => {} }),
+            configuration.isolated && element(ProvenanceProvider, { crossFilter: true }, widget(Singleslider, "isolated", configuration.isolated))))));
+    };
+    const open = async id => act(async () => window.dispatchEvent(new CustomEvent(id === "w3" && configuration.categoryWidget !== SingleSelectDropdown ? "provenance-timeline-toggle" : "provenance-dropdown-toggle", { detail: { target: id, open: true } })));
+    const publish = async input => act(async () => source.publish(input));
+    await render();
+    for (const id of ["w1", "w2", "w3", "text", "isolated"]) await open(id);
+    changes.length = 0;
+    return { container, render, open, publish, changes, events, registry: () => registry, linked: () => linked,
+        close: async () => { await act(async () => root.unmount()); container.remove(); window.removeEventListener("provenance-widgets", listener); } };
+}
+
+const points = (mounted, id) => [...mounted.container.querySelectorAll('[data-provenance-chart-target="' + id + '"] [data-provenance-temporal-point]')];
+const values = (mounted, id) => points(mounted, id).map(point => Number(point.dataset.provenanceValue));
+const brush = (mounted, id) => mounted.container.querySelector('[data-provenance-temporal-brush="' + id + '"]');
+const emit = async (target, name, x, y, buttons = 0) => act(async () => target.dispatchEvent(new browserWindow.MouseEvent(name, { bubbles: true, view: browserWindow, clientX: x, clientY: y, buttons })));
+const interactionSelection = (id, first, last) => ({ mode: "interaction", records: [first, last].map(sequenceIndex => ({ widgetId: id, sequenceIndex, kind: "interaction" })) });
+
+const withSample = (provenance, time) => ({ ...provenance, data: [
+    ...provenance.data.filter(record => record.kind !== "sample"),
+    { ...provenance.data.at(-1), timestamp: stamp(time), kind: "sample", source: "time" },
+] });
+const near = (actual, expected) => assert.ok(Math.abs(Number(actual) - expected) < 0.001, actual + " != " + expected);
+
+for (const enabled of [true, false]) {
+    test("time zoom stays anchored while the trailing sample advances, crossFilter=" + enabled, async () => {
+        const first = withSample(fixture("w1", [1, 3, 5], "single-slider", "time"), 8);
+        const second = withSample(fixture("w2", [2, 4, 7], "single-slider", "time"), 8);
+        const mounted = await mount({ enabled, mode: "time", first, second, category: null });
+        try {
+            await emit(brush(mounted, "w2").querySelector(".overlay"), "mousedown", -10, 64, 1);
+            await emit(window, "mousemove", -10, 232, 1);
+            await emit(window, "mouseup", -10, 232);
+            if (enabled) assert.deepEqual(mounted.linked().timeRange, [origin + 2000, origin + 8000]);
+            for (const time of [9, 12, 16]) {
+                await mounted.render({ first: withSample(first, time), second: withSample(second, time) });
+                if (enabled) {
+                    assert.ok(mounted.linked());
+                    assert.deepEqual(mounted.linked().timeRange, [origin + 2000, origin + 8000]);
+                    assert.deepEqual(values(mounted, "w1"), [20, 30]);
+                    const target = brush(mounted, "w1").querySelector(".selection");
+                    near(target.getAttribute("y"), 8 + 2 / time * 224);
+                    near(target.getAttribute("height"), 6 / time * 224);
+                }
+                const selection = brush(mounted, "w2").querySelector(".selection");
+                near(selection.getAttribute("y"), 8 + 2 / time * 224);
+                near(selection.getAttribute("height"), 6 / time * 224);
+                assert.equal(mounted.events.filter(event => event.interaction === "brush-end").length, 1);
+                assert.equal(mounted.changes.length, 0);
+            }
+        } finally { await mounted.close(); }
+    });
+}
+
+for (const enabled of [true, false]) {
+    test("categorical time zoom keeps absolute endpoints including the old now, crossFilter=" + enabled, async () => {
+        const category = withSample(fixture("w3", [1, 3, 5], "checkbox-group", "time"), 8);
+        const first = withSample(fixture("w1", [1, 3, 5], "single-slider", "time"), 8);
+        const mounted = await mount({ enabled, mode: "time", category, first, second: null });
+        try {
+            await emit(brush(mounted, "w3").querySelector(".overlay"), "mousedown", 100, 12, 1);
+            await emit(window, "mousemove", 400, 12, 1);
+            await emit(window, "mouseup", 400, 12);
+            for (const time of [9, 12, 16]) {
+                await mounted.render({ category: withSample(category, time), first: withSample(first, time) });
+                if (enabled) {
+                    assert.ok(mounted.linked());
+                    assert.deepEqual(mounted.linked().timeRange, [origin + 2000, origin + 8000]);
+                    assert.deepEqual(values(mounted, "w1"), [20, 30]);
+                }
+                const selection = brush(mounted, "w3").querySelector(".selection");
+                near(selection.getAttribute("x"), 2 / time * 400);
+                near(selection.getAttribute("width"), 6 / time * 400);
+                assert.equal(mounted.events.filter(event => event.interaction === "brush-end").length, 1);
+            }
+        } finally { await mounted.close(); }
+    });
+}
+
+test("actual timer samples preserve both the source and linked time selections", async context => {
+    context.mock.timers.enable({ apis: ["Date", "setInterval"], now: origin + 8000 });
+    const mounted = await mount({ mode: "time", freeze: false,
+        first: withSample(fixture("w1", [1, 3, 5], "single-slider", "time"), 8),
+        second: withSample(fixture("w2", [2, 4, 7], "single-slider", "time"), 8), category: null });
+    try {
+        await emit(brush(mounted, "w2").querySelector(".overlay"), "mousedown", -10, 64, 1);
+        await emit(window, "mousemove", -10, 204, 1);
+        await emit(window, "mouseup", -10, 204);
+        for (const time of [9, 10, 11]) {
+            await act(async () => context.mock.timers.tick(1000));
+            assert.deepEqual(mounted.linked().timeRange, [origin + 2000, origin + 7000]);
+            for (const id of ["w1", "w2"]) {
+                const selection = brush(mounted, id).querySelector(".selection");
+                near(selection.getAttribute("y"), 8 + 2 / time * 224);
+                near(selection.getAttribute("height"), 5 / time * 224);
+                const records = mounted.registry().registrations.get(id).getProvenance().data;
+                assert.equal(records.at(-1).kind, "sample");
+                assert.equal(Date.parse(records.at(-1).timestamp), origin + time * 1000);
+            }
+            assert.deepEqual(values(mounted, "w1"), [20, 30]);
+            assert.equal(mounted.changes.length, 0);
+        }
+    } finally { await mounted.close(); context.mock.timers.reset(); }
+});
+
+for (const enabled of [true, false]) {
+    test("text time zoom keeps its absolute range as samples advance, crossFilter=" + enabled, async () => {
+        const text = withSample(fixture("text", [1, 4, 7], "input-text", "time"), 8);
+        const first = withSample(fixture("w1", [1, 3, 5], "single-slider", "time"), 8);
+        const mounted = await mount({ enabled, mode: "time", text, first, second: null, category: null });
+        try {
+            await emit(brush(mounted, "text").querySelector(".overlay"), "mousedown", -10, 114, 1);
+            await emit(window, "mousemove", -10, 432, 1);
+            await emit(window, "mouseup", -10, 432);
+            for (const time of [9, 12]) {
+                await mounted.render({ text: withSample(text, time), first: withSample(first, time) });
+                if (enabled) assert.deepEqual(mounted.linked().timeRange, [origin + 2000, origin + 8000]);
+                const selection = brush(mounted, "text").querySelector(".selection");
+                near(selection.getAttribute("y"), 8 + 2 / time * 424);
+                near(selection.getAttribute("height"), 6 / time * 424);
+            }
+        } finally { await mounted.close(); }
+    });
+}
+
+test("time selection survives a moving clipping boundary and remains selected when outside the view", async () => {
+    const scalability = { temporal_view: { strategy: "composite", default: [
+        { strategy: "clipping", clipping_options: { trigger: { type: "time", threshold: 6 } } },
+        { strategy: "zoom_in", zoom_in_options: { modes: ["interactions"], visibility: "all-active", trigger: { auto_zoom: false } } },
+    ] } };
+    const first = withSample(fixture("w1", [1, 3, 5], "single-slider", "time"), 8);
+    const second = withSample(fixture("w2", [2, 4, 7], "single-slider", "time"), 8);
+    const mounted = await mount({ mode: "time", scalability, first, second, category: null });
+    try {
+        await emit(brush(mounted, "w2").querySelector(".overlay"), "mousedown", -10, 8, 1);
+        await emit(window, "mousemove", -10, 120, 1);
+        await emit(window, "mouseup", -10, 120);
+        const selected = [...mounted.linked().timeRange];
+        for (const time of [9, 10, 16]) {
+            await mounted.render({ first: withSample(first, time), second: withSample(second, time) });
+            assert.deepEqual(mounted.linked().timeRange, selected);
+        }
+        assert.equal(mounted.linked().sourceId, "w2");
+        assert.match(mounted.container.querySelector('[data-provenance-empty-selection="w1"]').textContent, /outside the current view/);
+        assert.equal(mounted.events.filter(event => event.interaction === "brush-end").length, 1);
+    } finally { await mounted.close(); }
+});
+
+test("real drag updates other widget points and actual brush before mouseup, without provenance writes", async () => {
+    const mounted = await mount({ isolated: fixture("isolated", [1, 3, 5]) });
+    try {
+        const snapshots = [...mounted.registry().registrations].map(([id, registration]) => [id, JSON.stringify(registration.getProvenance()), registration.getValue()]);
+        await emit(brush(mounted, "w2").querySelector(".overlay"), "mousedown", -10, 155, 1);
+        await emit(window, "mousemove", -10, 238, 1);
+        assert.deepEqual(values(mounted, "w1"), [30]);
+        assert.equal(brush(mounted, "w1").querySelector(".selection").getAttribute("y"), "232");
+        assert.equal(brush(mounted, "w1").querySelector(".selection").getAttribute("height"), "0");
+        assert.equal(brush(mounted, "w3").dataset.provenanceSelectionState, "selected");
+        assert.equal(points(mounted, "isolated").length, 4);
+        assert.equal(mounted.events.filter(event => event.interaction === "brush-end").length, 0);
+        await emit(window, "mouseup", -10, 238);
+        assert.deepEqual(values(mounted, "w1"), [30]);
+        assert.equal(mounted.events.filter(event => event.interaction === "brush-end").length, 1);
+        assert.equal(mounted.events.find(event => event.interaction === "brush-end").id, "w2");
+        for (const [id, serialized, value] of snapshots) {
+            assert.equal(JSON.stringify(mounted.registry().registrations.get(id).getProvenance()), serialized);
+            assert.deepEqual(mounted.registry().registrations.get(id).getValue(), value);
+        }
+        assert.equal(mounted.changes.length, 0);
+    } finally { await mounted.close(); }
+});
+
+test("legacy linkedFocus highlights a real drag without restricting receiving histories", async () => {
+    const mounted = await mount({ enabled: false, linkedFocus: true });
+    try {
+        await emit(brush(mounted, "w2").querySelector(".overlay"), "mousedown", -10, 155, 1);
+        await emit(window, "mousemove", -10, 238, 1);
+        await emit(window, "mouseup", -10, 238);
+        assert.deepEqual(values(mounted, "w1"), [0, 10, 20, 30]);
+        assert.ok(mounted.container.querySelector('[data-provenance-linked-focus="w1"]'));
+        assert.equal(mounted.linked(), null);
+        assert.equal(mounted.changes.length, 0);
+    } finally { await mounted.close(); }
+});
+
+test("default slider bins coexist with a composite temporal view", async () => {
+    const mounted = await mount({ category: null, scalability: {
+        temporal_view: { strategy: "composite", default: [zoom.temporal_view] },
+    } });
+    try {
+        assert.ok(mounted.container.querySelector('[data-provenance-aggregate-bin]'));
+        assert.ok(brush(mounted, "w1"));
+        await mounted.publish(interactionSelection("w2", 2, 3));
+        assert.deepEqual(values(mounted, "w1"), [30]);
+        assert.ok(mounted.container.querySelector('[data-provenance-aggregate-bin]'));
+    } finally { await mounted.close(); }
+});
+
+for (const [name, Widget] of [["radio group", RadioGroup], ["single-select dropdown", SingleSelectDropdown]]) {
+    test(`${name} bins keep their boundaries when filtered; dropdown rows remain selectable`, async () => {
+        const widgetType = Widget === SingleSelectDropdown ? "dropdown" : "radio-group";
+        const category = { ...fixture("w3", [2, 4, 6], widgetType), data: ["a", "b", null, "b"].map((value, index) => ({
+            value, timestamp: stamp(index * 2), kind: index ? "interaction" : "baseline", source: index ? "user" : "initial",
+        })) };
+        const mounted = await mount({ category, categoryWidget: Widget, freeze: false, categoryProps: {
+            scalability: { temporal_view: { strategy: "binning" } },
+        } });
+        try {
+            const scope = Widget === SingleSelectDropdown ? document : mounted.container;
+            const bins = () => scope.querySelectorAll('[data-provenance-bin-count][data-provenance-temporal-value="b"]').length;
+            assert.equal(bins(), 2);
+            await mounted.publish([origin + 5000, origin + 7000]);
+            assert.equal(bins(), 1);
+            await mounted.publish(null);
+            assert.equal(bins(), 2);
+            if (Widget === SingleSelectDropdown) {
+                const row = [...scope.querySelectorAll(".p-dropdown-item")].find(option => option.querySelector('[data-provenance-option="a"]'));
+                assert.ok(row);
+                await act(async () => row.click());
+                assert.equal(mounted.registry().registrations.get("w3").getValue(), "a");
+            }
+        } finally { await mounted.close(); }
+    });
+}
+
+test("adaptive text history remains read-only and responds to cross-filtering", async () => {
+    const mounted = await mount({
+        text: fixture("text", [1, 5, 9], "input-text"),
+        textProps: { scalability: {
+            temporal_view: { strategy: "smoothing", smoothing_options: { text_mode: "bar" }, zoom_in_options: { enabled: true } },
+            aggregate_view: { strategy: "binning" },
+        } },
+    });
+    try {
+        const track = () => mounted.container.querySelector('[data-provenance-chart-target="text"][data-text-mode="bar"]');
+        assert.equal(track().querySelectorAll('[data-provenance-temporal-value]').length, 3);
+        await mounted.publish([origin + 4000, origin + 7000]);
+        const rows = [...track().querySelectorAll('[data-provenance-temporal-value]')];
+        assert.deepEqual(rows.map(row => row.dataset.provenanceTemporalValue), ["query-2"]);
+        assert.equal(rows[0].tagName, "DIV");
+        assert.equal(mounted.changes.length, 0);
+        await mounted.publish(null);
+        assert.equal(track().querySelectorAll('[data-provenance-temporal-value]').length, 3);
+    } finally { await mounted.close(); }
+});
+
+test("default text history is read-only and restoration can be enabled", async () => {
+    const mounted = await mount({ freeze: false, text: fixture("text", [1, 5, 9], "input-text") });
+    const historicalValue = () => mounted.container.querySelector('[data-provenance-chart-target="text"] [data-provenance-temporal-value="query-1"]');
+    try {
+        assert.equal(historicalValue().tagName, "SPAN");
+        await mounted.render({ textProps: { temporalHistoryRestore: true } });
+        assert.equal(historicalValue().tagName, "BUTTON");
+        await act(async () => historicalValue().click());
+        const registration = mounted.registry().registrations.get("text");
+        assert.equal(registration.getValue(), "query-1");
+        assert.equal(registration.getProvenance().data.at(-1).value, "query-1");
+    } finally { await mounted.close(); }
+});
+
+test("empty and single selections do not become full history; clear resets all linked ranges", async () => {
+    const mounted = await mount();
+    try {
+        await mounted.publish(interactionSelection("w2", 2, 2));
+        assert.deepEqual(values(mounted, "w1"), []);
+        assert.match(mounted.container.querySelector('[data-provenance-empty-selection="w1"]').textContent, /No interactions/);
+        assert.equal(brush(mounted, "w3").dataset.provenanceSelectionState, "empty");
+        assert.equal(mounted.container.querySelectorAll('[data-widget-id="w3"] [data-provenance-timeline-bar]').length, 0);
+        await mounted.publish(interactionSelection("w2", 2, 3));
+        assert.deepEqual(values(mounted, "w1"), [30]);
+        const categoryBars = mounted.container.querySelectorAll('[data-widget-id="w3"] [data-provenance-timeline-bar]');
+        assert.equal(categoryBars.length, 1);
+        assert.equal(categoryBars[0].style.width, "100%");
+        await mounted.publish(null);
+        assert.deepEqual(values(mounted, "w1"), [0, 10, 20, 30]);
+        assert.equal(brush(mounted, "w3").dataset.provenanceSelectionState, undefined);
+    } finally { await mounted.close(); }
+});
+
+test("time ranges filter real histories and text entries; disabling restores ordinary views", async () => {
+    const mounted = await mount({ mode: "time", text: fixture("text", [1, 5, 9], "input-text", "time") });
+    try {
+        await mounted.publish([origin + 4000, origin + 7000]);
+        assert.deepEqual(values(mounted, "w1"), [30]);
+        assert.deepEqual(values(mounted, "w2"), [20, 30]);
+        assert.equal(brush(mounted, "w3").dataset.provenanceSelectionState, "selected");
+        const text = mounted.container.querySelector('[data-provenance-chart-target="text"]').textContent;
+        assert.match(text, /query-2/);
+        assert.doesNotMatch(text, /query-1|query-3/);
+        await mounted.render({ enabled: false });
+        assert.deepEqual(values(mounted, "w1"), [0, 10, 20, 30]);
+    } finally { await mounted.close(); }
+});
+
+test("Super receives and publishes underlying interaction identities without duplicates", async () => {
+    const interactions = ["w1", "w2", "w1", "w2", "w1", "w3", "w2"].map((widgetId, position) => ({ widgetId,
+        time: new Date(stamp(position + 1)), index: widgetId === "w1" ? [2, 3, 4][[0, 2, 4].indexOf(position)]
+            : widgetId === "w2" ? [2, 3, 4][[1, 3, 6].indexOf(position)] : 2, color: "orange" }));
+    const mounted = await mount({ super: interactions });
+    try {
+        await mounted.publish(interactionSelection("w2", 2, 3));
+        assert.equal(mounted.container.querySelectorAll("[data-provenance-super-interaction]").length, 4);
+        assert.ok(brush(mounted, "super").querySelector(".selection").getAttribute("width") > 0);
+        await emit(brush(mounted, "super").querySelector(".overlay"), "mousedown", 175, 12, 1);
+        await emit(window, "mousemove", 399, 12, 1);
+        await emit(window, "mouseup", 399, 12);
+        assert.equal(mounted.linked().sourceId, "super");
+        assert.equal(mounted.linked().keys.size, 4);
+        assert.deepEqual(values(mounted, "w1"), [30]);
+    } finally { await mounted.close(); }
+});
+
+test("source unmount and history replacement clear selection; appends preserve endpoint identities", async () => {
+    const mounted = await mount();
+    try {
+        await emit(brush(mounted, "w2").querySelector(".overlay"), "mousedown", -10, 155, 1);
+        await emit(window, "mousemove", -10, 238, 1);
+        await emit(window, "mouseup", -10, 238);
+        await mounted.render({ first: fixture("w1", [1, 3, 5, 9]) });
+        assert.deepEqual(values(mounted, "w1"), [30]);
+        await mounted.render({ second: null });
+        assert.equal(mounted.linked(), null);
+        assert.equal(points(mounted, "w1").length, 5);
+    } finally { await mounted.close(); }
+});
+
+test("source history replacement invalidates an active selection", async () => {
+    const mounted = await mount();
+    try {
+        await emit(brush(mounted, "w2").querySelector(".overlay"), "mousedown", -10, 155, 1);
+        await emit(window, "mousemove", -10, 238, 1);
+        await emit(window, "mouseup", -10, 238);
+        await mounted.render({ second: fixture("w2", [2, 4]) });
+        assert.equal(mounted.linked(), null);
+        assert.deepEqual(values(mounted, "w1"), [0, 10, 20, 30]);
+    } finally { await mounted.close(); }
+});
+
+test("categorical drag takes ownership and source reset releases the real selection", async () => {
+    const mounted = await mount({ category: fixture("w3", [1, 4, 7], "checkbox-group") });
+    try {
+        await mounted.publish(interactionSelection("w2", 2, 3));
+        await emit(brush(mounted, "w3").querySelector(".overlay"), "mousedown", 180, 12, 1);
+        await emit(window, "mousemove", 399, 12, 1);
+        assert.equal(mounted.linked().sourceId, "w3");
+        assert.deepEqual(values(mounted, "w1"), [30]);
+        await emit(window, "mouseup", 399, 12);
+        await emit(brush(mounted, "w3").querySelector(".overlay"), "mousedown", 20, 12, 1);
+        await emit(window, "mouseup", 20, 12);
+        assert.equal(mounted.linked(), null);
+        assert.deepEqual(values(mounted, "w1"), [0, 10, 20, 30]);
+    } finally { await mounted.close(); }
+});
+
+test("clipping distinguishes off-screen matching interactions from empty global matches", async () => {
+    const clipping = { temporal_view: { strategy: "composite", default: [
+        { strategy: "clipping", clipping_options: { trigger: { type: "interaction", threshold: 2 } } },
+        { strategy: "zoom_in", zoom_in_options: { modes: ["interactions"], visibility: "all-active", trigger: { auto_zoom: false } } },
+    ] } };
+    const mounted = await mount({ scalability: clipping, second: fixture("w2", [0.5, 1.5, 7]), category: fixture("w3", [1, 3, 5, 8, 10], "checkbox-group") });
+    try {
+        await mounted.publish(interactionSelection("w2", 1, 2));
+        assert.match(mounted.container.querySelector('[data-provenance-empty-selection="w1"]').textContent, /outside the current view/);
+        assert.equal(brush(mounted, "w3").dataset.provenanceSelectionState, "outside");
+        await mounted.publish(interactionSelection("w2", 2, 3));
+        assert.deepEqual(values(mounted, "w1"), [20, 30]);
+        assert.equal(brush(mounted, "w3").dataset.provenanceSelectionState, "outside");
+        await mounted.publish(interactionSelection("w2", 2, 2));
+        assert.match(mounted.container.querySelector('[data-provenance-empty-selection="w1"]').textContent, /No interactions/);
+    } finally { await mounted.close(); }
+});
+
+test("interaction focus projects onto a categorical time axis using the selected timestamps", async () => {
+    const mounted = await mount({ category: fixture("w3", [1, 6, 9], "checkbox-group", "time"), categoryProps: { mode: "time" } });
+    try {
+        await mounted.publish(interactionSelection("w2", 2, 3));
+        const selection = brush(mounted, "w3").querySelector(".selection");
+        assert.ok(Math.abs(Number(selection.getAttribute("x")) - 400 * 6 / 9) < 0.01);
+        assert.equal(selection.getAttribute("width"), "0");
+    } finally { await mounted.close(); }
+});
+
+test("selecting the entire vertical brush clears the global restriction", async () => {
+    const mounted = await mount();
+    try {
+        await mounted.publish(interactionSelection("w2", 2, 3));
+        await emit(brush(mounted, "w2").querySelector(".overlay"), "mousedown", -10, 0, 1);
+        await emit(window, "mousemove", -10, 240, 1);
+        await emit(window, "mouseup", -10, 240);
+        assert.equal(mounted.linked(), null);
+        assert.deepEqual(values(mounted, "w1"), [0, 10, 20, 30]);
+    } finally { await mounted.close(); }
+});
+
+test("same timestamp live insertions retain their actual global order", async () => {
+    const mounted = await mount({ freeze: false, first: fixture("w1", []), second: fixture("w2", []), category: null });
+    const realNow = Date.now;
+    try {
+        Date.now = () => origin + 10000;
+        await act(async () => {
+            mounted.registry().registrations.get("w2").setValue(10);
+            mounted.registry().registrations.get("w1").setValue(10);
+            mounted.registry().registrations.get("w2").setValue(20);
+            mounted.registry().registrations.get("w1").setValue(20);
+        });
+        await mounted.publish(interactionSelection("w2", 1, 2));
+        assert.deepEqual(mounted.linked().sequence.map(entry => entry.widgetId), ["w2", "w1", "w2", "w1"]);
+        assert.deepEqual(values(mounted, "w1"), [10]);
+    } finally { Date.now = realNow; await mounted.close(); }
+});

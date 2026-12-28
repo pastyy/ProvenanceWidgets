@@ -1,13 +1,15 @@
+import { resolveScalability } from "../../composite.js";
 import { clipConfig } from "./config.js";
 import { clipPeriod } from "./period.js";
 
 /** Adapter for the one-record-per-row histories of text and numeric widgets. */
 export function recordTimeView({ entries = [], scalability, width = 0, mode = "interaction" }) {
-    const config = clipConfig(scalability, { width });
     const records = entries.map(([, [record]]) => ({
         timestamp: record.time,
         kind: record.kind ?? (record.sequenceIndex === 0 ? "baseline" : "interaction"),
     }));
+    scalability = resolveScalability(scalability, records);
+    const config = clipConfig(scalability, { width });
     const period = clipPeriod({ records, config, mode });
     let count = 0;
     const positions = records.map(record => {

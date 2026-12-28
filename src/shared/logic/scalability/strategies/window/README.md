@@ -14,7 +14,8 @@ scalability: {
 }
 ```
 
-Windowing is mutually exclusive with aggregate binning, clipping, and smoothing.
+Single-strategy windowing remains exclusive. [Composite configuration](../../COMPOSITE.md)
+can combine it with aggregate clipping and/or smoothing on Sliders.
 `window_options` is ignored unless `aggregate_view.strategy` is `"window"`.
 Existing configurations using only `window_options` must add `strategy: "window"`.
 An aggregate view without a strategy defaults to `none`. SingleSlider defaults to

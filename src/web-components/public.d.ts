@@ -80,6 +80,7 @@ export type WebProvenanceInputTextElement = ProvenanceElement<
   placeholder?: string;
   disabled?: boolean;
   inputProps?: Record<string, unknown>;
+  temporalHistoryRestore?: boolean;
 };
 
 export type WebProvenanceDropdownElement = ProvenanceElement<

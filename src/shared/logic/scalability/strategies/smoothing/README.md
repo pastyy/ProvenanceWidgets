@@ -14,7 +14,9 @@ scalability={{
 
 Each distinct submitted string has one row. Repeated submissions keep their
 positions in interaction order. Baselines and samples are excluded in both
-recording modes. The history rows are read-only.
+recording modes. The adaptive tracks are read-only. In the regular (non-smoothed) InputText
+history, set `temporalHistoryRestore={true}` to allow clicking a record to restore
+its text and record the action. The default is read-only.
 
 The default `auto` mode uses the visible track width per interaction. It shows
 `scatter` at 18 px or more, `bar` from 1 px to below 18 px, and `heatmap` below
@@ -27,6 +29,10 @@ the selection to reset. The selected range determines the Auto chart.
 `temporalBrush={false}` hides the brush. Slider fitting parameters and triggers
 do not apply to InputText.
 
+[Composite rules and combinations](../../COMPOSITE.md) support smoothing on
+other compatible controls. InputText adaptive tracks use the standalone
+configuration above.
+
 ## SuperProvenance Temporal Density
 
 SuperProvenance temporal histories are categorical, not numeric signals. After
@@ -38,7 +44,8 @@ No cumulative count or fitted trend line is drawn.
 
 Configure this with temporal smoothing_options.blur_radius (percent of track
 width, default 1.2; zero leaves sharp edges). Numerical method options do not
-control these categorical temporal tracks. Aggregate smoothing is unchanged.
+control these categorical temporal tracks. SuperProvenance supports standalone aggregate smoothing for box widths, but
+ignores smoothing actions inside composite aggregate configurations.
 
 [Source layout](../../../../../README.md)
 

@@ -75,10 +75,6 @@ export const buildSuperAggregateBoxes = ({
         interactionCount: interactionCounts?.has(summary.widgetId)
             ? interactionCounts.get(summary.widgetId)
             : summary.interactionCount,
-        displayCount: displayCounts?.get(summary.widgetId) ??
-            (interactionCounts?.has(summary.widgetId)
-                ? interactionCounts.get(summary.widgetId)
-                : summary.interactionCount),
         lastInteractionTime: lastInteractionTimes?.has(summary.widgetId)
             ? lastInteractionTimes.get(summary.widgetId)
             : summary.lastInteractionTime,
@@ -93,7 +89,7 @@ export const buildSuperAggregateBoxes = ({
         width - (nonInteractedCount * emptyWidth)
     );
     const totalInteractions = summaries.reduce(
-        (sum, summary) => sum + summary.displayCount,
+        (sum, summary) => sum + (displayCounts?.get(summary.widgetId) ?? summary.interactionCount),
         0
     );
 
@@ -115,7 +111,7 @@ export const buildSuperAggregateBoxes = ({
                 color: colorMap[widgetId],
                 width: totalInteractions > 0
                     ? (
-                        summary.displayCount /
+                        (displayCounts?.get(widgetId) ?? summary.interactionCount) /
                         totalInteractions
                     ) * availableWidth
                     : 0,
@@ -278,5 +274,10 @@ export const buildSuperInteractionSequence = ({
     const width = interactions.length > 0
         ? `${100 / interactions.length}%`
         : "0%";
-    return interactions.map(interaction => ({ ...interaction, width }));
+    const ordinals = new Map();
+    return interactions.map(interaction => {
+        const focusOrdinal = (ordinals.get(interaction.widgetId) ?? 0) + 1;
+        ordinals.set(interaction.widgetId, focusOrdinal);
+        return { ...interaction, focusOrdinal, width };
+    });
 };
