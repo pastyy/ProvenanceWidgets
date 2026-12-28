@@ -49,22 +49,61 @@ test("aggregate clipping retains only the configured recent interaction count", 
     assert.equal(superProvenance.detailedData.get("alpha").length, 3);
 });
 
-test("aggregate smoothing preserves total displayed interaction mass", () => {
+for (const type of ["savgol", "gaussian", "bspline"]) {
+    test(`aggregate view ignores unsupported ${type} smoothing`, () => {
+        const superProvenance = makeSuperProvenance();
+        const baseline = resolveSuperAggregateView({ superProvenance });
+        const view = resolveSuperAggregateView({
+            superProvenance,
+            scalability: {
+                aggregate_view: {
+                    strategy: "smoothing",
+                    smoothing_options: {
+                        method: { type, options: {} },
+                        trigger: { type: "interaction", threshold: 1 },
+                    },
+                },
+            },
+        });
+
+        assert.deepEqual(view.boxes, baseline.boxes);
+        assert.equal(view.boxes.find(box => box.widgetId === "alpha").width, 228);
+        assert.equal(view.boxes.find(box => box.widgetId === "beta").width, 152);
+        assert.equal(view.boxes.find(box => box.widgetId === "idle").width, 20);
+        assert.equal("smoothed" in view, false);
+    });
+}
+
+test("aggregate composite ignores smoothing while retaining clipping", () => {
+    const superProvenance = makeSuperProvenance();
+    const clipping = {
+        strategy: "clipping",
+        clipping_options: { trigger: { type: "interaction", threshold: 3 } },
+    };
+    const baseline = resolveSuperAggregateView({
+        superProvenance,
+        scalability: { aggregate_view: clipping },
+    });
     const view = resolveSuperAggregateView({
-        superProvenance: makeSuperProvenance(),
+        superProvenance,
         scalability: {
             aggregate_view: {
-                strategy: "smoothing",
-                smoothing_options: {
-                    method: { type: "gaussian", options: { sigma: 1, truncate: 2 } },
-                    trigger: { type: "interaction", threshold: 2 },
-                },
+                strategy: "composite",
+                default: [clipping, {
+                    strategy: "smoothing",
+                    smoothing_options: {
+                        method: { type: "gaussian", options: { sigma: 1 } },
+                        trigger: { type: "interaction", threshold: 1 },
+                    },
+                }],
             },
         },
     });
 
-    assert.equal(view.smoothed, true);
-    assert.ok(Math.abs(view.boxes.reduce((total, box) => total + box.interactionCount, 0) - 5) < 1e-9);
+    assert.deepEqual(view, baseline);
+    assert.equal(view.clipping.boundary, 2);
+    assert.equal(view.boxes.find(box => box.widgetId === "alpha").interactionCount, 2);
+    assert.equal(view.boxes.find(box => box.widgetId === "beta").interactionCount, 1);
 });
 
 test("temporal clipping limits the view without changing its source sequence", () => {

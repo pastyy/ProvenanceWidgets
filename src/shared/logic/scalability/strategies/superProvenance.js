@@ -8,16 +8,6 @@ import { clipPeriod, } from "./clipping/period.js";
 import { clipNotice } from "./clipping/notice.js";
 import { smoothConfig } from "./smoothing/config.js";
 import { shouldSmooth } from "./smoothing/trigger.js";
-import { smoothSavgol } from "./smoothing/savgol.js";
-import { smoothGaussian } from "./smoothing/gaussian.js";
-import { smoothBspline } from "./smoothing/bspline.js";
-
-const smoothingMethods = {
-    savgol: smoothSavgol,
-    gaussian: smoothGaussian,
-    bspline: smoothBspline,
-};
-
 export function resolveSuperAggregateView({
     superProvenance,
     scalability,
@@ -44,54 +34,16 @@ export function resolveSuperAggregateView({
         if (time && !Number.isNaN(time.getTime())) lastInteractionTimes.set(widgetId, time);
     });
 
-    const smoothing = smoothConfig(scalability, "aggregate_view");
-    const displayCounts = new Map(interactionCounts);
-    const activeWidgetIds = widgetIds
-        .filter(widgetId => interactionCounts.get(widgetId) > 0)
-        .sort((left, right) => {
-            const leftTime = lastInteractionTimes.get(left)?.getTime();
-            const rightTime = lastInteractionTimes.get(right)?.getTime();
-            if (leftTime === undefined && rightTime === undefined) return 0;
-            if (leftTime === undefined) return -1;
-            if (rightTime === undefined) return 1;
-            return leftTime - rightTime;
-        });
-    if (smoothing.enabled && shouldSmooth(records, smoothing.trigger) && activeWidgetIds.length > 1) {
-        const samples = activeWidgetIds.map((widgetId, index) => ({
-            value: index,
-            count: interactionCounts.get(widgetId) ?? 0,
-        }));
-        const smooth = smoothingMethods[smoothing.method.type];
-        if (smooth) {
-            const smoothed = smooth(samples, smoothing.method.options);
-            const originalTotal = samples.reduce((total, sample) => total + sample.count, 0);
-            const smoothedTotal = smoothed.reduce(
-                (total, sample) => total + Math.max(0, sample.count),
-                0
-            );
-            if (originalTotal > 0 && smoothedTotal > 0) {
-                activeWidgetIds.forEach((widgetId, index) => {
-                    displayCounts.set(
-                        widgetId,
-                        Math.max(0, smoothed[index].count) * originalTotal / smoothedTotal
-                    );
-                });
-            }
-        }
-    }
-
     return {
         boxes: buildSuperAggregateBoxes({
             superProvenance,
             getColor,
             width,
             interactionCounts,
-            displayCounts,
             lastInteractionTimes,
         }),
         clipping,
         clippingNotice: clipNotice([clipping]),
-        smoothed: smoothing.enabled && shouldSmooth(records, smoothing.trigger),
     };
 }
 

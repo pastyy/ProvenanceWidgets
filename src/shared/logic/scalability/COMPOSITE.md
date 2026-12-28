@@ -100,8 +100,9 @@ all scalability strategies and stops matching; the normal base view remains.
 
 `window` remains SingleSlider/RangeSlider-only, with integer value domains.
 Smoothing still depends on widget capabilities: numeric curves for Sliders,
-blurred temporal tracks for categorical widgets and SuperProvenance, and
-aggregate count smoothing for SuperProvenance. InputText does not gain smoothing.
+blurred temporal tracks for categorical widgets and SuperProvenance.
+SuperProvenance does not support aggregate smoothing; aggregate smoothing
+actions are ignored while clipping still applies. InputText does not gain smoothing.
 Aggregate zoom is not implemented. `none`, nested composite and duplicate
 strategies are not allowed in action arrays; use `[]` to select no strategies.
 

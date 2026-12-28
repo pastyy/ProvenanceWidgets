@@ -60,7 +60,6 @@ export const buildSuperAggregateBoxes = ({
     width = 400,
     emptyWidth = 20,
     interactionCounts,
-    displayCounts,
     lastInteractionTimes,
 }) => {
     if (!superProvenance?.registeredWidgets) return [];
@@ -75,10 +74,6 @@ export const buildSuperAggregateBoxes = ({
         interactionCount: interactionCounts?.has(summary.widgetId)
             ? interactionCounts.get(summary.widgetId)
             : summary.interactionCount,
-        displayCount: displayCounts?.get(summary.widgetId) ??
-            (interactionCounts?.has(summary.widgetId)
-                ? interactionCounts.get(summary.widgetId)
-                : summary.interactionCount),
         lastInteractionTime: lastInteractionTimes?.has(summary.widgetId)
             ? lastInteractionTimes.get(summary.widgetId)
             : summary.lastInteractionTime,
@@ -93,7 +88,7 @@ export const buildSuperAggregateBoxes = ({
         width - (nonInteractedCount * emptyWidth)
     );
     const totalInteractions = summaries.reduce(
-        (sum, summary) => sum + summary.displayCount,
+        (sum, summary) => sum + summary.interactionCount,
         0
     );
 
@@ -115,7 +110,7 @@ export const buildSuperAggregateBoxes = ({
                 color: colorMap[widgetId],
                 width: totalInteractions > 0
                     ? (
-                        summary.displayCount /
+                        summary.interactionCount /
                         totalInteractions
                     ) * availableWidth
                     : 0,

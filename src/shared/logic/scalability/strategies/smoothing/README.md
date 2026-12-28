@@ -14,7 +14,9 @@ No cumulative count or fitted trend line is drawn.
 
 Configure this with temporal smoothing_options.blur_radius (percent of track
 width, default 1.2; zero leaves sharp edges). Numerical method options do not
-control these categorical temporal tracks. Aggregate smoothing is unchanged.
+control these categorical temporal tracks. SuperProvenance does not support
+aggregate smoothing; aggregate box widths use recorded interaction counts,
+after clipping when configured. Aggregate smoothing options are ignored.
 
 [Source layout](../../../../../README.md)
 
