@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { useLinkedSelection } from "../contexts/LinkedFocusContext.js";
-import { normalizeSelectionBrushRange as normRange } from "../logic/selectionTimeline.js";
+import { focusFromPercent, projectFocus } from "../logic/linkedFocus.js";
+import { getSelectionTimeDomain, normalizeSelectionBrushRange as normRange } from "../logic/selectionTimeline.js";
 import { shouldCommitSliderChange as commitSlider } from "../logic/sliderInteraction.js";
 import { selTimeView } from "../logic/scalability/index.js";
 
@@ -26,17 +27,22 @@ export default function useSelTimeScale({
     }, [elementRef]);
 
     const view = selTimeView({ scalability, mode, provenance, records, width });
-    const brushKey = `${id}:${view.resetKey}`;
-    const brushRange = selection?.key === brushKey ? selection.value : [0, 100];
+    const brushKey = mode === "time" ? JSON.stringify([id, mode, view.period.config]) : `${id}:${view.resetKey}`;
+    const timeDomain = view.timeDomain ?? getSelectionTimeDomain(records);
+    const brushRange = selection?.key === brushKey
+        ? selection.timeRange ? projectFocus({ timeRange: selection.timeRange, mode, timeDomain }) ?? [-1, -1] : selection.value
+        : [0, 100];
+    const selectRange = value => setSelection({ key: brushKey, value, timeRange: mode === "time"
+        ? focusFromPercent({ value, mode, timeDomain }) : null });
     const commit = value => {
-        setSelection({ key: brushKey, value });
+        selectRange(value);
         window.dispatchEvent(new CustomEvent("provenance-widgets", {
             detail: { id, widget, mode, interaction: "brush-end", data: { selection: value } },
         }));
     };
     const onChange = event => {
         const range = normRange(event.value);
-        setSelection({ key: brushKey, value: range });
+        selectRange(range);
         if (commitSlider(event)) commit(range);
     };
 
@@ -55,7 +61,7 @@ export default function useSelTimeScale({
             axis: view.axis,
             ticks: [],
             step: null,
-            value: brushRange,
+            value: brushRange[0] < 0 ? [0, 0] : brushRange,
             onChange,
             onSlideEnd: event => commit(normRange(event.value ?? brushRange)),
         },

@@ -2,7 +2,7 @@ import { resolveScalability, projectClippedZoomRange, isCompositeView } from "..
 import { useEffect, useRef, useState } from "react";
 import useSelTimeScale from "./selTimeScale.js";
 import { useLinkedSelection, useLinkedFocusSource } from "../contexts/LinkedFocusContext.js";
-import { categoricalFocusPoints, focusFromPercent, focusTimeExtent, selectFocusPoints } from "../logic/linkedFocus.js";
+import { categoricalFocusPoints, focusFromPercent, focusTimeExtent, projectFocus, selectFocusPoints } from "../logic/linkedFocus.js";
 import { getSelectionTimeDomain as selTimeDomain, normalizeSelectionBrushRange as normRange } from "../logic/selectionTimeline.js";
 import {
     resolveTemporalZoomIn as timeZoomConfig, isTemporalZoomToolVisible as showTimeZoom, temporalTriggerMetric as timeZoomMetric,
@@ -62,7 +62,9 @@ export default function useCatTimeScale(options) {
         points, end: selectionView.enabled ? Math.max(points.at(-1)?.position ?? 0, 1) : end,
     }));
     const range = linkedRange ?? (visible && selection?.key === key
-        ? period.boundary > 0 || selection.domain?.[0] > 0
+        ? mode === "time" && selection.timeRange
+            ? projectFocus({ timeRange: selection.timeRange, mode, timeDomain: selectionView.timeDomain ?? timeDomain }) ?? [-1, -1]
+            : period.boundary > 0 || selection.domain?.[0] > 0
             ? projectClippedZoomRange(selection.value, selection.domain, domain)
             : rebaseHistoricalZoomRange(selection.value, selection.end, end)
         : [0, 100]);
@@ -90,7 +92,11 @@ export default function useCatTimeScale(options) {
         if (reset) {
             setSelection(null);
         }
-        if (actions.shouldAutoZoom) setSelection({ key, value: autoRange(), end, domain });
+        if (actions.shouldAutoZoom && !selection?.timeRange) {
+            const value = autoRange();
+            setSelection({ key, value, end, domain, timeRange: mode === "time"
+                ? focusFromPercent({ value, mode, timeDomain: selectionView.timeDomain ?? timeDomain }) : null });
+        }
         previous.current = { key, metric, sourceCount,
             autoZoomed: actions.shouldAutoZoom || (!reset && prior.autoZoomed) };
     }, [key, metric, sourceCount]);
@@ -122,7 +128,8 @@ export default function useCatTimeScale(options) {
             domain, value: range[0] < 0 ? [0, 0] : range, linkedBand, selectionState,
             onChange: value => {
                 const normalized = normRange(value);
-                setSelection({ key, value: normalized, end, domain });
+                setSelection({ key, value: normalized, end, domain, timeRange: mode === "time"
+                    ? focusFromPercent({ value: normalized, mode, timeDomain: selectionView.timeDomain ?? timeDomain }) : null });
                 publishFocus(normalized);
             },
             onCommit: value => window.dispatchEvent(new CustomEvent("provenance-widgets", {

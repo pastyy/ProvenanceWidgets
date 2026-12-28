@@ -70,11 +70,11 @@ async function mount(initial = {}) {
         ...(id === "w3" ? configuration.categoryProps : {}), ...extra });
     const render = async extra => {
         configuration = { ...configuration, ...extra };
-        await act(async () => root.render(element(StrictMode, null, element(ProvenanceProvider, { linkedFocus: configuration.enabled },
+        await act(async () => root.render(element(StrictMode, null, element(ProvenanceProvider, { crossFilter: configuration.enabled },
             element(Probe), widget(Singleslider, "w1", configuration.first), widget(Singleslider, "w2", configuration.second),
             widget(CheckboxGroup, "w3", configuration.category), widget(InputText, "text", configuration.text),
             configuration.super && element(SuperTemper, { id: "super", interactions: configuration.super, widgetIds: ["w1", "w2", "w3"], scalability: zoom, onRestore: () => {} }),
-            configuration.isolated && element(ProvenanceProvider, { linkedFocus: true }, widget(Singleslider, "isolated", configuration.isolated))))));
+            configuration.isolated && element(ProvenanceProvider, { crossFilter: true }, widget(Singleslider, "isolated", configuration.isolated))))));
     };
     const open = async id => act(async () => window.dispatchEvent(new CustomEvent(id === "w3" ? "provenance-timeline-toggle" : "provenance-dropdown-toggle", { detail: { target: id, open: true } })));
     const publish = async input => act(async () => source.publish(input));
@@ -90,6 +90,136 @@ const values = (mounted, id) => points(mounted, id).map(point => Number(point.da
 const brush = (mounted, id) => mounted.container.querySelector('[data-provenance-temporal-brush="' + id + '"]');
 const emit = async (target, name, x, y, buttons = 0) => act(async () => target.dispatchEvent(new browserWindow.MouseEvent(name, { bubbles: true, view: browserWindow, clientX: x, clientY: y, buttons })));
 const interactionSelection = (id, first, last) => ({ mode: "interaction", records: [first, last].map(sequenceIndex => ({ widgetId: id, sequenceIndex, kind: "interaction" })) });
+
+const withSample = (provenance, time) => ({ ...provenance, data: [
+    ...provenance.data.filter(record => record.kind !== "sample"),
+    { ...provenance.data.at(-1), timestamp: stamp(time), kind: "sample", source: "time" },
+] });
+const near = (actual, expected) => assert.ok(Math.abs(Number(actual) - expected) < 0.001, actual + " != " + expected);
+
+for (const enabled of [true, false]) {
+    test("time zoom stays anchored while the trailing sample advances, crossFilter=" + enabled, async () => {
+        const first = withSample(fixture("w1", [1, 3, 5], "single-slider", "time"), 8);
+        const second = withSample(fixture("w2", [2, 4, 7], "single-slider", "time"), 8);
+        const mounted = await mount({ enabled, mode: "time", first, second, category: null });
+        try {
+            await emit(brush(mounted, "w2").querySelector(".overlay"), "mousedown", -10, 64, 1);
+            await emit(window, "mousemove", -10, 232, 1);
+            await emit(window, "mouseup", -10, 232);
+            if (enabled) assert.deepEqual(mounted.linked().timeRange, [origin + 2000, origin + 8000]);
+            for (const time of [9, 12, 16]) {
+                await mounted.render({ first: withSample(first, time), second: withSample(second, time) });
+                if (enabled) {
+                    assert.ok(mounted.linked());
+                    assert.deepEqual(mounted.linked().timeRange, [origin + 2000, origin + 8000]);
+                    assert.deepEqual(values(mounted, "w1"), [20, 30]);
+                    const target = brush(mounted, "w1").querySelector(".selection");
+                    near(target.getAttribute("y"), 8 + 2 / time * 224);
+                    near(target.getAttribute("height"), 6 / time * 224);
+                }
+                const selection = brush(mounted, "w2").querySelector(".selection");
+                near(selection.getAttribute("y"), 8 + 2 / time * 224);
+                near(selection.getAttribute("height"), 6 / time * 224);
+                assert.equal(mounted.events.filter(event => event.interaction === "brush-end").length, 1);
+                assert.equal(mounted.changes.length, 0);
+            }
+        } finally { await mounted.close(); }
+    });
+}
+
+for (const enabled of [true, false]) {
+    test("categorical time zoom keeps absolute endpoints including the old now, crossFilter=" + enabled, async () => {
+        const category = withSample(fixture("w3", [1, 3, 5], "checkbox-group", "time"), 8);
+        const first = withSample(fixture("w1", [1, 3, 5], "single-slider", "time"), 8);
+        const mounted = await mount({ enabled, mode: "time", category, first, second: null });
+        try {
+            await emit(brush(mounted, "w3").querySelector(".overlay"), "mousedown", 100, 12, 1);
+            await emit(window, "mousemove", 400, 12, 1);
+            await emit(window, "mouseup", 400, 12);
+            for (const time of [9, 12, 16]) {
+                await mounted.render({ category: withSample(category, time), first: withSample(first, time) });
+                if (enabled) {
+                    assert.ok(mounted.linked());
+                    assert.deepEqual(mounted.linked().timeRange, [origin + 2000, origin + 8000]);
+                    assert.deepEqual(values(mounted, "w1"), [20, 30]);
+                }
+                const selection = brush(mounted, "w3").querySelector(".selection");
+                near(selection.getAttribute("x"), 2 / time * 400);
+                near(selection.getAttribute("width"), 6 / time * 400);
+                assert.equal(mounted.events.filter(event => event.interaction === "brush-end").length, 1);
+            }
+        } finally { await mounted.close(); }
+    });
+}
+
+test("actual timer samples preserve both the source and linked time selections", async context => {
+    context.mock.timers.enable({ apis: ["Date", "setInterval"], now: origin + 8000 });
+    const mounted = await mount({ mode: "time", freeze: false,
+        first: withSample(fixture("w1", [1, 3, 5], "single-slider", "time"), 8),
+        second: withSample(fixture("w2", [2, 4, 7], "single-slider", "time"), 8), category: null });
+    try {
+        await emit(brush(mounted, "w2").querySelector(".overlay"), "mousedown", -10, 64, 1);
+        await emit(window, "mousemove", -10, 204, 1);
+        await emit(window, "mouseup", -10, 204);
+        for (const time of [9, 10, 11]) {
+            await act(async () => context.mock.timers.tick(1000));
+            assert.deepEqual(mounted.linked().timeRange, [origin + 2000, origin + 7000]);
+            for (const id of ["w1", "w2"]) {
+                const selection = brush(mounted, id).querySelector(".selection");
+                near(selection.getAttribute("y"), 8 + 2 / time * 224);
+                near(selection.getAttribute("height"), 5 / time * 224);
+                const records = mounted.registry().registrations.get(id).getProvenance().data;
+                assert.equal(records.at(-1).kind, "sample");
+                assert.equal(Date.parse(records.at(-1).timestamp), origin + time * 1000);
+            }
+            assert.deepEqual(values(mounted, "w1"), [20, 30]);
+            assert.equal(mounted.changes.length, 0);
+        }
+    } finally { await mounted.close(); context.mock.timers.reset(); }
+});
+
+for (const enabled of [true, false]) {
+    test("text time zoom keeps its absolute range as samples advance, crossFilter=" + enabled, async () => {
+        const text = withSample(fixture("text", [1, 4, 7], "input-text", "time"), 8);
+        const first = withSample(fixture("w1", [1, 3, 5], "single-slider", "time"), 8);
+        const mounted = await mount({ enabled, mode: "time", text, first, second: null, category: null });
+        try {
+            await emit(brush(mounted, "text").querySelector(".overlay"), "mousedown", -10, 114, 1);
+            await emit(window, "mousemove", -10, 432, 1);
+            await emit(window, "mouseup", -10, 432);
+            for (const time of [9, 12]) {
+                await mounted.render({ text: withSample(text, time), first: withSample(first, time) });
+                if (enabled) assert.deepEqual(mounted.linked().timeRange, [origin + 2000, origin + 8000]);
+                const selection = brush(mounted, "text").querySelector(".selection");
+                near(selection.getAttribute("y"), 8 + 2 / time * 424);
+                near(selection.getAttribute("height"), 6 / time * 424);
+            }
+        } finally { await mounted.close(); }
+    });
+}
+
+test("time selection survives a moving clipping boundary and remains selected when outside the view", async () => {
+    const scalability = { temporal_view: { strategy: "composite", default: [
+        { strategy: "clipping", clipping_options: { trigger: { type: "time", threshold: 6 } } },
+        { strategy: "zoom_in", zoom_in_options: { modes: ["interactions"], visibility: "all-active", trigger: { auto_zoom: false } } },
+    ] } };
+    const first = withSample(fixture("w1", [1, 3, 5], "single-slider", "time"), 8);
+    const second = withSample(fixture("w2", [2, 4, 7], "single-slider", "time"), 8);
+    const mounted = await mount({ mode: "time", scalability, first, second, category: null });
+    try {
+        await emit(brush(mounted, "w2").querySelector(".overlay"), "mousedown", -10, 8, 1);
+        await emit(window, "mousemove", -10, 120, 1);
+        await emit(window, "mouseup", -10, 120);
+        const selected = [...mounted.linked().timeRange];
+        for (const time of [9, 10, 16]) {
+            await mounted.render({ first: withSample(first, time), second: withSample(second, time) });
+            assert.deepEqual(mounted.linked().timeRange, selected);
+        }
+        assert.equal(mounted.linked().sourceId, "w2");
+        assert.match(mounted.container.querySelector('[data-provenance-empty-selection="w1"]').textContent, /outside the current view/);
+        assert.equal(mounted.events.filter(event => event.interaction === "brush-end").length, 1);
+    } finally { await mounted.close(); }
+});
 
 test("real drag updates other widget points and actual brush before mouseup, without provenance writes", async () => {
     const mounted = await mount({ isolated: fixture("isolated", [1, 3, 5]) });

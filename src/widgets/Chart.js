@@ -1022,7 +1022,7 @@ const Chart = ({
 
     const temporalHistoryKey = JSON.stringify([
         target, mode, temporalBrush, temporalZoomKey,
-        isCompositeView(scalability) ? null : clipping.resetKey,
+        mode === "time" ? clipping.config : isCompositeView(scalability) ? null : clipping.resetKey,
     ]);
     const focusEntries = sourceChartData?.isInputText
         ? sourceChartData.inputTextEntries : sourceChartData?.detailedDataEntries ?? [];
@@ -1057,7 +1057,7 @@ const Chart = ({
         const timeAdvanced = timeExtent && previousTimeExtent &&
             timeExtent[1] > previousTimeExtent[1];
         const sourceCount = focusEntries.length;
-        const historyReset = isCompositeView(scalability)
+        const historyReset = mode === "time" || isCompositeView(scalability)
             ? sourceCount < (previousHistory?.sourceCount ?? 0) : entryCount < previousEntryCount;
         const currentMetric = temporalTriggerMetric(
             triggerEntries,
@@ -1082,11 +1082,9 @@ const Chart = ({
         let nextBrushRange = configurationReset || historyReset ? null : brushRange;
         let nextBrushTimeRange = configurationReset || historyReset ? null : brushTimeRange;
 
-        if (isCompositeView(scalability) && previousHistory?.entries && !configurationReset && !historyReset) {
+        if (mode !== "time" && isCompositeView(scalability) && previousHistory?.entries && !configurationReset && !historyReset) {
             const previousEntries = previousHistory.entries;
-            const entryPosition = entry => mode === "time"
-                ? new Date(entry?.[1]?.[0]?.time).getTime()
-                : Number(entry?.[1]?.[0]?.sequenceIndex);
+            const entryPosition = entry => Number(entry?.[1]?.[0]?.sequenceIndex);
             if (nextBrushRange && entries.length && previousEntries.length) {
                 const valueAt = position => {
                     const lower = Math.max(0, Math.min(previousEntries.length - 1, Math.floor(position)));
@@ -1106,13 +1104,8 @@ const Chart = ({
                 const high = Math.min(valueAt(nextBrushRange[1]), entryPosition(entries.at(-1)));
                 nextBrushRange = high > low ? [positionAt(low), positionAt(high)] : null;
             }
-            if (nextBrushTimeRange && timeExtent) {
-                const start = Math.max(nextBrushTimeRange[0], timeExtent[0]);
-                const end = Math.min(nextBrushTimeRange[1], timeExtent[1]);
-                nextBrushTimeRange = end > start ? [start, end] : null;
-            }
         }
-        if (shouldAutoZoom) {
+        if (shouldAutoZoom && !nextBrushTimeRange) {
             const autoRange = getRecordAutoZoomRange(entries, temporalZoom.trigger);
             nextBrushRange = autoRange;
             nextBrushTimeRange = mode === "time"
@@ -1120,15 +1113,7 @@ const Chart = ({
                 : null;
         } else if (!isCompositeView(scalability) && !historyReset && (entryCount > previousEntryCount || timeAdvanced)) {
             if (
-                nextBrushTimeRange && previousTimeExtent && timeExtent &&
-                nextBrushTimeRange[1] >= previousTimeExtent[1]
-            ) {
-                const duration = nextBrushTimeRange[1] - nextBrushTimeRange[0];
-                nextBrushTimeRange = [
-                    Math.max(timeExtent[0], timeExtent[1] - duration), timeExtent[1],
-                ];
-            }
-            if (
+                mode !== "time" &&
                 Array.isArray(nextBrushRange) && nextBrushRange.length === 2 &&
                 previousEntryCount > 0 && entryCount > previousEntryCount &&
                 nextBrushRange[1] >= previousEntryCount - 1

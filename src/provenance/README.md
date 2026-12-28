@@ -8,12 +8,15 @@
 
 ## Linked temporal selection
 
-Enable `<ProvenanceProvider linkedFocus>` to synchronize actual temporal
+Enable `<ProvenanceProvider crossFilter>` to synchronize actual temporal
 selections while dragging. Interaction selections use the closed interval between
 the source's first and last selected events in the global interaction sequence of
 all widgets registered with that provider. Baselines and time samples do not count;
 SuperProvenance references the same events rather than adding duplicate events.
 Time selections share absolute timestamps. Provider boundaries isolate selections.
+Selected time endpoints remain fixed as time samples advance and axes rescale,
+including a selection whose end was the current time when it was made. Sampling
+updates neither clear the source selection nor release linked selections.
 
 Receiving widgets update their brushes and displayed history without restoring
 their current values, recording interactions, or emitting extra user brush events.

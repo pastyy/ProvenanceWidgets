@@ -74,7 +74,8 @@ export function useLinkedFocusSource(id, resetKey, records = []) {
     const { enabled, publish, clear } = useContext(LinkedFocusContext);
     const owner = useId();
     const previous = useRef(null);
-    const history = enabled ? records.map(record => JSON.stringify([focusTimestamp(record), record.kind, record.value])) : [];
+    const history = enabled ? records.filter(record => record.kind !== "sample")
+        .map(record => JSON.stringify([focusTimestamp(record), record.kind, record.value])) : [];
     useEffect(() => {
         const prior = previous.current;
         if (prior && (prior.resetKey !== resetKey || prior.history.length > history.length ||
