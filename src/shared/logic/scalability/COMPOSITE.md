@@ -127,9 +127,11 @@ trigger thresholds. `default` has the same policy as `apply`.
   enough samples for the selected algorithm.
 - Zoom's `visibility: "after-trigger"` becomes active when its branch is selected.
   `visibility: "off"` and `temporalBrush: false` remain effective.
-- `auto_zoom: true` runs once when zoom is enabled or its effective configuration
-  changes, delayed until enough data exists. The trigger threshold/type still
-  determines the trailing auto-zoom range; normal appends do not run it again.
+- `auto_zoom: true` initializes when zoom is enabled or its effective configuration
+  changes, delayed until enough data exists. In interaction mode, non-slider
+  widgets and SuperProvenance refresh the trailing threshold-sized range on new
+  interactions. Sliders and time-mode widgets retain their existing selection
+  behavior on appends; equivalent branch updates do not reinitialize auto zoom.
 
 Zoom's full domain is the retained clipping window. Clearing zoom returns to
 that window, not to hidden history. Moving clipping windows intersect existing

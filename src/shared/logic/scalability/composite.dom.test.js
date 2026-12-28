@@ -30,6 +30,9 @@ const compiled = await build({
         export { default as Rangeslider } from "./src/widgets/RangeSlider.js";
         export { default as InputText } from "./src/widgets/InputText.js";
         export { default as CheckboxGroup } from "./src/widgets/CheckboxGroup.js";
+        export { default as RadioGroup } from "./src/widgets/RadioGroup.js";
+        export { default as SingleSelectDropdown } from "./src/widgets/SingleSelectDropdown.js";
+        export { default as MultiSelectDropdown } from "./src/widgets/MultiSelectDropdown.js";
         export { default as ProvenanceProvider } from "./src/provenance/ProvenanceProvider.js";
         export { default as SuperTemper } from "./src/shared/components/SuperTemper.js";
     `, resolveDir: process.cwd(), loader: "js" },
@@ -38,7 +41,7 @@ const compiled = await build({
 });
 const componentModule = { exports: {} };
 new Function("require", "module", "exports", compiled.outputFiles[0].text)(createRequire(import.meta.url), componentModule, componentModule.exports);
-const { Singleslider, Rangeslider, InputText, CheckboxGroup, ProvenanceProvider, SuperTemper } = componentModule.exports;
+const { Singleslider, Rangeslider, InputText, CheckboxGroup, RadioGroup, SingleSelectDropdown, MultiSelectDropdown, ProvenanceProvider, SuperTemper } = componentModule.exports;
 after(() => browserWindow.close());
 
 const clipping = { strategy: "clipping", clipping_options: { trigger: { type: "interaction", threshold: 6 } } };
@@ -48,7 +51,8 @@ const windowing = { strategy: "window", window_options: { window_size: 20, windo
 const fixture = (type, mode, count = 12) => ({ schemaVersion: 2, widgetId: "widget", widgetType: type, mode,
     data: Array.from({ length: count + 1 }, (_, index) => ({
         value: type === "input-text" ? `query-${index}` : type === "range-slider" ? [index % 12 * 4, index % 12 * 4 + 20]
-            : type === "checkbox-group" ? [index % 2 ? "a" : "b"] : index % 12 * 6,
+            : ["checkbox-group", "radio-group", "dropdown", "multiselect"].includes(type)
+                ? [index % 2 ? "a" : "b"] : index % 12 * 6,
         kind: index ? "interaction" : "baseline", source: index ? "user" : "initial",
         timestamp: new Date(Date.UTC(2026, 0, 1) + index * 10000).toISOString(),
     })) });
@@ -223,3 +227,120 @@ test("auto zoom waits for enough history and respects explicit brush disabling",
         assert.equal(mounted.container.querySelector("[data-provenance-temporal-brush] .overlay"), null);
     } finally { await mounted.close(); }
 });
+
+const categoricalWidgets = [
+    ["checkbox-group", CheckboxGroup, "provenance-timeline-toggle"],
+    ["radio-group", RadioGroup, "provenance-timeline-toggle"],
+    ["dropdown", SingleSelectDropdown, "provenance-dropdown-toggle"],
+    ["multiselect", MultiSelectDropdown, "provenance-dropdown-toggle"],
+];
+
+for (const composite of [false, true]) {
+    for (const [type, Widget, eventName] of categoricalWidgets) {
+        test(`${type}: auto zoom follows the latest threshold on append (composite=${composite})`, async () => {
+            const automatic = { ...zoom, zoom_in_options: { ...zoom.zoom_in_options,
+                trigger: { threshold: 3, auto_zoom: true } } };
+            const scalability = composite ? config([clipping, automatic], "temporal_view") : { temporal_view: automatic };
+            let provenanceChanges = 0;
+            const mounted = await mount(Widget, { id: "widget", options: ["a", "b"], mode: "interaction", freeze: true,
+                provenance: fixture(type, "interaction"), scalability,
+                onProvenanceChange: () => provenanceChanges++ });
+            const assertRange = count => {
+                const selection = document.querySelector('[data-provenance-temporal-brush="widget"] .selection');
+                assert.ok(selection && selection.style.display !== "none", "auto zoom selection is visible");
+                const domainStart = composite ? count - 6 : 0;
+                const domainEnd = count + 1;
+                const start = domainStart + Number(selection.getAttribute("x")) / 400 * (domainEnd - domainStart);
+                const end = start + Number(selection.getAttribute("width")) / 400 * (domainEnd - domainStart);
+                assert.ok(Math.abs(start - (count - 2 - (composite ? 1 : 0))) < 1e-9, `range start: ${start}`);
+                assert.ok(Math.abs(end - domainEnd) < 1e-9, `range end: ${end}`);
+            };
+            try {
+                await open(eventName);
+                assertRange(12);
+                const changesBefore = provenanceChanges;
+                for (const count of [13, 17]) {
+                    await mounted.render({ provenance: fixture(type, "interaction", count) });
+                    assertRange(count);
+                }
+                await mounted.render({ scalability: composite ? config([clipping, automatic, smoothing], "temporal_view")
+                    : { temporal_view: { ...automatic } } });
+                assertRange(17);
+                assert.equal(provenanceChanges, changesBefore);
+            } finally { await mounted.close(); }
+        });
+    }
+
+    test(`InputText: auto zoom selects only the most recent interactions (composite=${composite})`, async () => {
+        const automatic = { ...zoom, zoom_in_options: { ...zoom.zoom_in_options,
+            trigger: { threshold: 3, auto_zoom: true } } };
+        const mounted = await mount(InputText, { id: "widget", mode: "interaction", freeze: true,
+            provenance: fixture("input-text", "interaction"),
+            scalability: composite ? config([clipping, automatic], "temporal_view") : { temporal_view: automatic } });
+        try {
+            await open();
+            for (const count of [12, 13, 17]) {
+                if (count !== 12) await mounted.render({ provenance: fixture("input-text", "interaction", count) });
+                const chart = mounted.container.querySelector('[data-provenance-chart-target="widget"]');
+                assert.deepEqual(chart.textContent.match(/query-\d+/g), [count - 2, count - 1, count].map(index => `query-${index}`));
+            }
+        } finally { await mounted.close(); }
+    });
+
+    test(`SuperProvenance: auto zoom keeps a trailing threshold-sized selection (composite=${composite})`, async () => {
+        const automatic = { ...zoom, zoom_in_options: { ...zoom.zoom_in_options,
+            trigger: { threshold: 3, auto_zoom: true } } };
+        const interactions = count => fixture("single-slider", "interaction", count).data.slice(1)
+            .map((record, index) => ({ widgetId: "a", time: new Date(record.timestamp), color: "#123456", index }));
+        const mounted = await mount(SuperTemper, { id: "widget", widgetIds: ["a"], interactions: interactions(12),
+            scalability: composite ? config([clipping, automatic], "temporal_view") : { temporal_view: automatic } });
+        try {
+            for (const count of [12, 13, 17]) {
+                if (count !== 12) await mounted.render({ interactions: interactions(count) });
+                const indexes = [...mounted.container.querySelectorAll("[data-provenance-super-interaction]")]
+                    .map(element => Number(element.getAttribute("data-provenance-super-interaction")));
+                const end = composite ? 6 : count;
+                assert.deepEqual(indexes, [end - 3, end - 2, end - 1]);
+            }
+        } finally { await mounted.close(); }
+    });
+}
+
+for (const [type, Widget, eventName] of [
+    ...categoricalWidgets,
+    ["input-text", InputText, "provenance-dropdown-toggle"],
+]) {
+    test(`${type}: appends do not select a range when auto zoom is disabled`, async () => {
+        const mounted = await mount(Widget, { id: "widget", options: ["a", "b"], mode: "interaction", freeze: true,
+            provenance: fixture(type, "interaction"), scalability: { temporal_view: zoom } });
+        try {
+            await open(eventName);
+            await mounted.render({ provenance: fixture(type, "interaction", 17) });
+            const selection = document.querySelector('[data-provenance-temporal-brush="widget"] .selection');
+            assert.equal(selection.style.display, "none");
+        } finally { await mounted.close(); }
+    });
+
+    test(`${type}: time-mode auto zoom preserves its original time window on append`, async () => {
+        const automatic = { ...zoom, zoom_in_options: { ...zoom.zoom_in_options,
+            trigger: { threshold: 3, auto_zoom: true } } };
+        const mounted = await mount(Widget, { id: "widget", options: ["a", "b"], mode: "time", freeze: true,
+            provenance: fixture(type, "time"), scalability: { temporal_view: automatic } });
+        const selectedTimeRange = end => {
+            if (type === "input-text") return [...document.querySelectorAll('[data-provenance-zoom-axis="interactions"] text')]
+                .map(element => Number(element.textContent.replace(/s$/, "")));
+            const selection = document.querySelector('[data-provenance-temporal-brush="widget"] .selection');
+            const start = Number(selection.getAttribute("x")) / 400 * end;
+            return [start, start + Number(selection.getAttribute("width")) / 400 * end];
+        };
+        try {
+            await open(eventName);
+            const initial = selectedTimeRange(120);
+            assert.ok(initial.length > 0);
+            await mounted.render({ provenance: fixture(type, "time", 17) });
+            const updated = selectedTimeRange(170);
+            assert.equal(updated.length, initial.length);
+            updated.forEach((value, index) => assert.ok(Math.abs(value - initial[index]) < 1e-9));
+        } finally { await mounted.close(); }
+    });
+}

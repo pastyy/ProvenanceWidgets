@@ -85,6 +85,13 @@ the full-history brush; the displayed history and selected-range axis stay fixed
 This also applies to historical selections in SuperProvenance's horizontal brush.
 Selections including the latest position keep their existing growth behavior.
 
+With `auto_zoom: true`, non-slider widgets in interaction mode and
+SuperProvenance instead recompute the most recent trigger window whenever new
+interactions arrive. Both ends advance together, retaining only the trailing
+threshold range rather than extending the selection from its initial start.
+Equivalent configuration updates alone do not reset the selection. Slider and
+time-mode selection behavior is unchanged.
+
 Manual zoom is available immediately by default. There are no threshold-sized
 compressed blocks and no automatic reset when another block is reached.
 Explicit `visibility: "after-trigger"` and `trigger.auto_zoom` use the same

@@ -1077,6 +1077,8 @@ const Chart = ({
             alreadyAutoZoomed: historyReset
                 ? false
                 : previousHistory?.autoZoomed,
+            followLatest: isTemporalInputText && mode === "interaction" &&
+                !historyReset && sourceCount > (previousHistory?.sourceCount ?? 0),
         });
 
         let nextBrushRange = configurationReset || historyReset ? null : brushRange;

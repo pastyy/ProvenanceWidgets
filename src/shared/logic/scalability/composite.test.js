@@ -176,6 +176,19 @@ test("zoom intersects moving clipped windows and resets when disjoint", () => {
     assert.deepEqual(projectClippedZoomRange([0, 100], [10, 20], [15, 25]), [0, 100]);
 });
 
+test("auto zoom follows new interactions only when explicitly requested", () => {
+    const entries = records(5).map((record, index) => [index, [{ time: record.timestamp }]]);
+    const options = { entries, trigger: { threshold: 3, auto_zoom: true },
+        previousMetric: 4, alreadyAutoZoomed: true };
+    assert.equal(timeZoomActions(options).shouldAutoZoom, false);
+    assert.equal(timeZoomActions({ ...options, followLatest: true }).shouldAutoZoom, true);
+    assert.deepEqual(timeZoomRange(entries, options.trigger), [2, 4]);
+    assert.equal(timeZoomActions({ ...options, followLatest: true, enabled: false }).shouldAutoZoom, false);
+    assert.equal(timeZoomActions({ ...options, followLatest: true,
+        trigger: { ...options.trigger, auto_zoom: false } }).shouldAutoZoom, false);
+    assert.equal(timeZoomActions({ ...options, followLatest: true, alreadyAutoZoomed: false }).shouldAutoZoom, false);
+});
+
 test("smoothing is computed before zoom; projections retain original fitted values", () => {
     const history = records(10);
     const entries = history.map((record, index) => [index, [{ ...record, time: record.timestamp, sequenceIndex: index + 1 }]]);

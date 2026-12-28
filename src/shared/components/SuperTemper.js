@@ -78,6 +78,7 @@ export default function SuperTemper({
             enabled: enabled && config.visibility !== "off",
             previousMetric: reset ? 0 : prior.metric,
             alreadyAutoZoomed: !reset && prior.autoZoomed,
+            followLatest: !reset && interactions.length > prior.sourceCount,
         });
         if (reset) setSelection(null);
         if (actions.shouldAutoZoom) {

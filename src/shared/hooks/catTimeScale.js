@@ -88,6 +88,7 @@ export default function useCatTimeScale(options) {
             entries, trigger: config.trigger, enabled: enabled && config.visibility !== "off",
             previousMetric: reset ? 0 : prior.metric,
             alreadyAutoZoomed: !reset && prior.autoZoomed,
+            followLatest: mode === "interaction" && !reset && sourceCount > prior.sourceCount,
         });
         if (reset) {
             setSelection(null);

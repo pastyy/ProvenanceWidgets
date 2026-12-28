@@ -20,14 +20,14 @@ export const timeZoomMetric = (entries, triggerType) => {
 
 const entryTime = entry => getRecordTime(entry?.[1]?.[0]);
 
-/** Shared checkbox/slider policy; renderers retain their own range algorithms. */
+/** Shared zoom policy; renderers retain their own range algorithms. */
 export const timeZoomActions = ({
     entries = [], trigger = {}, previousMetric = 0, enabled = true,
-    alreadyAutoZoomed: autoZoomed = false,
+    alreadyAutoZoomed: autoZoomed = false, followLatest = false,
 } = {}) => {
     const crossed = enabled && (trigger.on_enable === true || crossedZoom({ entries, trigger, previousMetric }));
-    const shouldAutoZoom = crossed && entries.length > 1 && !autoZoomed &&
-        trigger.auto_zoom === true;
+    const shouldAutoZoom = enabled && entries.length > 1 && trigger.auto_zoom === true &&
+        ((crossed && !autoZoomed) || (autoZoomed && followLatest));
     return { crossed, shouldAutoZoom };
 };
 
