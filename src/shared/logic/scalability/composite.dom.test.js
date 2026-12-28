@@ -14,6 +14,7 @@ Object.assign(globalThis, {
     requestAnimationFrame: browserWindow.requestAnimationFrame.bind(browserWindow),
     cancelAnimationFrame: browserWindow.cancelAnimationFrame.bind(browserWindow),
     ResizeObserver: class { observe() {} disconnect() {} },
+    IntersectionObserver: class { observe() {} disconnect() {} },
     IS_REACT_ACT_ENVIRONMENT: true,
 });
 Object.defineProperty(globalThis, "navigator", { configurable: true, value: browserWindow.navigator });
@@ -22,7 +23,7 @@ const bounds = () => ({ left: 0, right: 400, top: 0, bottom: 250, width: 400, he
 browserWindow.HTMLElement.prototype.getBoundingClientRect = bounds;
 browserWindow.SVGElement.prototype.getBoundingClientRect = bounds;
 browserWindow.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
-const { createElement, act, StrictMode } = await import("react");
+const { createElement, act, StrictMode, Fragment } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const compiled = await build({
     stdin: { contents: `
@@ -35,13 +36,14 @@ const compiled = await build({
         export { default as MultiSelectDropdown } from "./src/widgets/MultiSelectDropdown.js";
         export { default as ProvenanceProvider } from "./src/provenance/ProvenanceProvider.js";
         export { default as SuperTemper } from "./src/shared/components/SuperTemper.js";
+        export { default as SuperProvenanceWidget } from "./src/widgets/SuperProvenanceWidget.js";
     `, resolveDir: process.cwd(), loader: "js" },
     bundle: true, write: false, platform: "node", format: "cjs",
     loader: { ".js": "jsx" }, jsx: "automatic", external: ["react", "react-dom", "react-dom/client"],
 });
 const componentModule = { exports: {} };
 new Function("require", "module", "exports", compiled.outputFiles[0].text)(createRequire(import.meta.url), componentModule, componentModule.exports);
-const { Singleslider, Rangeslider, InputText, CheckboxGroup, RadioGroup, SingleSelectDropdown, MultiSelectDropdown, ProvenanceProvider, SuperTemper } = componentModule.exports;
+const { Singleslider, Rangeslider, InputText, CheckboxGroup, RadioGroup, SingleSelectDropdown, MultiSelectDropdown, ProvenanceProvider, SuperTemper, SuperProvenanceWidget } = componentModule.exports;
 after(() => browserWindow.close());
 
 const clipping = { strategy: "clipping", clipping_options: { trigger: { type: "interaction", threshold: 6 } } };
@@ -172,6 +174,52 @@ test("SuperProvenance clips and smooths the same zoomable history", async () => 
         assert.equal(mounted.container.querySelectorAll("[data-provenance-super-interaction]").length, 6);
         assert.ok(mounted.container.querySelector("[data-provenance-super-smoothing]"));
         await select(mounted.container);
+    } finally { await mounted.close(); }
+});
+
+test("SuperProvenance shows only the active view's clipping count on the footprint badge", async () => {
+    const widgets = ["widget"];
+    const Fixture = ({ scalability, value }) => createElement(Fragment, null,
+        createElement(Singleslider, { id: "widget", min: 0, max: 100, value }),
+        createElement(SuperProvenanceWidget, { id: "super", default: true, components: widgets, scalability }));
+    const mounted = await mount(Fixture, { value: 0, scalability: { aggregate_view: clipping } });
+    try {
+        const toggle = mounted.container.querySelector('[aria-label="Toggle SuperProvenance temporal view"]');
+        const badge = () => mounted.container.querySelector('[data-provenance-clipping-notice="super"]');
+        const tooltip = () => document.getElementById(badge()?.dataset.tooltipId);
+        const dispatch = async (target, type) => act(async () => {
+            target.dispatchEvent(new browserWindow.MouseEvent(type, { bubbles: true, view: browserWindow }));
+        });
+        const waitForTooltip = async predicate => {
+            for (let attempt = 0; attempt < 20 && !predicate(); attempt++) {
+                await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+            }
+            assert.ok(predicate());
+        };
+
+        assert.equal(badge(), null);
+        for (let value = 1; value <= 12; value++) await mounted.render({ value });
+        assert.equal(badge()?.getAttribute("aria-label"), "6 records hidden");
+        assert.equal(badge().parentElement, toggle.parentElement);
+        assert.equal(badge().style.right, "-5px");
+        assert.equal(badge().style.bottom, "-5px");
+        assert.equal(tooltip(), null);
+        await dispatch(badge(), "mouseover");
+        await waitForTooltip(() => tooltip()?.textContent === "6 records hidden");
+        await dispatch(badge(), "click");
+        assert.equal(mounted.container.querySelector("[data-provenance-super-temporal]"), null);
+        await dispatch(badge(), "mouseout");
+        await waitForTooltip(() => !tooltip() || tooltip().classList.contains("react-tooltip__closing"));
+
+        await dispatch(toggle, "click");
+        assert.equal(badge(), null);
+        await mounted.render({ scalability: { temporal_view: { ...clipping,
+            clipping_options: { trigger: { type: "interaction", threshold: 11 } } } } });
+        assert.equal(badge()?.getAttribute("aria-label"), "1 record hidden");
+        assert.equal(mounted.container.querySelectorAll("[data-provenance-super-interaction]").length, 11);
+        assert.doesNotMatch(mounted.container.textContent, /hide \d+ interactions?|records? hidden/);
+        await dispatch(toggle, "click");
+        assert.equal(badge(), null);
     } finally { await mounted.close(); }
 });
 

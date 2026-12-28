@@ -22,9 +22,11 @@ import {
     resolveSuperTemporalSmoothing,
     resolveSuperTemporalView,
 } from "../logic/scalability/strategies/superProvenance.js";
+import { clipBadgeText } from "../logic/scalability/strategies/clipping/notice.js";
 
 export default function SuperTemper({
     id, interactions, widgetIds, onRestore, scalability, temporalBrush = true,
+    onClippingMessageChange,
 }) {
     const sequence = useLinkedSequence();
     interactions = useMemo(() => {
@@ -37,6 +39,10 @@ export default function SuperTemper({
     scalability = resolveScalability(scalability, interactions.map(interaction => ({ ...interaction, kind: "interaction" })));
     const temporalView = resolveSuperTemporalView({ interactions, scalability, width });
     const visibleInteractions = temporalView.interactions;
+    const clippingMessage = clipBadgeText([temporalView.clipping]);
+    useEffect(() => {
+        onClippingMessageChange?.(clippingMessage);
+    }, [onClippingMessageChange, clippingMessage]);
     const { config, entries, enabled, visible } = superTimeZoom({
         interactions: visibleInteractions, scalability, temporalBrush,
     });
@@ -99,12 +105,6 @@ export default function SuperTemper({
     return (
         <div ref={measure} data-provenance-super-temporal={id}>
             {(selectionState === "empty" || selectionState === "outside") && <div role="status">{selectionState === "empty" ? "No interactions in selected range" : "Selected interactions are outside the current view"}</div>}
-            {temporalView.clippingNotice && <div
-                role="status"
-                aria-live="polite"
-                data-provenance-super-temporal-clipping={id}
-                style={{ fontSize: 12, color: "#155e75", marginBottom: 4 }}
-            >{temporalView.clippingNotice}</div>}
             {visibleInteractions.length > 0 && (
                 <div style={{ position: "relative", width: "100%", height: 40, marginBottom: 8 }}>
                     {bars.map(({ interaction, sequenceIndex, left, width }) => (

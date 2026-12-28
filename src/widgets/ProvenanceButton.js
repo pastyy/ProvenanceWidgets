@@ -1,5 +1,8 @@
 import { TEMPORAL_B64, AGGREGATE_B64, DISABLED_B64 } from "../shared/logic/footprintIcons.js";
-import { CLIPPING_BADGE_COLOR, CLIPPING_BADGE_BACKGROUND } from "../shared/logic/clippingBadgeColor.js";
+import ClippingBadge, {
+    FOOTPRINT_TOOLTIP_BACKGROUND,
+    FOOTPRINT_TOOLTIP_Z_INDEX,
+} from "../shared/components/ClippingBadge.js";
 import { NO_HIDDEN_RECORDS } from "../shared/logic/scalability/strategies/clipping/clippingNotice.js";
 import { Button } from 'primereact/button/button.esm.js';
 import { useState, useEffect } from 'react';
@@ -15,8 +18,6 @@ import {
     PROVENANCE_BUTTON_TOOLTIP_DELAY_MS,
 } from '../shared/logic/provenanceButtonState.js';
 
-const FOOTPRINT_TOOLTIP_BACKGROUND = '#495057';
-const FOOTPRINT_TOOLTIP_Z_INDEX = 4000;
 const footprintTooltipStyle = {
     zIndex: FOOTPRINT_TOOLTIP_Z_INDEX,
     width: 'max-content',
@@ -55,11 +56,9 @@ const ProvenanceButton = ({ target }) => {
         .replace(/[^a-zA-Z0-9_-]/g, "-");
     const clippingMessage = registration?.clippingMessage ?? null;
     const showClippingBadge = Boolean(clippingMessage) && clippingMessage !== NO_HIDDEN_RECORDS;
-    const hasClippedHistory = showClippingBadge && clippingMessage !== NO_HIDDEN_RECORDS;
     useEffect(() => {
         setOverClippingBadge(false);
     }, [target, showClippingBadge]);
-    const clippingTooltipId = `provenance-clipping-tooltip-${safeTarget}`;
     const viewTooltipId = `provenance-view-tooltip-${safeTarget}`;
     const viewTooltipLabel = viewTooltip
         ? [
@@ -220,81 +219,9 @@ const ProvenanceButton = ({ target }) => {
                         />
                     </div>
                     {showClippingBadge && (
-                        <button
-                            type="button"
-                            aria-label={clippingMessage}
-                            aria-expanded={clippingPopupOpen}
-                            onPointerDown={event => event.stopPropagation()}
-                            onMouseEnter={() => setOverClippingBadge(true)}
-                            onMouseLeave={() => setOverClippingBadge(false)}
-                            onClick={event => {
-                                event.stopPropagation();
-                            }}
-                            data-provenance-clipping-notice={target}
-                            data-provenance-chart-target={target}
-                            data-tooltip-id={clippingTooltipId}
-                            data-tooltip-content={clippingMessage}
-                            style={{
-                                position: 'absolute', right: -5, bottom: -5,
-                                width: 16, height: 16, padding: 0, borderRadius: '50%',
-                                color: CLIPPING_BADGE_COLOR, lineHeight: 0,
-                                background: CLIPPING_BADGE_BACKGROUND,
-                                border: '2px solid #fff',
-                                boxSizing: 'border-box', cursor: 'pointer', zIndex: 2,
-                                pointerEvents: 'auto',
-                            }}
-                        >
-                            <svg
-                                aria-hidden="true"
-                                focusable="false"
-                                viewBox="0 0 24 24"
-                                width="11"
-                                height="11"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                style={{
-                                    position: 'absolute', left: '50%', top: '50%',
-                                    transform: 'translate(-50%, -50%)', display: 'block',
-                                    pointerEvents: 'none',
-                                }}
-                            >
-                                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
-                                <circle cx="12" cy="12" r="2.5" />
-                                {hasClippedHistory && <path d="M4 3 20 21" />}
-                            </svg>
-                        </button>
+                        <ClippingBadge key={target} target={target} message={clippingMessage} onHoverChange={setOverClippingBadge} />
                     )}
                 </div>
-
-                {clippingMessage && typeof document !== 'undefined' && createPortal(
-                    <Tooltip
-                        id={clippingTooltipId}
-                        isOpen={clippingPopupOpen}
-                        hidden={!clippingPopupOpen}
-                        events={['hover']}
-                        clickable={false}
-                        place="right"
-                        positionStrategy="fixed"
-                        delayShow={0}
-                        delayHide={0}
-                        opacity={1}
-                        arrowColor={FOOTPRINT_TOOLTIP_BACKGROUND}
-                        style={{
-                            // Use the same compact metrics as the other simple React tooltips.
-                            zIndex: FOOTPRINT_TOOLTIP_Z_INDEX,
-                            backgroundColor: FOOTPRINT_TOOLTIP_BACKGROUND,
-                            color: '#fff',
-                            fontSize: '90%',
-                            fontWeight: 400,
-                            lineHeight: 'normal',
-                            pointerEvents: 'none',
-                        }}
-                    />,
-                    document.body
-                )}
 
                 {viewTooltip && typeof document !== 'undefined' &&
                     createPortal(

@@ -1,6 +1,7 @@
 import { Button } from 'primereact/button/button.esm.js';
 import { useState, useRef, useEffect, useMemo, useContext } from 'react';
 import SuperTemporalView from './SuperTemporalView.js';
+import ClippingBadge from './ClippingBadge.js';
 import useProvenance from '../../provenance/hooks/useProvenance.js';
 import useWidgetColors from '../../provenance/hooks/useWidgetColors.js';
 import useWidgetRegistry from '../../provenance/hooks/useWidgetRegistry.js';
@@ -14,9 +15,11 @@ import {
     restoreRegisteredWidgetsAtTime,
 } from '../logic/superProvenanceData.js';
 
-const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush }) => {
+const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush, aggregateClippingMessage }) => {
     const [open, setOpen] = useState(false);
     const [hasOpened, setHasOpened] = useState(false);
+    const [temporalClippingMessage, setTemporalClippingMessage] = useState(null);
+    const clippingMessage = open ? temporalClippingMessage : aggregateClippingMessage;
     const crossFilterEnabled = useCrossFilterEnabled();
     const [registeredComponents] = useProvenance()
     const [widgetColors] = useWidgetColors()
@@ -148,7 +151,7 @@ const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush }) => {
                         const width = aggregateContainer.offsetWidth;
                         setDropdownWidth(width);
 
-                        const parentContainer = buttonRef.current?.closest('div[style*="position: relative"]');
+                        const parentContainer = buttonRef.current?.closest('div[style*="display: flex"][style*="position: relative"]');
                         if (parentContainer) {
                             const aggregateRect = aggregateContainer.getBoundingClientRect();
                             const parentRect = parentContainer.getBoundingClientRect();
@@ -198,20 +201,25 @@ const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush }) => {
     return (
         <>
             <div style={{ display: "flex", alignItems: "center", gap: "5px", marginTop: "1rem" }}>
-                <Button
-                    ref={buttonRef}
-                    aria-label="Toggle SuperProvenance temporal view"
-                    onClick={() => {
-                        setHasOpened(true);
-                        setOpen(previous => !previous);
-                    }}
-                    style={{ width: "40px", height: "40px" }}
-                    text
-                    icon={() => open
-                        ? <img width={30} height={30} src={TEMPORAL_B64} />
-                        : <img width={30} height={30} src={AGGREGATE_B64} />
-                    }
-                />
+                <div style={{ position: "relative", display: "inline-flex" }}>
+                    <Button
+                        ref={buttonRef}
+                        aria-label="Toggle SuperProvenance temporal view"
+                        onClick={() => {
+                            setHasOpened(true);
+                            setOpen(previous => !previous);
+                        }}
+                        style={{ width: "40px", height: "40px" }}
+                        text
+                        icon={() => open
+                            ? <img width={30} height={30} src={TEMPORAL_B64} />
+                            : <img width={30} height={30} src={AGGREGATE_B64} />
+                        }
+                    />
+                    {clippingMessage && (
+                        <ClippingBadge key={`${id}-${open}`} target={id} message={clippingMessage} />
+                    )}
+                </div>
             </div>
             {(open || (crossFilterEnabled && hasOpened)) && <div hidden={!open}>
                 <div
@@ -238,6 +246,7 @@ const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush }) => {
                         onRestore={handleInteractionClick}
                         scalability={scalability}
                         temporalBrush={temporalBrush}
+                        onClippingMessageChange={setTemporalClippingMessage}
                     />
                 </div>
             </div>}

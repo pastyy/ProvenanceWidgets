@@ -10,8 +10,9 @@ import {
     getSuperWidgetColorMap,
 } from '../shared/logic/superProvenanceData.js';
 import { resolveSuperAggregateView } from '../shared/logic/scalability/strategies/superProvenance.js';
+import { clipBadgeText } from '../shared/logic/scalability/strategies/clipping/notice.js';
 
-const AggregateView = ({ target, scalability }) => {
+const AggregateView = ({ target, scalability, onClippingMessageChange }) => {
     const [registeredComponents] = useProvenance()
     const [, setWidgetColors] = useWidgetColors()
     const { registrations, focusWidget } = useWidgetRegistry();
@@ -54,7 +55,11 @@ const AggregateView = ({ target, scalability }) => {
                     });
 
                     setColoredBoxes(view.boxes);
-                    setClippingNotice(view.clippingNotice);
+                    if (onClippingMessageChange) {
+                        onClippingMessageChange(clipBadgeText([view.clipping]));
+                    } else {
+                        setClippingNotice(view.clippingNotice);
+                    }
                     lastWidgetCountRef.current = view.boxes.length;
                     return view.boxes.length > 0;
                 }
@@ -64,6 +69,7 @@ const AggregateView = ({ target, scalability }) => {
                 setColoredBoxes([]);
             }
             setClippingNotice(null);
+            onClippingMessageChange?.(null);
             return false;
         };
 
@@ -84,7 +90,7 @@ const AggregateView = ({ target, scalability }) => {
                 highlightedElementRef.current = null;
             }
         };
-    }, [registeredComponents, target, colorScale, scalability]);
+    }, [registeredComponents, target, colorScale, scalability, onClippingMessageChange]);
 
     const handleBoxClick = (widgetId) => {
         if (highlightedElementRef.current) {
@@ -184,7 +190,7 @@ const AggregateView = ({ target, scalability }) => {
 
     return (
         <div>
-        {clippingNotice && <div
+        {!onClippingMessageChange && clippingNotice && <div
             role="status"
             aria-live="polite"
             data-provenance-super-aggregate-clipping={target}

@@ -12,6 +12,7 @@ import { resolveTemporalBrushEnabled } from '../shared/logic/sliderTemporal.js';
 const SuperProvenance = (props) => {
     const [, setRegisteredComponents] = useProvenance()
     const { registrations } = useWidgetRegistry();
+    const [aggregateClippingMessage, setAggregateClippingMessage] = useState(null);
     const [superProvenance] = useState(() => new SuperProvenance_())
 
     useEffect(() => {
@@ -106,9 +107,14 @@ const SuperProvenance = (props) => {
                     id={props.id}
                     prov={superProvenance}
                     scalability={props.scalability}
+                    aggregateClippingMessage={aggregateClippingMessage}
                     temporalBrush={resolveTemporalBrushEnabled(props)}
                 />
-                <AggregateView target={props.id} scalability={props.scalability} />
+                <AggregateView
+                    target={props.id}
+                    scalability={props.scalability}
+                    onClippingMessageChange={setAggregateClippingMessage}
+                />
             </div>}
             {props.children}
         </div>

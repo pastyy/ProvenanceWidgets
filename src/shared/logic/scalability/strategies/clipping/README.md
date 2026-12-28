@@ -63,8 +63,8 @@ Aggregate statistics count only interactions inside the window. Selection
 state at its left edge is retained to compute deltas, without being counted
 as a new selection. Current widget values and full source history are preserved.
 
-Checkbox, radio, single-select, multi-select, text input, single-slider, and range-slider
-widgets show a white slashed eye at the footprint icon's bottom-right only when
+Checkbox, radio, single-select, multi-select, text input, single-slider, range-slider,
+and SuperWidget show a white slashed eye at the footprint icon's bottom-right only when
 records are hidden in the **displayed view**. The 16px graphite (`#343a40`) circular badge
 has a 2px white border and an 11px white eye outline.
 Aggregate clipping works independently of temporal zoom. Switching to a view
