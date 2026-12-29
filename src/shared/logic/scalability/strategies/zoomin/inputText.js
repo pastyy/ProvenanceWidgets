@@ -34,7 +34,8 @@ export const textTimeZoom = ({
     const resolvedConfig = config ?? timeZoomConfig(scalability);
     const triggerEntries = textZoomEntries(
         entries,
-        resolvedConfig.trigger.type
+        resolvedConfig.trigger.type,
+        resolvedConfig.trigger.on_enable
     );
     const enabled = resolvedConfig.enabled &&
         resolvedConfig.modes.includes("interactions") &&

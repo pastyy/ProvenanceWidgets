@@ -5,7 +5,7 @@ export function shouldSmooth(records = [], trigger = {}) {
     let last = -Infinity;
     for (const record of records) {
         if (record.kind === "interaction") count += 1;
-        if (record.timestamp == null) continue;
+        if (record.kind === "sample" || record.timestamp == null) continue;
         const time = new Date(record.timestamp).getTime();
         if (Number.isFinite(time)) {
             first = Math.min(first, time);

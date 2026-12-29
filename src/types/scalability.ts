@@ -163,12 +163,27 @@ export interface SmoothingOptions {
 
 // #region Binning
 
-export interface TemporalBinningOptions {
-  /** Single-select dropdown and radio group. Defaults to auto unless bin_width is set. */
-  auto_binning?: boolean;
-  /** Manual maximum span in interactions or seconds. Zero disables manual binning. */
+export type BinningAlgorithm =
+  | "defined_interval"
+  | "equal_interval"
+  | "geometric_interval"
+  | "quantile"
+  | "percentile";
+
+export interface BinningOptions {
+  algorithm?: BinningAlgorithm;
+  /** Positive integer, 1–100. Percentile uses fixed breaks. */
+  bin_count?: number;
+  /** Positive integer in slider units, interactions or seconds. */
+  defined_bin_interval?: number;
+  /** Legacy positive integer width for sliders and gap-based timelines. */
   bin_width?: number;
-  /** Maximum gap in CSS pixels for manual bins. Defaults to 24. */
+}
+
+export interface TemporalBinningOptions extends BinningOptions {
+  /** Gap-based grouping defaults to Auto when no algorithm or width is set. */
+  auto_binning?: boolean;
+  /** Positive integer gap in CSS pixels. Defaults to 24. */
   gap_px?: number;
   /** Reports automatic groups per option for switching to manual mode. */
   on_auto_bins?: (value: unknown, row: { starts: number[]; span: number; gap: number }) => void;
@@ -176,10 +191,7 @@ export interface TemporalBinningOptions {
   bin_starts?: number[];
 }
 
-export interface AggregateBinningOptions {
-  /** Width in slider units. Defaults to 100. Set to 0 for ungrouped bars. */
-  bin_width?: number;
-}
+export type AggregateBinningOptions = BinningOptions;
 
 // #endregion
 

@@ -1,3 +1,5 @@
+import { extent, min, max } from "d3";
+
 export const focusTimestamp = record => {
     const value = record?.timestamp ?? record?.time ?? record?.select?.time;
     if (value === null || value === undefined) return null;
@@ -9,8 +11,8 @@ export const isFocusInteraction = record => record?.kind === "interaction" ||
     (record?.kind === undefined && record?.sequenceIndex !== 0);
 
 export const focusTimeExtent = records => {
-    const timestamps = records.map(focusTimestamp).filter(time => time !== null);
-    return timestamps.length ? [Math.min(...timestamps), Math.max(...timestamps)] : null;
+    const bounds = extent(records, focusTimestamp);
+    return bounds[0] === undefined ? null : bounds;
 };
 
 export const focusFromPoints = (points, range) => {
@@ -110,6 +112,6 @@ export const selectFocusPoints = (selection, points, widgetId) => {
     const matches = points.filter(({ record, ordinal }) => focusMatches(selection, record, widgetId,
         ordinal));
     return { state: matches.length ? "selected" : "empty", points: matches,
-        range: matches.length ? [Math.min(...matches.map(point => point.position)),
-            Math.max(...matches.map(point => point.end ?? point.position))] : null };
+        range: matches.length ? [min(matches, point => point.position),
+            max(matches, point => point.end ?? point.position)] : null };
 };

@@ -2,7 +2,7 @@ import {
     DEF_AGG_METHOD,
     DEF_TIME_METHOD,
 } from "../../shared/defaults.js";
-import { strategyConfig } from "../../composite.js";
+import { isCompositeView, strategyConfig } from "../../composite.js";
 
 /** CSS pixels per record (or second for time) in the default threshold. */
 export const PX_PER_RECORD = 10;
@@ -26,6 +26,7 @@ export function clipConfig(scalability, { view = "temporal_view", width = 0 } = 
         enabled,
         // Wait for layout when an explicit threshold is not supplied.
         ready: enabled && threshold !== null,
+        ...(trigger.type === "time" && !isCompositeView(scalability, view) ? { ignoreSamples: true } : {}),
         triggerType: trigger.type === "time" ? "time" : "interaction",
         threshold,
     };

@@ -1,3 +1,5 @@
+import { extent } from "d3";
+
 const clamp = (value, min, max) =>
     Math.max(min, Math.min(max, value));
 
@@ -17,12 +19,8 @@ export const normalizeSelectionBrushRange = value => {
 };
 
 export const getSelectionTimeDomain = records => {
-    const timestamps = (records ?? [])
-        .map(record => toTimestamp(record.timestamp))
-        .filter(value => value !== null);
-    if (timestamps.length === 0) return [0, 1];
-    const min = Math.min(...timestamps);
-    const max = Math.max(...timestamps);
+    const [min, max] = extent(records ?? [], record => toTimestamp(record.timestamp));
+    if (min === undefined) return [0, 1];
     return [min, max > min ? max : min + 1];
 };
 

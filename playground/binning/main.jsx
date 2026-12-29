@@ -56,9 +56,9 @@ function App() {
                     </div>
                     <label className="setting">
                         <span>Bin width</span>
-                        <input type="range" min={0} max={20} value={binWidth}
+                        <input type="range" min={1} max={20} step={1} value={binWidth}
                             onChange={event => setBinWidth(event.target.valueAsNumber)} />
-                        <output>{binWidth === 0 ? "Exact values" : `${binWidth} units`}</output>
+                        <output>{`${binWidth} units`}</output>
                     </label>
                     <Singleslider
                         id={sliderId}
@@ -80,9 +80,9 @@ function App() {
                     </div>
                     <label className="setting">
                         <span>Bin width</span>
-                        <input type="range" min={0} max={20} value={rangeWidth}
+                        <input type="range" min={1} max={20} step={1} value={rangeWidth}
                             onChange={event => setRangeWidth(event.target.valueAsNumber)} />
-                        <output>{rangeWidth === 0 ? "Exact values" : `${rangeWidth} units`}</output>
+                        <output>{`${rangeWidth} units`}</output>
                     </label>
                     <Rangeslider
                         id={rangeId}

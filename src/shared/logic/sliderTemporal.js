@@ -1,4 +1,4 @@
-import { scaleLinear, ticks } from "d3";
+import { extent, scaleLinear, ticks } from "d3";
 
 const clamp = (value, min, max) =>
     Math.min(max, Math.max(min, value));
@@ -203,8 +203,7 @@ export const getTemporalYPositions = (
         return getTemporalYPositions(entries, "interaction", height);
     }
 
-    const minTime = Math.min(...valid);
-    const maxTime = Math.max(...valid);
+    const [minTime, maxTime] = extent(valid);
     if (minTime === maxTime) {
         return getTemporalYPositions(entries, "interaction", height);
     }

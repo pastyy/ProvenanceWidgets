@@ -5,6 +5,7 @@ import Bars from "../shared/components/Bars.js";
 import { useCheckboxGroup } from "../shared/contexts/CheckboxGroupContext.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
+import { CHECKBOX_GAP, TIMELINE_HEIGHT, TIMELINE_ROW_GAP, timelineLabelStyle } from "../shared/logic/barAppearance.js";
 import TimelineVis from "./TimelineVis.js";
 import DropdownBarLabel from "../shared/components/DropdownBarLabel.js";
 import {
@@ -254,8 +255,8 @@ const Checkbox = ({
                 ...containerStyle,
                 display: "flex",
                 alignItems: "center",
-                gap: "5px",
-                marginTop: "1rem",
+                gap: CHECKBOX_GAP,
+                marginTop: TIMELINE_ROW_GAP,
                 width: "100%",
             }}
         >
@@ -280,7 +281,7 @@ const Checkbox = ({
                     position: "relative",
                     flex: 1,
                     minWidth: 0,
-                    minHeight: "24px",
+                    minHeight: TIMELINE_HEIGHT,
                     display: "flex",
                     alignItems: "center",
                 }}
@@ -368,11 +369,7 @@ const Checkbox = ({
                     htmlFor={resolvedInputId}
                     className={labelStyleClass}
                     style={{
-                        position: "relative",
-                        zIndex: 1,
-                        display: "block",
-                        minWidth: "60px",
-                        padding: "2px 8px",
+                        ...timelineLabelStyle,
                         cursor: disabled
                             ? "not-allowed"
                             : "pointer",

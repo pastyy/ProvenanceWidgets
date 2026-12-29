@@ -200,6 +200,49 @@ for (const enabled of [true, false]) {
     });
 }
 
+test("plain input history places new terms first and keeps repeated terms in place", async () => {
+    const text = fixture("text", [1, 2, 3], "input-text");
+    text.data[3].value = text.data[1].value;
+    const mounted = await mount({ text, textProps: { scalability: { temporal_view: { strategy: "none" } } } });
+    try {
+        const rows = mounted.container.querySelectorAll('[data-provenance-chart-target="text"] [data-provenance-temporal-value]');
+        assert.deepEqual([...rows].map(row => row.dataset.provenanceTemporalValue), ["query-2", "query-1"]);
+        assert.equal(rows[1].querySelectorAll("[data-provenance-selection-track] > span").length, 2);
+    } finally { await mounted.close(); }
+});
+
+for (const mode of ["time", "interaction"]) {
+    test("plain input history shares Checkbox labels and preserves restore in " + mode, async () => {
+        const text = fixture("text", [1, 3, 7], "input-text", mode);
+        const mounted = await mount({
+            mode, text, freeze: false, first: null, second: null,
+            category: fixture("w3", [1, 3, 7], "checkbox-group", mode),
+            scalability: { temporal_view: { strategy: "none" } },
+            textProps: { temporalHistoryRestore: true },
+        });
+        try {
+            const row = mounted.container.querySelector('[data-provenance-temporal-value="query-1"]');
+            const checkbox = mounted.container.querySelector("[data-provenance-checkbox-track] label");
+            const label = row.firstElementChild;
+            const track = row.querySelector("[data-provenance-selection-track]");
+            assert.equal(label.style.padding, checkbox.style.padding);
+            assert.equal(label.firstElementChild.style.whiteSpace, "nowrap");
+            assert.equal(label.firstElementChild.style.color, checkbox.firstElementChild.style.color);
+            assert.equal(label.style.textShadow, "");
+            assert.equal(label.style.pointerEvents, "none");
+            assert.equal(row.querySelector('[aria-hidden="true"]'), null);
+            assert.equal(track.style.height, checkbox.parentElement.style.minHeight);
+            assert.equal(track.style.backgroundColor, "rgb(246, 246, 246)");
+            const mark = track.querySelector("button");
+            assert.equal(mark.style.borderTopWidth, "1px");
+            near(parseFloat(mark.style.left), mode === "time" ? 400 / 7 : 0);
+            near(parseFloat(mark.style.width), mode === "time" ? 800 / 7 : 400 / 3);
+            await act(async () => mark.click());
+            assert.equal(mounted.registry().registrations.get("text").getValue(), "query-1");
+        } finally { await mounted.close(); }
+    });
+}
+
 test("time selection survives a moving clipping boundary and remains selected when outside the view", async () => {
     const scalability = { temporal_view: { strategy: "composite", default: [
         { strategy: "clipping", clipping_options: { trigger: { type: "time", threshold: 6 } } },
@@ -310,7 +353,9 @@ test("adaptive text history remains read-only and responds to cross-filtering", 
     });
     try {
         const track = () => mounted.container.querySelector('[data-provenance-chart-target="text"][data-text-mode="bar"]');
-        assert.equal(track().querySelectorAll('[data-provenance-temporal-value]').length, 3);
+        const labels = [...track().querySelectorAll('[data-provenance-temporal-value]')];
+        assert.deepEqual(labels.map(row => row.dataset.provenanceTemporalValue), ["query-1", "query-2", "query-3"]);
+        assert.ok(labels[0].querySelector('[aria-hidden="true"]'));
         await mounted.publish([origin + 4000, origin + 7000]);
         const rows = [...track().querySelectorAll('[data-provenance-temporal-value]')];
         assert.deepEqual(rows.map(row => row.dataset.provenanceTemporalValue), ["query-2"]);

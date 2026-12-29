@@ -21,7 +21,8 @@ export default function useCatTimeScale(options) {
     const enabled = config.enabled && config.modes.includes("interactions") && temporalBrush;
     const period = selectionView.period;
     const retainedRecords = period.boundary > 0 ? records.slice(period.cutoff + 1) : records;
-    const zoomRecords = retainedRecords.filter(record => config.trigger.type === "time" || record.kind === "interaction");
+    const zoomRecords = retainedRecords.filter(record => config.trigger.type === "time"
+        ? config.trigger.on_enable || record.kind !== "sample" : record.kind === "interaction");
     const entries = zoomRecords.map((record, index) => [index, [{ time: record.timestamp }]]);
     const metric = timeZoomMetric(entries, config.trigger.type);
     const key = JSON.stringify([id, mode, temporalBrush, config]);

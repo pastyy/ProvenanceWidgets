@@ -25,7 +25,7 @@ import {
     binSliderHistory,
     binningDefaults,
     resolveRecordAggregateView,
-    resolveSliderBinWidth,
+    sliderBinConfig,
     resolveSliderAggregateSmoothing,
     withDefaultScalabilityView,
 } from "../shared/logic/scalability/index.js";
@@ -137,12 +137,13 @@ const Singleslider = (props) => {
         width: containerWidth,
         mode: provenanceMode,
     }), [serializedProvenance, strategy, strategyFactory, scalability, containerWidth, provenanceMode]);
-    const binWidth = resolveSliderBinWidth(scalability);
     const binnedAggregate = useMemo(() => {
-        if (!binWidth || max <= min) return null;
+        const binConfig = sliderBinConfig(scalability);
+        if (!binConfig || max <= min) return null;
         const interactions = serializedProvenance.data.filter(record => record.kind === "interaction");
-        return { bins: binSliderHistory(interactions, { min, max, binWidth }), total: interactions.length };
-    }, [binWidth, min, max, serializedProvenance.data]);
+        const bins = binSliderHistory(interactions, { min, max, ...binConfig });
+        return bins && { bins, total: interactions.length };
+    }, [scalability, min, max, serializedProvenance.data]);
     const smoothingSamples = useMemo(() => resolveSliderAggregateSmoothing({
         scalability,
         records: serializedProvenance.data,

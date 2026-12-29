@@ -8,23 +8,46 @@ export function withDefaultScalabilityView(scalability, view, fallback) {
 
 export const isBinning = view => view?.strategy === "binning";
 
+const positiveInteger = value => Number.isSafeInteger(value) && value >= 1;
+export const binMethods = {
+    defined_interval: "definedInterval",
+    equal_interval: "equalInterval",
+    geometric_interval: "geometricInterval",
+    quantile: "quantile",
+    percentile: "percentile",
+};
+
+export function validBinOptions(options) {
+    const { algorithm, bin_count, bin_width, defined_bin_interval, gap_px, bin_starts } = options;
+    return (algorithm === undefined || (typeof algorithm === "string" && Object.hasOwn(binMethods, algorithm))) &&
+        (bin_count === undefined || (positiveInteger(bin_count) && bin_count <= 100)) &&
+        [bin_width, defined_bin_interval, gap_px].every(value => value === undefined || positiveInteger(value)) &&
+        (bin_starts === undefined || (Array.isArray(bin_starts) && bin_starts.every(positiveInteger)));
+}
+
 export function selectionBinConfig(scalability, mode) {
     const view = scalability?.temporal_view;
-    if (!isBinning(view)) return null;
-    const { auto_binning, bin_width, gap_px = 24, on_auto_bins, bin_starts } = view.binning_options ?? {};
+    const options = view?.binning_options ?? {};
+    if (!isBinning(view) || !validBinOptions(options)) return null;
+    if (options.algorithm || options.defined_bin_interval !== undefined) {
+        return { ...options, algorithm: options.algorithm ?? "defined_interval" };
+    }
+    // Keep the existing gap-based timeline when no algorithm is requested.
+    const { auto_binning, bin_width, gap_px = 24, on_auto_bins, bin_starts } = options;
     const auto = auto_binning ?? (bin_width == null);
-    const span = bin_width ?? (mode === "time" ? 170 : 17);
-    if (!auto && !(Number.isFinite(span) && span > 0)) return null;
     return {
-        auto, span, gap: Number.isFinite(gap_px) ? Math.max(0, gap_px) : 0,
+        auto, span: bin_width ?? (mode === "time" ? 170 : 17), gap: gap_px,
         report: auto ? on_auto_bins : undefined,
         starts: !auto && bin_starts?.length ? new Set(bin_starts) : null,
     };
 }
 
-export function resolveSliderBinWidth(scalability) {
+export function sliderBinConfig(scalability) {
     const view = scalability?.aggregate_view;
-    if (!isBinning(view)) return null;
-    const width = view.binning_options?.bin_width ?? binningDefaults.singleSliderAggregate.binning_options.bin_width;
-    return Number.isFinite(width) && width >= 0 ? width : 0;
+    const options = view?.binning_options ?? {};
+    if (!isBinning(view) || !validBinOptions(options)) return null;
+    if (options.algorithm || options.defined_bin_interval !== undefined || options.bin_width !== undefined) {
+        return { options };
+    }
+    return { options: binningDefaults.singleSliderAggregate.binning_options };
 }

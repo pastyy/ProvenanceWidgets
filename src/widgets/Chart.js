@@ -868,15 +868,9 @@ const Chart = ({
             }
             
             const currentDomainMax = indexDomain ? indexDomain[1] : 0;
-            const temporalPositions = mode === "time"
-                ? sorted.map(([, record]) => record.time.getTime())
+            const [temporalMin = 0, temporalMax = 0] = mode === "time"
+                ? d3.extent(sorted, ([, record]) => record.time.getTime())
                 : [];
-            const temporalMin = temporalPositions.length > 0
-                ? Math.min(...temporalPositions)
-                : 0;
-            const temporalMax = temporalPositions.length > 0
-                ? Math.max(...temporalPositions)
-                : 0;
             const effectiveMax = Math.max(currentDomainMax, dataMaxIndex);
             const textDomain = mode === "time"
                 ? [
@@ -1041,7 +1035,7 @@ const Chart = ({
                 : [];
         const triggerEntries = isTemporalInputText
             ? inputTextZoom.triggerEntries
-            : getRecordZoomTriggerEntries(entries, temporalZoom.trigger.type);
+            : getRecordZoomTriggerEntries(entries, temporalZoom.trigger.type, temporalZoom.trigger.on_enable);
         const entryCount = isTemporalRecordChart ? entries.length : 0;
         const previousEntryCount = previousHistory?.entryCount ?? 0;
         const timeExtent = mode === "time" ? getTemporalTimeExtent(entries) : null;
@@ -1153,7 +1147,7 @@ const Chart = ({
             ? [...detailedDataEntries]
             : [...detailedDataEntries].sort((a, b) => a[0].localeCompare(b[0]));
         const zoomTriggerEntries = getRecordZoomTriggerEntries(
-            allSortedEntries, temporalZoom.trigger.type
+            allSortedEntries, temporalZoom.trigger.type, temporalZoom.trigger.on_enable
         );
         const brushEnabled = Boolean(linkedSelection) ||
             (chartData.isSingleSlider || chartData.isRangeSlider) &&

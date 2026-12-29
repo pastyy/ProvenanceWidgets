@@ -1,3 +1,5 @@
+import { binIndex, binThresholds } from "./thresholds.js";
+
 // Project the log once per widget. Samples extend the clock but never add selections.
 export function selectionHistory(records, mode, config, include = () => true) {
     if (!config) return null;
@@ -6,6 +8,8 @@ export function selectionHistory(records, mode, config, include = () => true) {
     const origin = timed ? Date.parse(records[0]?.timestamp) : 0;
     const position = (r, i) => timed ? (Date.parse(r.timestamp) - origin) / 1000 : i;
     const end = events.length ? position(records.at(-1), events.length) : 0;
+    const cuts = config.algorithm ? binThresholds(config, 0, end, () => events.map(position)) : null;
+    if (config.algorithm && !cuts && end > 0) return null;
     const rows = new Map(), gaps = [];
     let section = 0;
     events.forEach((record, i) => {
@@ -13,6 +17,7 @@ export function selectionHistory(records, mode, config, include = () => true) {
         const start = position(record, i);
         const stop = events[i + 1] ? position(events[i + 1], i + 1) : end;
         const item = { start, stop, index: i + 1, section };
+        if (cuts) item.bin = binIndex(cuts, start);
         if (value == null) {
             if (include(record, i + 1)) gaps.push(item);
             section += 1;
@@ -53,7 +58,9 @@ export function binSelectionRow({ rows, config, end }, value, width) {
         const prev = items[i - 1], next = items[i];
         const gap = next && (next.start - prev.stop) * scale;
         // Gaps of at least 16 px are unconditional Auto cuts, even in a short span.
-        if (!next || next.section !== prev.section || (config.auto
+        if (!next || next.section !== prev.section || (config.algorithm
+            ? next.bin !== prev.bin
+            : config.auto
             ? gap >= 16
             : config.starts ? config.starts.has(next.index)
             : gap > config.gap || next.stop - items[start].start > config.span)) {
@@ -75,5 +82,5 @@ export function selectionBinSnapshot(bins, scale) {
         }
         return items[0].index;
     });
-    return { starts, span, gap };
+    return { starts, span: Math.max(1, Math.ceil(span)), gap: Math.max(1, Math.ceil(gap)) };
 }

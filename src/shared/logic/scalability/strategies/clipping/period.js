@@ -10,16 +10,18 @@ export function clipPeriod({ records = [], config, mode = "interaction" }) {
     const interactions = records.filter(record => record.kind === "interaction");
     let origin = Infinity;
     let latest = -Infinity;
+    let lastChange = -Infinity;
     for (const record of records) {
         const time = timestamp(record);
         if (time !== null) {
             origin = Math.min(origin, time);
             latest = Math.max(latest, time);
+            if (!config.ignoreSamples || record.kind !== "sample") lastChange = Math.max(lastChange, time);
         }
     }
     if (!Number.isFinite(origin)) origin = latest = 0;
     const byTime = config.triggerType === "time";
-    const metric = byTime ? (latest - origin) / 1000 : interactions.length;
+    const metric = byTime ? (lastChange - origin) / 1000 : interactions.length;
     const boundary = clipBoundary({ metric, config });
     const startTime = boundary
         ? byTime ? origin + boundary * 1000 : timestamp(interactions[boundary - 1]) ?? latest

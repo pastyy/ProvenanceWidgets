@@ -132,8 +132,9 @@ selection uses the four-way move cursor. Two-dimensional selections are unchange
 InputText supports the `interactions` mode through Chart's vertical history
 brush. It honors `visibility`, interaction/time triggers, `auto_zoom`, and
 `temporalBrush`. Interaction triggers count committed searches and exclude the
-baseline and time-sampling records; time triggers use the complete recorded
-elapsed span. Text has no numeric value dimension, so `values` and
+baseline and time-sampling records. Standalone time triggers include the baseline and
+ignore idle samples, which still extend the displayed time axis.
+Text has no numeric value dimension, so `values` and
 `interactions-values` do not activate a text brush.
 Aggregate zoom-in remains unimplemented; aggregate scrolling is described in
 [Aggregate windows](../window/README.md).

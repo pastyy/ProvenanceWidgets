@@ -1,3 +1,5 @@
+import { extent, max } from "d3";
+
 const getRecordTime = record => {
     const value = record?.time ?? record?.select?.time;
     const timestamp = value instanceof Date
@@ -10,12 +12,8 @@ export const timeZoomMetric = (entries, triggerType) => {
     if (!Array.isArray(entries)) return 0;
     if (triggerType !== "time") return entries.length;
 
-    const timestamps = entries
-        .map(([, records]) => getRecordTime(records?.[0]))
-        .filter(value => value !== null);
-    if (timestamps.length < 2) return 0;
-
-    return (Math.max(...timestamps) - Math.min(...timestamps)) / 1000;
+    const [first, last] = extent(entries, entryTime);
+    return first === undefined ? 0 : (last - first) / 1000;
 };
 
 const entryTime = entry => getRecordTime(entry?.[1]?.[0]);
@@ -46,10 +44,8 @@ export const timeZoomRange = (entries = [], trigger = {}) => {
     }
 
     const timestamps = entries.map(entryTime);
-    const validTimestamps = timestamps.filter(value => value !== null);
-    if (validTimestamps.length === 0) return [0, entries.length - 1];
-
-    const latest = Math.max(...validTimestamps);
+    const latest = max(timestamps);
+    if (latest === undefined) return [0, entries.length - 1];
     const earliest = latest - (threshold * 1000);
     let start = timestamps.findIndex(value => value !== null && value >= earliest);
     if (start < 0) start = entries.length - 1;
@@ -86,10 +82,12 @@ const isEventEntry = entry => {
 /** Records used by text and slider trigger policies (distinct from displayed rows). */
 export const recZoomEntries = (
     entries = [],
-    triggerType = "interaction"
-) => triggerType === "time"
-    ? entries
-    : entries.filter(isEventEntry);
+    triggerType = "interaction",
+    includeSamples = false
+) => {
+    if (triggerType !== "time") return entries.filter(isEventEntry);
+    return includeSamples ? entries : entries.filter(entry => entry[1]?.[0]?.kind !== "sample");
+};
 
 /** Map the shared trigger window back onto the complete record row list. */
 export const recordZoomRange = (
@@ -98,7 +96,8 @@ export const recordZoomRange = (
 ) => {
     const triggerEntries = recZoomEntries(
         entries,
-        trigger.type
+        trigger.type,
+        trigger.on_enable
     );
     const triggerRange = timeZoomRange(triggerEntries, trigger);
     if (!triggerRange) return null;

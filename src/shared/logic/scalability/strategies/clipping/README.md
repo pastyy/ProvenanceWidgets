@@ -36,9 +36,9 @@ or threshold.
 - Interaction triggers count records with `kind: "interaction"`. Baseline and
   time-sampling records do not increase the count. One multi-selection change
   counts as one interaction, regardless of how many options changed.
-- `time` measures elapsed **seconds in the recorded history**, including
-  time samples. In `mode="time"`, the existing controller's sampling advances
-  that span while idle; in interaction mode it advances when history changes.
+- `time` measures elapsed **seconds from the baseline to the latest interaction**.
+  In standalone clipping, idle samples extend the visible time axis without
+  moving the cutoff. Composite keeps its original clock including samples.
   Importing old history does not count the wall-clock gap since it was recorded.
 - After the threshold is exceeded, the window advances on every interaction.
   With threshold 10, total counts 15, 16, and 17 give bounds 5–15, 6–16,

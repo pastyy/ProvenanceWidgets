@@ -3,6 +3,16 @@ import { interpolateOranges } from "d3";
 import { normalize } from "./valueMath.js";
 
 export const ROW_HORIZONTAL_PADDING = 8;
+export const CHECKBOX_GAP = 5;
+export const TIMELINE_HEIGHT = 24;
+export const TIMELINE_ROW_GAP = "1rem";
+export const timelineLabelStyle = {
+    position: "relative",
+    zIndex: 1,
+    display: "block",
+    minWidth: "60px",
+    padding: `2px ${ROW_HORIZONTAL_PADDING}px`,
+};
 export const selectionTimelineColor = relativeTime => interpolateOranges(0.3 + relativeTime * 0.7);
 
 export function selectionTimelineBarStyle(left, width, fill) {
@@ -13,7 +23,7 @@ export function selectionTimelineBarStyle(left, width, fill) {
         width,
         minWidth: width === "0%" ? "1px" : undefined,
         boxSizing: "border-box",
-        height: "24px",
+        height: TIMELINE_HEIGHT,
         background: fill ?? "transparent",
         border: fill ? `1px solid ${color(fill).darker().formatHex()}` : undefined,
         borderRadius: 0,

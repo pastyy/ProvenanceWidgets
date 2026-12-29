@@ -48,7 +48,8 @@ import { resolveTemporalBrushEnabled } from "../shared/logic/sliderTemporal.js";
 
 /**
  * Typing updates the input immediately. Pressing Enter or choosing an Aggregate
- * suggestion commits one provenance record. Temporal history is read-only.
+ * suggestion commits one provenance record. Temporal history is read-only
+ * unless temporalHistoryRestore is enabled.
  * Repeating the same search remains a valid interaction and increases its
  * Aggregate frequency.
  */
@@ -62,12 +63,15 @@ const InputText = (props) => {
     const tooltip = useProvenanceTooltip();
     const [revertedValue] = useRevertedValue(id);
     const {
+        restoreWidgetValue,
         registerWidget,
         notifyWidget,
     } = useWidgetRegistry();
     const [showSuggestions, setShowSuggestions] = useState(false);
     const [isDropdownVisible, setDropdownVisible] = useState(false);
-    const smoothing = textSmoothingConfig(props.scalability?.temporal_view);
+    const temporalView = props.scalability?.temporal_view;
+    const smoothing = textSmoothingConfig(temporalView);
+    const plainTracks = temporalView?.strategy === "none";
     const aggregateBinning = isBinning(props.scalability?.aggregate_view);
     const elementRef = useRef(null);
     const [measureContainer, { width: containerWidth }] = useElementSize();
@@ -609,14 +613,18 @@ const InputText = (props) => {
                             "0 2px 4px -1px rgba(0, 0, 0, 0.06)",
                     }}
                 >
-                    {smoothing ? isDropdownVisible && (
+                    {smoothing || plainTracks ? isDropdownVisible && (
                         <InputTextSmoothing
-                            key={String(smoothing.zoom && temporalBrush)}
+                            key={String(smoothing?.zoom && temporalBrush)}
                             id={id}
                             label={tooltipLabel}
                             records={serializedProvenance.data}
-                            mode={smoothing.mode}
-                            zoom={smoothing.zoom && temporalBrush}
+                            mode={smoothing?.mode ?? "bar"}
+                            plainTracks={plainTracks}
+                            timed={plainTracks && provenanceMode === "time"}
+                            onRestore={plainTracks && props.temporalHistoryRestore
+                                ? value => restoreWidgetValue?.(id, value, "history") : undefined}
+                            zoom={smoothing?.zoom && temporalBrush}
                         />
                     ) : (
                         <Chart

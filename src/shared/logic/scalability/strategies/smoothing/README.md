@@ -14,8 +14,10 @@ scalability={{
 
 Each distinct submitted string has one row. Repeated submissions keep their
 positions in interaction order. Baselines and samples are excluded in both
-recording modes. The adaptive tracks are read-only. In the regular (non-smoothed) InputText
-history, set `temporalHistoryRestore={true}` to allow clicking a record to restore
+recording modes. The adaptive tracks are read-only. With explicit
+`temporal_view: { strategy: "none" }`, the newest distinct term appears first.
+Repeats add marks without moving the row. The plain view uses clock positions
+in time mode and equal steps in interaction mode. Set `temporalHistoryRestore={true}` to allow clicking a record to restore
 its text and record the action. The default is read-only.
 
 The default `auto` mode uses the visible track width per interaction. It shows
@@ -186,7 +188,7 @@ bound. Negative estimates are clamped at display adaptation, just as for Savgol.
 
 - `interaction` counts recorded records whose `kind` is `interaction`, including
   repeated values. Baseline and sampled records do not count.
-- `time` measures elapsed seconds between the earliest and latest valid recorded
+- `time` measures elapsed seconds between the earliest and latest valid non-sample
   timestamps and requires at least one interaction record.
 - The defaults are 50 interactions or 3,600 recorded seconds. The curve appears
   when the metric is greater than or equal to the threshold.

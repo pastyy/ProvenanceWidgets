@@ -1,15 +1,17 @@
+import { binIndex, binThresholds } from "./thresholds.js";
+
 // The last interaction in each group supplies its recency color.
-export function binSliderHistory(interactions, { min, max, binWidth = 0 }) {
-    const width = Number.isFinite(binWidth) && binWidth > 0 ? binWidth : 0;
-    const lastBin = width ? Math.max(0, Math.ceil((max - min) / width) - 1) : 0;
+export function binSliderHistory(interactions, { min, max, binWidth, options = { defined_bin_interval: binWidth } }) {
+    const cuts = binThresholds(options, min, max, () => interactions.map(record => record.value));
+    if (!cuts) return null;
     const bins = new Map();
 
     interactions.forEach(({ value }, index) => {
         if (!Number.isFinite(value) || value < min || value > max) return;
 
-        const bin = width ? Math.min(lastBin, Math.floor((value - min) / width)) : value;
-        const lower = width ? min + bin * width : value;
-        const upper = width ? Math.min(max, min + (bin + 1) * width) : value;
+        const bin = binIndex(cuts, value);
+        const lower = cuts[bin - 1] ?? min;
+        const upper = cuts[bin] ?? max;
         const count = (bins.get(bin)?.count ?? 0) + 1;
         bins.set(bin, { lower, upper, count, latest: index, value });
     });
@@ -21,17 +23,12 @@ export function binSliderHistory(interactions, { min, max, binWidth = 0 }) {
  * Keep the last actual selection for keyboard and pointer restoration.
  * Return null to use the native range bars for disabled or oversized grids.
  */
-export function binRangeHistory(records, { min, max, binWidth }) {
-    if (!Number.isFinite(binWidth) || binWidth <= 0 || !(max > min)) return null;
-    const size = Math.ceil((max - min) / binWidth);
-    if (!Number.isFinite(size) || size > 10000) return null;
-
-    // Snap near-integer quotients so 0.3 / 0.1 lands on the correct edge.
-    const position = value => {
-        const x = (value - min) / binWidth;
-        const nearest = Math.round(x);
-        return Math.abs(nearest - x) <= Number.EPSILON * Math.max(1, Math.abs(x)) * 4 ? nearest : x;
-    };
+export function binRangeHistory(records, { min, max, binWidth, options = { defined_bin_interval: binWidth } }) {
+    // Range quantiles use the observed endpoints. Counting still uses positive overlap.
+    const cuts = binThresholds(options, min, max, () => records.flatMap(({ kind, value }) =>
+        kind === "interaction" && Array.isArray(value) && value.length === 2 &&
+        value.every(Number.isFinite) && value[0] !== value[1] ? value : []));
+    if (!cuts) return null;
     const bins = new Map();
     let index = 0;
     for (const { kind, value, timestamp } of records) {
@@ -41,11 +38,12 @@ export function binRangeHistory(records, { min, max, binWidth }) {
         const high = Math.min(max, Math.max(...value));
         if (low >= high) continue;
         index++;
-        const end = Math.min(size, Math.ceil(position(high)));
-        for (let i = Math.floor(position(low)); i < end; i++) {
+        const start = binIndex(cuts, low);
+        const end = binIndex(cuts, high, true) + 1;
+        for (let i = start; i < end; i++) {
             const bin = bins.get(i) ?? {
-                low: min + i * binWidth,
-                high: Math.min(max, min + (i + 1) * binWidth),
+                low: cuts[i - 1] ?? min,
+                high: cuts[i] ?? max,
                 count: 0,
             };
             bin.count++;

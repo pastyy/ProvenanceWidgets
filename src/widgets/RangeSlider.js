@@ -22,7 +22,7 @@ import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import Chart from "./Chart.js";
 import {
     binRangeHistory,
-    resolveSliderBinWidth,
+    sliderBinConfig,
     resolveRecordAggregateView,
     resolveSliderAggregateSmoothing,
 } from "../shared/logic/scalability/index.js";
@@ -130,10 +130,10 @@ const Rangeslider = (props) => {
         width: containerWidth,
         mode: provenanceMode,
     }), [serializedProvenance, strategy, strategyFactory, scalability, containerWidth, provenanceMode]);
-    const binWidth = resolveSliderBinWidth(scalability);
-    const binnedSegments = useMemo(() => binRangeHistory(
-        serializedProvenance.data, { min, max, binWidth }
-    ), [serializedProvenance.data, min, max, binWidth]);
+    const binnedSegments = useMemo(() => {
+        const binConfig = sliderBinConfig(scalability);
+        return binConfig && binRangeHistory(serializedProvenance.data, { min, max, ...binConfig });
+    }, [serializedProvenance.data, min, max, scalability]);
     const smoothingSamples = useMemo(() => resolveSliderAggregateSmoothing({
         scalability,
         records: serializedProvenance.data,
