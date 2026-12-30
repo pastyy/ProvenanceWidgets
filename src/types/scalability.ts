@@ -145,13 +145,9 @@ export type SmoothingMethods =
 export interface SmoothingOptions {
   /** Selection and SuperProvenance timelines use whole-track blur as a percentage of track width. Defaults to 1.2. Set to 0 to disable. */
   blur_radius?: number;
-  /** Blur on each side of a color change. Defaults to 1.2% of track width.
-   * Capped at 25% of each adjacent segment. Set to 0 to disable.
-   */
-  boundary_radius?: number;
   /** Defaults to "savgol". */
   method?: SmoothingMethods;
-  /** Both views default to 50 interactions or 3600 seconds. */
+  /** Smoothing starts after 50 interactions by default, or 3600 seconds for a time trigger. */
   trigger?: ScalabilityThresholdTrigger;
 }
 

@@ -51,3 +51,8 @@ export function sliderBinConfig(scalability) {
     }
     return { options: binningDefaults.singleSliderAggregate.binning_options };
 }
+
+export function superTemporalBinConfig(view) {
+    const options = view?.binning_options ?? {};
+    return isBinning(view) && validBinOptions(options) ? options : null;
+}

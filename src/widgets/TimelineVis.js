@@ -29,8 +29,6 @@ const TimelineBars = ({
     brushRange,
     clipping = false,
     smoothing = false,
-    smoothingBoundaryRadius,
-    smoothingWholeBar = false,
     smoothingBlurRadius,
     leftInsetPx = 0,
     tooltipId,
@@ -137,7 +135,7 @@ const TimelineBars = ({
                     position: "absolute", height: "100%",
                     left: `${-smoothingRange[0] / (smoothingRange[1] - smoothingRange[0]) * 100}%`,
                     width: `${10000 / (smoothingRange[1] - smoothingRange[0])}%`,
-                }}><SelectionTimelineSmoothing bars={smoothingBars} boundaryRadius={smoothingBoundaryRadius} wholeBar={smoothingWholeBar} blurRadius={smoothingBlurRadius} /></div>}
+                }}><SelectionTimelineSmoothing bars={smoothingBars} blurRadius={smoothingBlurRadius} /></div>}
                 {bars.map(bar => {
                     const tooltipProps = getTooltipAnchorProps(
                         tooltipId,

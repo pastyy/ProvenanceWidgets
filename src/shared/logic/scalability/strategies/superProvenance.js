@@ -1,4 +1,4 @@
-import { resolveScalability, strategyConfig, hasStrategy, isCompositeView } from "../composite.js";
+import { resolveScalability, isCompositeView } from "../composite.js";
 import {
     buildSuperAggregateBoxes,
     getSuperInteractionRecords,
@@ -6,7 +6,7 @@ import {
 import { clipConfig } from "./clipping/config.js";
 import { clipPeriod, } from "./clipping/period.js";
 import { clipNotice } from "./clipping/notice.js";
-import { smoothConfig } from "./smoothing/config.js";
+import { smoothConfig, resolveCategoricalTemporalSmoothing } from "./smoothing/config.js";
 import { shouldSmooth } from "./smoothing/trigger.js";
 import { smoothSavgol } from "./smoothing/savgol.js";
 import { smoothGaussian } from "./smoothing/gaussian.js";
@@ -119,16 +119,11 @@ export function resolveSuperTemporalSmoothing({
     widgetIds = [],
     scalability,
 }) {
-    scalability = resolveScalability(scalability, interactions.map(interaction => ({ ...interaction, kind: "interaction" })));
-    const config = smoothConfig(scalability, "temporal_view");
-    const radius = strategyConfig(scalability, "temporal_view", "smoothing")?.smoothing_options?.blur_radius;
-    const blurRadius = Number.isFinite(radius) ? Math.max(0, radius) : 1.2;
     const records = interactions.map(interaction => ({
         kind: "interaction",
         timestamp: interaction.time,
     }));
-    const active = hasStrategy(scalability, "temporal_view", "smoothing") &&
-        shouldSmooth(records, config.trigger);
+    const { active, blurRadius } = resolveCategoricalTemporalSmoothing(resolveScalability(scalability, records), records);
     const tracks = new Map(widgetIds.map(widgetId => [widgetId, []]));
     if (active) {
         interactions.forEach((interaction, index) => {

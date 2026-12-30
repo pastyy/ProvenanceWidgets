@@ -5,6 +5,7 @@ import { Tooltip } from "react-tooltip";
 import TimeZoomBrush from "./TimeZoomBrush.js";
 import ZoomedRangeAxis from "./ZoomRangeAxis.js";
 import SelectionTimelineSmoothing from "./SelectionTimelineSmoothing.js";
+import SuperTemporalBins from "./SuperTemporalBins.js";
 import useElementSize from "../hooks/useElementSize.js";
 import { useLinkedSelection, useLinkedSequence, useCrossFilterSource } from "../contexts/CrossFilterContext.js";
 import { focusFromPoints, focusRecordKey, selectFocusPoints } from "../logic/crossFilter.js";
@@ -24,6 +25,8 @@ import {
     resolveSuperTemporalView,
 } from "../logic/scalability/strategies/superProvenance.js";
 import { clipBadgeText } from "../logic/scalability/strategies/clipping/notice.js";
+import { superTemporalBinConfig } from "../logic/scalability/strategies/binning/config.js";
+import { binSuperTemporalHistory } from "../logic/scalability/strategies/binning/superTemporal.js";
 
 export default function SuperTemper({
     id, interactions, widgetIds, onRestore, scalability, temporalBrush = true,
@@ -63,6 +66,8 @@ export default function SuperTemper({
     }, [linkedSelection?.sourceId, linkedSelection?.owner]);
     const linked = selectFocusPoints(linkedSelection, visibleInteractions.map((record, index) => ({ record, position: index, end: index + 1 })), id);
     const fullLinked = selectFocusPoints(linkedSelection, interactions.map((record, index) => ({ record, position: index })), id);
+    const binning = binSuperTemporalHistory(visibleInteractions, superTemporalBinConfig(scalability?.temporal_view),
+        linked && new Set(linked.points.map(({ position }) => position)));
     const selectionState = linked ? linked.state === "empty" && fullLinked.state === "selected" ? "outside" : linked.state : null;
     const metric = timeZoomMetric(entries, config.trigger.type);
     const reset = !previous.current || previous.current.key !== key ||
@@ -74,7 +79,7 @@ export default function SuperTemper({
             : rebaseHistoricalZoomRange(selection.value, selection.end, visibleInteractions.length)
         : [0, 100];
     const zoomed = range[0] > 0 || range[1] < 100;
-    const bars = linked?.state === "empty" ? [] : superTimeBars(visibleInteractions, range);
+    const bars = binning || linked?.state === "empty" ? [] : superTimeBars(visibleInteractions, range);
 
     useEffect(() => {
         const prior = previous.current;
@@ -107,7 +112,8 @@ export default function SuperTemper({
         <div ref={measure} data-provenance-super-temporal={id}>
             {(!visible || isCompositeView(scalability)) && <SelectionNotice id={id} state={selectionState}
                 widget={enabled && !isCompositeView(scalability) ? "super-provenance" : undefined} />}
-            {visibleInteractions.length > 0 && (
+            {binning && <SuperTemporalBins bins={binning} widgetIds={widgetIds} onRestore={onRestore} />}
+            {!binning && visibleInteractions.length > 0 && (
                 <div style={{ position: "relative", width: "100%", height: 40, marginBottom: 8 }}>
                     {bars.map(({ interaction, sequenceIndex, left, width }) => (
                         <div key={sequenceIndex}
@@ -128,7 +134,7 @@ export default function SuperTemper({
                     <Tooltip id={id + "-interaction-tooltip"} opacity={1} />
                 </div>
             )}
-            {widgetIds.map((target, index) => (
+            {!binning && widgetIds.map((target, index) => (
                 <div key={target} data-provenance-super-track={target} style={{
                     position: "relative", minHeight: 32,
                     borderBottom: index < widgetIds.length - 1 ? "1px solid #eee" : "none",
@@ -145,7 +151,6 @@ export default function SuperTemper({
                             }}>
                                 <SelectionTimelineSmoothing
                                     bars={smoothing.tracks.get(target) ?? []}
-                                    wholeBar
                                     blurRadius={smoothing.blurRadius}
                                     height={32}
                                 />

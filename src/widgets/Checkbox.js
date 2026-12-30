@@ -347,7 +347,6 @@ const Checkbox = ({
                                 brushRange={checkboxGroup?.brushRange}
                                 clipping={checkboxGroup?.clipping}
                                 smoothing={checkboxGroup?.smoothing}
-                                smoothingWholeBar
                                 smoothingBlurRadius={checkboxGroup?.smoothingBlurRadius}
                                 tooltipId={tooltip}
                                 widgetId={

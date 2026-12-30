@@ -2,11 +2,29 @@ import {
     DEF_EVENT_LIMIT,
     DEF_TIME_LIMIT,
 } from "../../shared/defaults.js";
-import { strategyConfig, isCompositeView } from "../../composite.js";
+import { strategyConfig } from "../../composite.js";
+import { shouldSmooth } from "./trigger.js";
 
 const positive = (value, fallback) =>
     typeof value === "number" && Number.isFinite(value) && value > 0
         ? value : fallback;
+
+function smoothingTrigger(trigger) {
+    const type = trigger?.type === "time" ? "time" : "interaction";
+    const threshold = positive(trigger?.threshold, type === "time"
+        ? DEF_TIME_LIMIT : DEF_EVENT_LIMIT);
+    return { type, threshold: Math.max(1, Math.floor(threshold)) };
+}
+
+export function resolveCategoricalTemporalSmoothing(scalability, records) {
+    const config = strategyConfig(scalability, "temporal_view", "smoothing");
+    const options = config?.smoothing_options;
+    const radius = options?.blur_radius;
+    return {
+        active: config?.strategy === "smoothing" && shouldSmooth(records, smoothingTrigger(options?.trigger)),
+        blurRadius: Number.isFinite(radius) ? Math.max(0, radius) : 1.2,
+    };
+}
 
 /** Smoothing is opt-in per view. Unsupported methods never fall back to Savgol. */
 export function smoothConfig(scalability, view = "aggregate_view") {
@@ -14,9 +32,6 @@ export function smoothConfig(scalability, view = "aggregate_view") {
     const options = config?.smoothing_options ?? {};
     const method = options.method ?? { type: "savgol", options: {} };
     const methodOptions = method.options ?? {};
-    const type = options.trigger?.type === "time" ? "time" : "interaction";
-    const threshold = positive(options.trigger?.threshold, type === "time"
-        ? DEF_TIME_LIMIT : DEF_EVENT_LIMIT);
     const smoothMethod = method.type === "gaussian" ? {
         type: "gaussian",
         options: {
@@ -47,6 +62,6 @@ export function smoothConfig(scalability, view = "aggregate_view") {
     return {
         enabled: config?.strategy === "smoothing" && ["savgol", "gaussian", "bspline"].includes(method.type),
         method: smoothMethod,
-        trigger: { type, threshold: isCompositeView(scalability, view) ? 0 : Math.max(1, Math.floor(threshold)) },
+        trigger: smoothingTrigger(options.trigger),
     };
 }

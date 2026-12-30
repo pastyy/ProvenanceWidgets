@@ -1,4 +1,5 @@
-import { resolveScalability, hasStrategy, strategyConfig } from "../shared/logic/scalability/composite.js";
+import { resolveScalability } from "../shared/logic/scalability/composite.js";
+import { resolveCategoricalTemporalSmoothing } from "../shared/logic/scalability/strategies/smoothing/config.js";
 import useClippingBadge from "../shared/hooks/useClippingBadge.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
 import CheckboxZoomAxis from "../shared/components/CheckboxZoomAxis.js";
@@ -192,6 +193,8 @@ const RadioGroup = (props) => {
     const selectionRef = useRef(selection);
     const scalability = useMemo(() => resolveScalability(props.scalability, serializedProvenance.data),
         [props.scalability, serializedProvenance]);
+    const smoothing = useMemo(() => resolveCategoricalTemporalSmoothing(scalability, serializedProvenance.data),
+        [scalability, serializedProvenance]);
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "radio-group",
@@ -530,8 +533,8 @@ const RadioGroup = (props) => {
             brushRange: clipping.brushRange,
             clipping: clipping.enabled,
             binning: clipping.binning,
-            smoothing: hasStrategy(scalability, "temporal_view", "smoothing"),
-            smoothingBlurRadius: strategyConfig(scalability, "temporal_view", "smoothing")?.smoothing_options?.blur_radius,
+            smoothing: smoothing.active,
+            smoothingBlurRadius: smoothing.blurRadius,
             tooltipLabel,
             restoreTemporalValue,
         }),
@@ -551,7 +554,7 @@ const RadioGroup = (props) => {
             clipping.brushRange,
             clipping.enabled,
             clipping.binning,
-            scalability,
+            smoothing,
             tooltipLabel,
             restoreTemporalValue,
         ]

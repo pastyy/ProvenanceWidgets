@@ -132,7 +132,7 @@ test("invalid structures fail closed per view and warn once per configuration", 
 });
 
 const clipping = { strategy: "clipping", clipping_options: { trigger: { threshold: 3 } } };
-const smoothing = { strategy: "smoothing", smoothing_options: { trigger: { threshold: 9999 }, method: { type: "gaussian", options: { sigma: 1 } } } };
+const smoothing = { strategy: "smoothing", smoothing_options: { trigger: { threshold: 4 }, method: { type: "gaussian", options: { sigma: 1 } } } };
 test("legacy zoom visibility aliases remain valid with the new options", () => {
     for (const [visibility, expected] of [["always-shown", "all-active"], ["after-threshold", "after-trigger"], ["off", "off"]]) {
         const config = { temporal_view: { strategy: "zoom_in", zoom_in_options: { visibility } } };
@@ -156,11 +156,26 @@ for (const [view, combinations] of [
             }
             assert.equal(clipConfig(resolved, { view }).enabled, combination.includes(clipping));
             assert.equal(smoothConfig(resolved, view).enabled, combination.includes(smoothing));
-            if (combination.includes(smoothing)) assert.equal(shouldSmooth(records(1), smoothConfig(resolved, view).trigger), true);
+            if (combination.includes(smoothing)) {
+                const { trigger } = smoothConfig(resolved, view);
+                assert.equal(shouldSmooth(records(3), trigger), false);
+                assert.equal(shouldSmooth(records(4), trigger), true);
+            }
             if (view === "aggregate_view") assert.equal(aggWinConfig({ scalability: resolved, min: 0, max: 100 }).enabled, combination.includes(windowing));
         });
     }
 }
+
+test("composite smoothing uses the same default thresholds as standalone smoothing", () => {
+    for (const view of ["temporal_view", "aggregate_view"]) {
+        for (const [type, threshold] of [["interaction", 50], ["time", 3600]]) {
+            const action = { strategy: "smoothing", smoothing_options: { trigger: { type } } };
+            const resolved = resolveScalability(composite([action], view), records(5));
+            assert.deepEqual(smoothConfig(resolved, view).trigger, { type, threshold });
+            assert.deepEqual(smoothConfig({ [view]: action }, view).trigger, { type, threshold });
+        }
+    }
+});
 
 test("when overrides zoom gates without replacing its range or explicit off switch", () => {
     const resolved = resolveScalability(composite([zoom]), records(4));
@@ -201,7 +216,7 @@ test("smoothing is computed before zoom; projections retain original fitted valu
     const entries = history.map((record, index) => [index, [{ ...record, time: record.timestamp, sequenceIndex: index + 1 }]]);
     const resolved = resolveScalability(composite([clipping, zoom, smoothing]), history);
     const clipped = recordTimeView({ entries, scalability: resolved });
-    const result = timeSmoothView({ scalability: resolved, entries: clipped.entries, min: 0, max: 100 });
+    const result = timeSmoothView({ scalability: resolved, entries: clipped.entries, records: history, min: 0, max: 100 });
     assert.equal(result.active, true);
     assert.equal(result.samples.length, 3);
     const projected = projectTemporalSmoothing(result.samples, clipped.entries, clipped.entries.slice(1), null, "interaction");

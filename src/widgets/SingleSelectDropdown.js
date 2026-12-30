@@ -1,5 +1,6 @@
 import { preferBelow } from "../shared/logic/dropdownLayout.js";
-import { resolveScalability, hasStrategy, strategyConfig } from "../shared/logic/scalability/composite.js";
+import { resolveScalability } from "../shared/logic/scalability/composite.js";
+import { resolveCategoricalTemporalSmoothing } from "../shared/logic/scalability/strategies/smoothing/config.js";
 import useClippingBadge from "../shared/hooks/useClippingBadge.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
 import CheckboxZoomAxis from "../shared/components/CheckboxZoomAxis.js";
@@ -217,7 +218,6 @@ const SingleSelectItem = ({
                             brushRange={brushRange}
                             clipping={clipping}
                             smoothing={smoothing}
-                            smoothingWholeBar
                             smoothingBlurRadius={smoothingBlurRadius}
                             tooltipId={tooltip}
                             widgetId={tooltipLabel}
@@ -369,6 +369,8 @@ const SingleSelectDropdown = (props) => {
     const selectionRef = useRef(selection);
     const scalability = useMemo(() => resolveScalability(scalabilityProp, serializedProvenance.data),
         [scalabilityProp, serializedProvenance]);
+    const smoothing = useMemo(() => resolveCategoricalTemporalSmoothing(scalability, serializedProvenance.data),
+        [scalability, serializedProvenance]);
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "select",
@@ -791,8 +793,8 @@ const SingleSelectDropdown = (props) => {
                             brushRange={clipping.brushRange}
                             clipping={clipping.enabled}
                             binning={clipping.binning}
-                            smoothing={hasStrategy(scalability, "temporal_view", "smoothing")}
-                            smoothingBlurRadius={strategyConfig(scalability, "temporal_view", "smoothing")?.smoothing_options?.blur_radius}
+                            smoothing={smoothing.active}
+                            smoothingBlurRadius={smoothing.blurRadius}
                             target={id}
                             tooltipLabel={tooltipLabel}
                             visualize={visualize}

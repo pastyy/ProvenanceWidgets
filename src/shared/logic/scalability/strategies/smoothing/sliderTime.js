@@ -23,17 +23,17 @@ export const timeMethods = {
 export function timeSmoothView({
     scalability,
     entries = [],
+    records = triggerRecords(entries),
     mode = "interaction",
     range = false,
     min,
     max,
 }) {
-    scalability = resolveScalability(scalability, triggerRecords(entries));
+    scalability = resolveScalability(scalability, records);
     const config = smoothConfig(scalability, "temporal_view");
     const inactive = { active: false, method: config.method.type, samples: [] };
     if (!config.enabled) return inactive;
 
-    const records = triggerRecords(entries);
     if (!shouldSmooth(records, config.trigger)) return inactive;
 
     const series = timeSeries({ entries, mode, range });

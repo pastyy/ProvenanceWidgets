@@ -37,8 +37,6 @@ import {
 import {
     resolveScalability,
     textHistory,
-    hasStrategy,
-    strategyConfig,
     isCompositeView,
     brushSelectionToValueRange,
     getRecordZoomTriggerEntries,
@@ -52,6 +50,7 @@ import {
     resolveRecordTemporalView,
     getClippedTemporalYPositions,
     resolveSliderTemporalSmoothing,
+    resolveCategoricalTemporalSmoothing,
 } from "../shared/logic/scalability/index.js";
 import { buildInputTextTemporalEntries } from '../shared/logic/inputTextValue.js';
 import {
@@ -502,6 +501,8 @@ const Chart = ({
     const [registeredComponents] = useProvenance();
     const scalability = useMemo(() => resolveScalability(configuredScalability, provenance?.data ?? []),
         [configuredScalability, provenance]);
+    const selectionSmoothing = useMemo(() => resolveCategoricalTemporalSmoothing(scalability, provenance?.data),
+        [scalability, provenance]);
     const { restoreWidgetValue } = useWidgetRegistry();
     const tooltipId = useProvenanceTooltip();
     const [brushRange, setBrushRange] = useState(null);
@@ -1381,6 +1382,7 @@ const Chart = ({
             ? resolveSliderTemporalSmoothing({
                 scalability,
                 entries: isCompositeView(scalability) ? allSortedEntries : sortedEntries,
+                records: provenance?.data,
                 mode: chartData.mode ?? mode,
                 range: chartData.isRangeSlider,
                 min: domainMin,
@@ -2066,9 +2068,8 @@ const Chart = ({
                                       <TimelineVis
                                           records={records}
                                           maxIndex={maxIndex}
-                                          smoothing={hasStrategy(scalability, "temporal_view", "smoothing")}
-                                          smoothingWholeBar
-                                          smoothingBlurRadius={strategyConfig(scalability, "temporal_view", "smoothing")?.smoothing_options?.blur_radius}
+                                          smoothing={selectionSmoothing.active}
+                                          smoothingBlurRadius={selectionSmoothing.blurRadius}
                                           tooltipId={tooltipId}
                                           widgetId={chartData.tooltipLabel}
                                           value={label}

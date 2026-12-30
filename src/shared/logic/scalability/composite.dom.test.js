@@ -47,7 +47,7 @@ const { Singleslider, Rangeslider, InputText, CheckboxGroup, RadioGroup, SingleS
 after(() => browserWindow.close());
 
 const clipping = { strategy: "clipping", clipping_options: { trigger: { type: "interaction", threshold: 6 } } };
-const smoothing = { strategy: "smoothing", smoothing_options: { method: { type: "gaussian", options: { sigma: 1 } }, trigger: { threshold: 9999 } } };
+const smoothing = { strategy: "smoothing", smoothing_options: { method: { type: "gaussian", options: { sigma: 1 } }, trigger: { threshold: 4 } } };
 const zoom = { strategy: "zoom_in", zoom_in_options: { modes: ["interactions"], visibility: "after-trigger", trigger: { threshold: 3, auto_zoom: false } } };
 const windowing = { strategy: "window", window_options: { window_size: 20, window_start: 30 } };
 const fixture = (type, mode, count = 12) => ({ schemaVersion: 2, widgetId: "widget", widgetType: type, mode,
@@ -136,6 +136,24 @@ test("equivalent zoom branches preserve selection; disabling then re-enabling re
     } finally { await mounted.close(); }
 });
 
+test("a matched composite branch still waits for temporal and aggregate smoothing triggers", async () => {
+    const provenance = count => fixture("single-slider", "interaction", count);
+    const temporal = { strategy: "composite", rules: [{ when: { interactions: { gte: 2 } }, apply: [smoothing] }] };
+    const aggregate = config([smoothing], "aggregate_view").aggregate_view;
+    const mounted = await mount(Singleslider, { id: "widget", min: 0, max: 100, freeze: true,
+        provenance: provenance(3), scalability: { temporal_view: temporal, aggregate_view: aggregate } });
+    const temporalCurve = () => mounted.container.querySelector("[data-provenance-temporal-smoothing]");
+    const aggregateCurve = () => mounted.container.querySelector("[data-provenance-smoothing]");
+    try {
+        assert.equal(aggregateCurve(), null);
+        await open();
+        assert.equal(temporalCurve(), null);
+        await mounted.render({ provenance: provenance(4) });
+        assert.ok(temporalCurve());
+        assert.ok(aggregateCurve());
+    } finally { await mounted.close(); }
+});
+
 test("aggregate branch updates preserve user scroll until window exits", async () => {
     const mounted = await mount(Singleslider, { id: "widget", min: 0, max: 100, freeze: true,
         provenance: fixture("single-slider", "interaction"), scalability: config([clipping, windowing], "aggregate_view") });
@@ -174,6 +192,41 @@ test("SuperProvenance clips and smooths the same zoomable history", async () => 
         assert.equal(mounted.container.querySelectorAll("[data-provenance-super-interaction]").length, 6);
         assert.ok(mounted.container.querySelector("[data-provenance-super-smoothing]"));
         await select(mounted.container);
+    } finally { await mounted.close(); }
+});
+
+test("SuperProvenance bins the overview and widget rows and restores the chosen original interaction", async () => {
+    const interactions = fixture("single-slider", "interaction", 5).data.slice(1).map((record, index) =>
+        ({ widgetId: index % 2 ? "b" : "a", time: new Date(record.timestamp), color: "#123456", index }));
+    const restored = [];
+    const mounted = await mount(SuperTemper, { id: "widget", interactions, widgetIds: ["a", "b"],
+        onRestore: interaction => restored.push(interaction),
+        scalability: { temporal_view: { strategy: "binning", binning_options: { bin_width: 2 } } } });
+    const click = async button => act(async () => button.click());
+    try {
+        const root = mounted.container;
+        const bins = [...root.querySelectorAll("[data-provenance-super-bin]")];
+        const counts = marks => marks.map(mark => Number(mark.dataset.provenanceBinCount));
+        const firstTrack = [...root.querySelectorAll('[data-provenance-super-track="a"] button')];
+        assert.deepEqual(counts(bins.slice(0, 3)), [2, 2, 1]);
+        assert.deepEqual(counts(firstTrack), [1, 1, 1]);
+        assert.equal(firstTrack[1].style.left, bins[1].style.left);
+        assert.equal(firstTrack[1].style.width, bins[1].style.width);
+        assert.equal(root.querySelector("[data-provenance-super-interaction]"), null);
+
+        await click(bins[0]);
+        assert.equal(bins[0].getAttribute("aria-expanded"), "true");
+        const detail = root.querySelector("[data-provenance-super-bin-details]");
+        assert.equal(detail.querySelectorAll("li button").length, 2);
+        await click(detail.querySelectorAll("li button")[1]);
+        await click(firstTrack[2]);
+        assert.equal(restored.length, 2);
+        assert.equal(restored[0], interactions[1]);
+        assert.equal(restored[1], interactions[4]);
+
+        await mounted.render({ scalability: { temporal_view: { strategy: "none" } } });
+        assert.equal(root.querySelector("[data-provenance-super-binning]"), null);
+        assert.equal(root.querySelectorAll("[data-provenance-super-interaction]").length, interactions.length);
     } finally { await mounted.close(); }
 });
 
@@ -282,6 +335,26 @@ const categoricalWidgets = [
     ["dropdown", SingleSelectDropdown, "provenance-dropdown-toggle"],
     ["multiselect", MultiSelectDropdown, "provenance-dropdown-toggle"],
 ];
+
+for (const [widgetType, Widget, eventName] of categoricalWidgets) {
+    for (const [type, threshold] of [["interaction", 4], ["time", 40]]) {
+        test(`${widgetType}: temporal blur starts at the ${type} threshold`, async () => {
+            const provenance = count => fixture(widgetType, type, count);
+            const mounted = await mount(Widget, { id: "widget", options: ["a", "b"], mode: type, freeze: true,
+                provenance: provenance(3), scalability: { temporal_view: { strategy: "smoothing",
+                    smoothing_options: { blur_radius: 3, trigger: { type, threshold } } } } });
+            const blurOverlay = () => document.querySelector('[data-provenance-selection-smoothing="whole-bar"]');
+            try {
+                await open(eventName);
+                assert.ok(document.querySelector("[data-provenance-timeline-bar]"));
+                assert.equal(blurOverlay(), null);
+                await mounted.render({ provenance: provenance(4) });
+                assert.equal(blurOverlay()?.querySelector("feGaussianBlur").getAttribute("stdDeviation"), "3 0");
+                assert.ok(document.querySelector("[data-provenance-timeline-bar]"));
+            } finally { await mounted.close(); }
+        });
+    }
+}
 
 for (const composite of [false, true]) {
     for (const [type, Widget, eventName] of categoricalWidgets) {

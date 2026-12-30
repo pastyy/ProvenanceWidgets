@@ -39,6 +39,20 @@ The default is 17 interactions or 170 seconds. The default maximum gap is
 24 CSS pixels. Providing a width
 selects manual mode unless `auto_binning` is explicitly true.
 
+## SuperProvenance temporal binning
+
+Set `temporal_view: { strategy: "binning" }` on `SuperProvenanceWidget`.
+The overview and all widget rows share bin boundaries along the merged
+interaction sequence, not elapsed time. Each mark shows the count for its
+row, and the overview shows the widget composition by color. A bin with one
+record restores immediately; a bin with multiple records opens a list so you
+can restore an exact interaction. A linked selection filters the counts and
+records without moving the bin boundaries.
+
+Use any of the algorithms above. The default is a fixed width of 5
+interactions; `defined_bin_interval` (or legacy `bin_width`) sets the width.
+The gap-based selection options do not apply to this shared axis.
+
 ## Aggregate binning
 
 ```js

@@ -118,14 +118,15 @@ restore targets stay intact. Zooming and scrolling do not record new history.
 
 ## Triggers and view state
 
-A selected branch enables its strategies without waiting for their internal
-trigger thresholds. `default` has the same policy as `apply`.
+A selected branch makes its strategies eligible. Smoothing still checks its
+own trigger. `default` has the same policy as `apply`.
 
 - Clipping's `trigger.type` and `threshold` still specify the retained history
   window. Activating a last-50-events window at event 20 hides nothing yet.
   Missing clipping thresholds still wait for measured widget width.
-- Smoothing ignores its activation threshold but still needs valid data and
-  enough samples for the selected algorithm.
+- Smoothing honors its activation threshold in both `apply` and `default`.
+  Defaults are 50 interactions, or 3,600 seconds for a time trigger. Numerical
+  smoothing still needs valid data and enough samples for the selected method.
 - Zoom's `visibility: "after-trigger"` becomes active when its branch is selected.
   `visibility: "off"` and `temporalBrush: false` remain effective.
 - `auto_zoom: true` initializes when zoom is enabled or its effective configuration

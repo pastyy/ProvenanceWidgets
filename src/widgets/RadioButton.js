@@ -252,7 +252,6 @@ const Radiobutton = ({
                                 brushRange={radioGroup?.brushRange}
                                 clipping={radioGroup?.clipping}
                                 smoothing={radioGroup?.smoothing}
-                                smoothingWholeBar
                                 smoothingBlurRadius={radioGroup?.smoothingBlurRadius}
                                 tooltipId={tooltip}
                                 widgetId={
