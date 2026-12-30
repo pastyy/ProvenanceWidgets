@@ -204,6 +204,7 @@ const CheckboxGroup = (props) => {
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "checkbox-group",
+        showTimeline,
         scalability,
         mode: provenanceMode,
         provenance: strategy,
@@ -469,7 +470,7 @@ const CheckboxGroup = (props) => {
 
     const restoreTemporalAtContext = useCallback(
         context => {
-            const keys = getCheckboxKeysAtTimelinePoint({
+            const keys = context?.selection ?? getCheckboxKeysAtTimelinePoint({
                 provenance: clipping.temporalProvenance,
                 point:
                     provenanceMode === "interaction" &&
@@ -567,6 +568,7 @@ const CheckboxGroup = (props) => {
             timeDomain: clipping.timeDomain ?? timeDomain,
             brushRange: clipping.brushRange,
             clipping: clipping.enabled,
+            binning: clipping.binning,
             smoothing: hasStrategy(scalability, "temporal_view", "smoothing"),
             smoothingBlurRadius: strategyConfig(scalability, "temporal_view", "smoothing")?.smoothing_options?.blur_radius,
             tooltipLabel,
@@ -587,6 +589,7 @@ const CheckboxGroup = (props) => {
             timeDomain,
             clipping.brushRange,
             clipping.enabled,
+            clipping.binning,
             scalability,
             tooltipLabel,
             restoreTemporalAtContext,

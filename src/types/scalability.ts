@@ -76,8 +76,6 @@ export type TemporalZoomVisibility =
   | "after-threshold";
 
 export interface TemporalZoomInOptions {
-  /** Opt into the interaction brush alongside InputText smoothing. Defaults to false. */
-  enabled?: boolean;
   /** Defaults to all supported modes. */
   modes?: TemporalZoomMode[];
   /** Defaults to "all-active". The legacy names "always-shown" and "after-threshold" are also accepted. */
@@ -145,8 +143,6 @@ export type SmoothingMethods =
 
 /** The slider axis uses values in aggregate views and records or seconds in temporal views. */
 export interface SmoothingOptions {
-  /** InputText temporal history. Auto uses the visible pixels per interaction. */
-  text_mode?: "auto" | "scatter" | "bar" | "heatmap";
   /** Selection and SuperProvenance timelines use whole-track blur as a percentage of track width. Defaults to 1.2. Set to 0 to disable. */
   blur_radius?: number;
   /** Blur on each side of a color change. Defaults to 1.2% of track width.

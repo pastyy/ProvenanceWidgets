@@ -6,33 +6,26 @@
 scalability={{
   temporal_view: {
     strategy: "smoothing",
-    smoothing_options: { text_mode: "auto" },
-    zoom_in_options: { enabled: true },
+    smoothing_options: {
+      method: { type: "gaussian", options: { sigma: 2, truncate: 3 } },
+      trigger: { type: "interaction", threshold: 50 },
+    },
   },
 }}
 ```
 
-Each distinct submitted string has one row. Repeated submissions keep their
-positions in interaction order. Baselines and samples are excluded in both
-recording modes. The adaptive tracks are read-only. With explicit
-`temporal_view: { strategy: "none" }`, the newest distinct term appears first.
-Repeats add marks without moving the row. The plain view uses clock positions
-in time mode and equal steps in interaction mode. Set `temporalHistoryRestore={true}` to allow clicking a record to restore
-its text and record the action. The default is read-only.
+Each distinct text value has one row, ordered as in None. Every submission
+keeps its own dot, from pale orange for older inputs to dark orange for newer
+ones. Baselines and samples do not add dots.
 
-The default `auto` mode uses the visible track width per interaction. It shows
-`scatter` at 18 px or more, `bar` from 1 px to below 18 px, and `heatmap` below
-1 px. Set `text_mode` to any of these three names to pin the chart. Darker
-orange indicates later interactions in scatter and bar charts. Heatmap cells
-show the share of submissions in each bin, reaching the darkest color at 75%.
-
-The optional horizontal brush defaults to off. Drag to zoom and click outside
-the selection to reset. The selected range determines the Auto chart.
-`temporalBrush={false}` hides the brush. Slider fitting parameters and triggers
-do not apply to InputText.
+Before the trigger, the line connects the original dots. After the trigger,
+the selected Savitzky–Golay, Gaussian or B-spline method fits the row positions
+using the same method options as slider timelines. Time mode uses elapsed
+seconds. Smoothing is display-only. Use the separate `zoom_in` strategy for
+an interactive brush.
 
 [Composite rules and combinations](../../COMPOSITE.md) support smoothing on
-other compatible controls. InputText adaptive tracks use the standalone
+other compatible controls. InputText trajectories use the standalone
 configuration above.
 
 ## SuperProvenance Temporal Density

@@ -22,7 +22,10 @@ export default function CheckZoomAxis({ id, elementRef, domain, mode, panel = fa
             const footerBounds = footer.getBoundingClientRect();
             const left = bounds.left - footerBounds.left;
             const scrollContainer = track.closest(".p-dropdown-items-wrapper, .p-multiselect-items-wrapper");
-            const visibleTop = Math.max(bounds.top, scrollContainer?.getBoundingClientRect().top ?? bounds.top);
+            // Text rows can be ordered newest-first independently of their DOM order.
+            const textList = track.closest("[data-text-mode]");
+            const visibleTop = textList?.getBoundingClientRect().top ??
+                Math.max(bounds.top, scrollContainer?.getBoundingClientRect().top ?? bounds.top);
             const guideHeight = Math.max(0, footerBounds.top - visibleTop);
             setLayout(previous => previous.left === left && previous.width === bounds.width && previous.guideHeight === guideHeight
                 ? previous : { left, width: bounds.width, guideHeight });

@@ -43,7 +43,7 @@ scalability/
 | Directory | Public configuration value | Behavior |
 | --- | --- | --- |
 | No strategy module | `none` | Keep the unmodified view |
-| [binning](strategies/binning/README.md) | `binning` | Group slider values, ranges, text submissions or single-selection intervals |
+| [binning](strategies/binning/README.md) | `binning` | Group slider values, ranges, text submissions or selection intervals |
 | [clipping](strategies/clipping/README.md) | `clipping` | Limit displayed history while preserving source records |
 | [smoothing](strategies/smoothing/README.md) | `smoothing` | Replace dense slider marks with display-only curves |
 | [zoomin](strategies/zoomin/README.md) | `zoom_in` | Select an interaction, value, or two-dimensional region |

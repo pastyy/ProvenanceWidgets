@@ -1,3 +1,4 @@
+import { preferBelow } from "../shared/logic/dropdownLayout.js";
 import { resolveScalability, hasStrategy, strategyConfig } from "../shared/logic/scalability/composite.js";
 import useClippingBadge from "../shared/hooks/useClippingBadge.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
@@ -59,6 +60,7 @@ const SingleSelectItem = ({
     hasProvenance,
     mode,
     showTimeline,
+    temporalRows,
     timeDomain,
     brushRange,
     clipping,
@@ -147,7 +149,7 @@ const SingleSelectItem = ({
             style={{
                 ...aggregateTooltipProps.style,
                 position: "relative",
-                height: "24px",
+                height: temporalRows ? "32px" : "24px",
                 display: "flex",
                 alignItems: "center",
                 padding: "0 8px",
@@ -680,6 +682,8 @@ const SingleSelectDropdown = (props) => {
     const originalFooterTemplate =
         dropdownProps.panelFooterTemplate ??
         primeProps.panelFooterTemplate;
+    const temporalRows = showTimeline && scalabilityProp?.temporal_view?.strategy !== "composite";
+    const clippedMenu = !showTimeline && scalabilityProp?.aggregate_view?.strategy === "clipping";
     const safePanelClass =
         `provenance-dropdown-panel-${String(id)
             .replace(/[^a-zA-Z0-9_-]/g, "-")}`;
@@ -687,6 +691,7 @@ const SingleSelectDropdown = (props) => {
         primeProps.panelClassName,
         dropdownProps.panelClassName,
         safePanelClass,
+        clippedMenu && "pw-clipped-menu",
     ].filter(Boolean).join(" ");
     const primeValue = getPrimeSingleSelectValue(
         selection,
@@ -710,12 +715,12 @@ const SingleSelectDropdown = (props) => {
             }}
         >
             <style>{`
-                .${safePanelClass} .p-dropdown-items {
+                ${temporalRows ? "" : `.${safePanelClass} .p-dropdown-items {
                     padding: 8px 24px !important;
-                }
+                }`}
                 .${safePanelClass} .p-dropdown-item {
                     padding: 0 !important;
-                    gap: 5px;
+                    ${temporalRows ? "" : "gap: 5px;"}
                 }
                 .${safePanelClass} .p-dropdown-item > span {
                     flex-grow: 1;
@@ -743,6 +748,7 @@ const SingleSelectDropdown = (props) => {
                 }}
                 panelClassName={panelClassName}
                 onShow={event => {
+                    if (clippedMenu) preferBelow(dropdownRef.current);
                     window.dispatchEvent(new CustomEvent("provenance-panel-visibility", {
                         detail: { target: id, open: true },
                     }));
@@ -780,6 +786,7 @@ const SingleSelectDropdown = (props) => {
                             hasProvenance={hasProvenance}
                             mode={provenanceMode}
                             showTimeline={showTimeline}
+                            temporalRows={temporalRows}
                             timeDomain={clipping.timeDomain ?? timeDomain}
                             brushRange={clipping.brushRange}
                             clipping={clipping.enabled}

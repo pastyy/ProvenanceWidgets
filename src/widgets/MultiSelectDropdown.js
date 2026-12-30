@@ -1,10 +1,13 @@
+import { preferBelow } from "../shared/logic/dropdownLayout.js";
 import { resolveScalability, hasStrategy, strategyConfig } from "../shared/logic/scalability/composite.js";
 import useClippingBadge from "../shared/hooks/useClippingBadge.js";
 import TemporalZoomBrush from "../shared/components/TemporalZoomBrush.js";
 import CheckboxZoomAxis from "../shared/components/CheckboxZoomAxis.js";
+import { PrimeReactContext, PrimeReactProvider } from "primereact/api";
 import { MultiSelect as MultiSelect_ } from "primereact/multiselect/multiselect.esm.js";
 import {
     useCallback,
+    useContext,
     useEffect,
     useMemo,
     useRef,
@@ -22,6 +25,7 @@ import useWidgetRegistry from "../provenance/hooks/useWidgetRegistry.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import TimelineVis from "./TimelineVis.js";
+import { useSelectionBins } from "../shared/components/SelectionBins.js";
 import DropdownBarLabel from "../shared/components/DropdownBarLabel.js";
 import {
     formatAggregateTooltip,
@@ -58,9 +62,11 @@ const MultiSelectItem = ({
     hasProvenance,
     mode,
     showTimeline,
+    temporalRows,
     timeDomain,
     brushRange,
     clipping,
+    binning: binHistory,
     smoothing,
     smoothingBlurRadius,
     target,
@@ -70,6 +76,7 @@ const MultiSelectItem = ({
 }) => {
     const [containerRef, { width: containerWidth }] =
         useElementSize();
+    const binning = useSelectionBins(binHistory, optionKey, containerWidth);
     const tooltip = useProvenanceTooltip();
     const timelineVersion =
         provenance?.domain?.get?.("index")?.[1] ?? 0;
@@ -77,6 +84,7 @@ const MultiSelectItem = ({
         provenance?.domain?.get?.("time")?.[2] ?? 0;
 
     const timelineData = useMemo(() => {
+        if (binHistory) return null;
         if (
             !showTimeline ||
             !hasProvenance ||
@@ -111,6 +119,7 @@ const MultiSelectItem = ({
         optionKey,
         timelineVersion,
         timeVersion,
+        binHistory,
     ]);
 
     const aggregateTooltipProps =
@@ -140,7 +149,7 @@ const MultiSelectItem = ({
             style={{
                 ...aggregateTooltipProps.style,
                 position: "relative",
-                height: "24px",
+                height: temporalRows ? "32px" : "24px",
                 display: "flex",
                 alignItems: "center",
                 padding: "0 8px",
@@ -187,7 +196,7 @@ const MultiSelectItem = ({
 
             {visualize &&
                 showTimeline &&
-                timelineData && (
+                (timelineData || binning) && (
                     <div data-provenance-selection-track={"dropdown"}
                         style={{
                             position: "absolute",
@@ -201,8 +210,8 @@ const MultiSelectItem = ({
                         }}
                     >
                         <TimelineVis
-                            records={timelineData.records}
-                            maxIndex={timelineData.maxIndex}
+                            {...timelineData}
+                            binning={binning}
                             mode={mode}
                             timeDomain={timeDomain}
                             brushRange={brushRange}
@@ -225,6 +234,7 @@ const MultiSelectItem = ({
                 )}
 
             <DropdownBarLabel
+                binning={binning}
                 value={optionKey}
                 provenance={provenance}
                 orientationScheme={interpolateOranges}
@@ -365,6 +375,7 @@ const MultiSelectDropdown = (props) => {
     const clipping = useCategoricalTemporalScalability({
         id,
         widget: "multiselect",
+        showTimeline,
         mode: provenanceMode,
         provenance: strategy,
         scalability,
@@ -612,7 +623,7 @@ const MultiSelectDropdown = (props) => {
     };
 
     const handleTemporalRestore = context => {
-        const keys = getMultiSelectKeysAtTimelinePoint({
+        const keys = context?.selection ?? getMultiSelectKeysAtTimelinePoint({
             provenance: clipping.temporalProvenance,
             // TimelineVis removes the baseline index for plotting. Strategy
             // intervals retain it, so add it back before
@@ -637,6 +648,8 @@ const MultiSelectDropdown = (props) => {
     const originalFooterTemplate =
         multiSelectProps.panelFooterTemplate ??
         primeProps.panelFooterTemplate;
+    const temporalRows = showTimeline && scalabilityProp?.temporal_view?.strategy !== "composite";
+    const clippedMenu = !showTimeline && scalabilityProp?.aggregate_view?.strategy === "clipping";
     const safePanelClass =
         `provenance-multiselect-panel-${String(id)
             .replace(/[^a-zA-Z0-9_-]/g, "-")}`;
@@ -644,13 +657,16 @@ const MultiSelectDropdown = (props) => {
         primeProps.panelClassName,
         multiSelectProps.panelClassName,
         safePanelClass,
+        clippedMenu && "pw-clipped-menu",
     ].filter(Boolean).join(" ");
     const primeValue = getPrimeMultiSelectValue(
         selection,
         config
     );
 
-    return (
+    // The PrimeReact overlay listener reads this context on scroll, just like Dropdown.
+    const context = useContext(PrimeReactContext);
+    const dropdown = (
         <div
             ref={elementRef}
             data-label={tooltipLabel}
@@ -664,15 +680,15 @@ const MultiSelectDropdown = (props) => {
             }}
         >
             <style>{`
-                .${safePanelClass} .p-multiselect-items {
+                ${temporalRows ? "" : `.${safePanelClass} .p-multiselect-items {
                     padding: 8px 16px !important;
-                }
+                }`}
                 .${safePanelClass} .p-multiselect-item {
                     padding: 0 !important;
-                    gap: 5px;
+                    ${temporalRows ? "" : "gap: 5px;"}
                 }
                 .${safePanelClass} .p-multiselect-item .p-checkbox {
-                    margin-right: 0;
+                    ${temporalRows ? "" : "margin-right: 0;"}
                     flex-shrink: 0;
                 }
                 .${safePanelClass} .p-multiselect-item-content {
@@ -706,6 +722,7 @@ const MultiSelectDropdown = (props) => {
                 }}
                 panelClassName={panelClassName}
                 onShow={event => {
+                    if (clippedMenu) preferBelow(dropdownRef.current);
                     window.dispatchEvent(new CustomEvent("provenance-panel-visibility", {
                         detail: { target: id, open: true },
                     }));
@@ -746,9 +763,11 @@ const MultiSelectDropdown = (props) => {
                             hasProvenance={hasProvenance}
                             mode={provenanceMode}
                             showTimeline={showTimeline}
+                            temporalRows={temporalRows}
                             timeDomain={clipping.timeDomain ?? timeDomain}
                             brushRange={clipping.brushRange}
                             clipping={clipping.enabled}
+                            binning={clipping.binning}
                             smoothing={hasStrategy(scalability, "temporal_view", "smoothing")}
                             smoothingBlurRadius={strategyConfig(scalability, "temporal_view", "smoothing")?.smoothing_options?.blur_radius}
                             target={id}
@@ -814,6 +833,7 @@ const MultiSelectDropdown = (props) => {
             />
         </div>
     );
+    return context ? dropdown : <PrimeReactProvider>{dropdown}</PrimeReactProvider>;
 };
 
 export default MultiSelectDropdown;

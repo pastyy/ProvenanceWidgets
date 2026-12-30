@@ -150,7 +150,30 @@ const ProvenanceProvider = ({ children, crossFilter = false }) => {
         if (Number.isFinite(source?.clientX) && Number.isFinite(source?.clientY)) {
             const viewportWidth = typeof window === 'undefined' ? Infinity : window.innerWidth;
             const viewportHeight = typeof window === 'undefined' ? Infinity : window.innerHeight;
+            const panel = event.currentTarget?.closest?.('.pw-clipped-menu');
+            if (panel) {
+                const { left, right, top, bottom } = panel.getBoundingClientRect();
+                const rightSpace = viewportWidth - right - 24;
+                const leftSpace = left - 24;
+                const flipX = rightSpace < 240 && leftSpace > rightSpace;
+                const space = flipX ? leftSpace : rightSpace;
+                if (space >= 160) return {
+                    left: flipX ? left - 12 : right + 12,
+                    top: source.clientY + (source.clientY > viewportHeight / 2 ? 12 : -12),
+                    maxWidth: Math.min(space, 420),
+                    flipX, flipY: source.clientY > viewportHeight / 2,
+                };
+                // On narrow screens place details outside the list vertically.
+                const above = top > viewportHeight - bottom;
+                const maxWidth = Math.min(420, viewportWidth - 24);
+                return {
+                    left: Math.max(12, Math.min(left, viewportWidth - maxWidth - 12)),
+                    top: above ? top - 8 : bottom + 8,
+                    maxWidth, flipX: false, flipY: above,
+                };
+            }
             return {
+                maxWidth: undefined,
                 left: Math.min(source.clientX + 10, viewportWidth - 12),
                 top: Math.min(source.clientY + 10, viewportHeight - 12),
                 flipX: source.clientX > viewportWidth / 2,
@@ -261,7 +284,8 @@ const ProvenanceProvider = ({ children, crossFilter = false }) => {
                         whiteSpace: 'pre-line',
                         textAlign: 'left',
                         width: 'max-content',
-                        maxWidth: 'min(420px, calc(100vw - 24px))',
+                        maxWidth: activeTooltip.maxWidth ?? 'min(420px, calc(100vw - 24px))',
+                        ...(activeTooltip.maxWidth && { boxSizing: 'border-box', overflowWrap: 'anywhere' }),
                         padding: '10px',
                         borderRadius: '5px',
                         color: 'var(--text-color, #212529)',

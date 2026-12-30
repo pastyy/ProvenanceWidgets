@@ -1,3 +1,6 @@
+import { useBrushActivity } from "../contexts/CrossFilterContext.js";
+import SelectionNotice from "./SelectionNotice.js";
+import { buildAdaptiveSliderTicks } from "../logic/sliderTicks.js";
 import { useEffect, useRef } from "react";
 import { brushX, select, ticks } from "d3";
 import useElementSize from "../hooks/useElementSize.js";
@@ -5,17 +8,22 @@ import { styleZoomBrush } from "./brushAppearance.js";
 import { buildTemporalTimeTickValues } from "../logic/sliderTemporal.js";
 
 /** Horizontal counterpart of the sliders' drag-to-zoom interaction brush. */
-export default function TimeZoomBrush({ id, label, mode, domain, value, onChange, onCommit, selectionState }) {
+export default function TimeZoomBrush({ id, label, widget, mode, domain, value, onChange, onCommit, selectionState }) {
     const [measure, { width }] = useElementSize();
     const brushRef = useRef(null);
     const live = useRef({ value, onChange, onCommit });
     live.current = { value, onChange, onCommit };
     const instance = useRef(null);
     const [min, max] = domain;
-    const tickValues = mode === "time"
+    const setDragging = useBrushActivity();
+    const candidates = mode === "time"
         ? buildTemporalTimeTickValues(domain, width)
         : [...new Set([min, ...ticks(min, max, Math.max(2, Math.floor(width / 55))), max])]
             .filter(Number.isInteger);
+    const tickValues = widget && candidates.length > 1 ? buildAdaptiveSliderTicks({
+        min: candidates[0], max: candidates.at(-1), ticksArray: candidates,
+        pixelLength: width, minTickSpacing: Math.max(26, (String(Math.floor(max)).length + (mode === "time" ? 1 : 0)) * 7 + 10),
+    }) : candidates;
 
     useEffect(() => {
         if (!brushRef.current || width <= 0) return undefined;
@@ -24,9 +32,13 @@ export default function TimeZoomBrush({ id, label, mode, domain, value, onChange
             if (!event.sourceEvent) return;
             const range = event.selection?.map(x => x / width * 100) ?? [0, 100];
             live.current.onChange(range);
-            if (event.type === "end") live.current.onCommit(range);
+            if (event.type === "end") {
+                setDragging(false);
+                live.current.onCommit(range);
+            }
         };
         const brush = brushX().extent([[0, 0], [width, 32]])
+            .on("start", event => { if (event.sourceEvent) setDragging(true); })
             .on("brush end", change);
         instance.current = brush;
         const group = select(brushRef.current).call(brush);
@@ -38,7 +50,7 @@ export default function TimeZoomBrush({ id, label, mode, domain, value, onChange
             group.on(".brush", null);
             instance.current = null;
         };
-    }, [width]);
+    }, [width, setDragging]);
 
     useEffect(() => {
         if (!instance.current || !brushRef.current) return;
@@ -48,7 +60,7 @@ export default function TimeZoomBrush({ id, label, mode, domain, value, onChange
 
     return (
         <div ref={measure} data-provenance-temporal-brush={id} data-provenance-selection-state={selectionState}>
-            {(selectionState === "empty" || selectionState === "outside") && <div role="status">{selectionState === "empty" ? "No interactions in selected range" : "Selected interactions are outside the current view"}</div>}
+            <SelectionNotice id={id} state={selectionState} widget={widget} />
             <svg width="100%" height="68" style={{ display: "block", overflow: "visible" }}
                 aria-label={`Drag horizontally to zoom ${label} history`}>
                 <title>Drag horizontally to zoom history. Click outside the selection to reset.</title>

@@ -1,5 +1,7 @@
+import InputTextTracks from "./InputTextTracks.js";
+import SelectionNotice from "../shared/components/SelectionNotice.js";
 import TimelineVis from "./TimelineVis.js";
-import { useCrossFilterSource, useLinkedSelection } from "../shared/contexts/CrossFilterContext.js";
+import { useBrushActivity, useCrossFilterSource, useLinkedSelection } from "../shared/contexts/CrossFilterContext.js";
 import { focusFromPoints, focusTimeExtent, selectFocusPoints } from "../shared/logic/crossFilter.js";
 import { rectangleZoomStyle, styleZoomBrush } from "../shared/components/brushAppearance.js";
 import {
@@ -34,6 +36,7 @@ import {
 } from '../shared/logic/sliderTemporal.js';
 import {
     resolveScalability,
+    textHistory,
     hasStrategy,
     strategyConfig,
     isCompositeView,
@@ -76,6 +79,7 @@ const formatTimeTick = value => `${value}s`;
 
 const TemporalBrush = ({
     height = TEMPORAL_BRUSH_HEIGHT,
+    adaptiveLabels,
     interactionLabels,
     interactive = true,
     mode,
@@ -91,6 +95,7 @@ const TemporalBrush = ({
     timeRange,
     widgetType,
 }) => {
+    const setDragging = useBrushActivity();
     const brushRef = useRef(null);
     const brushInstanceRef = useRef(null);
     const entryCount = positions.length;
@@ -131,7 +136,9 @@ const TemporalBrush = ({
             // Attach the brush to the y-axis and extend its hit area left.
             .extent([[-TEMPORAL_ZOOM_BRUSH_CROSS_AXIS_SIZE, 0], [0, height]])
             .on("start", event => {
-                if (event.sourceEvent) onInteractionStart?.();
+                if (!event.sourceEvent) return;
+                setDragging(true);
+                onInteractionStart?.();
             })
             .on("brush", event => {
                 if (event.sourceEvent) updateRange(event);
@@ -139,6 +146,7 @@ const TemporalBrush = ({
             .on("end", event => {
                 if (!event.sourceEvent) return;
                 const range = updateRange(event);
+                setDragging(false);
                 if (typeof window !== "undefined") {
                     window.dispatchEvent(new CustomEvent(
                         "provenance-widgets",
@@ -172,6 +180,7 @@ const TemporalBrush = ({
         mode,
         onRangeChange,
         onInteractionStart,
+        setDragging,
         positionsKey,
         timestampDomainKey,
         target,
@@ -214,13 +223,17 @@ const TemporalBrush = ({
     }, [height, interactive, mode, positionsKey, syncRevision, timestampDomainKey, range?.[0], range?.[1], timeRange?.[0], timeRange?.[1]]);
 
     const tickStride = Math.max(1, Math.ceil(entryCount / 8));
-    const ticks = mode === "time"
+    const candidates = mode === "time"
         ? buildTemporalTimeTicks(timeDomain, height).map(({ value, position }, index) => ({
             position, index, label: formatTimeTick(value),
         }))
         : positions
             .map((position, index) => ({ position, index, label: interactionLabels?.[index] }))
             .filter(({ index }) => index % tickStride === 0 || index === entryCount - 1);
+    const ticks = adaptiveLabels ? candidates.filter(({ position }, index) =>
+        !index || index === candidates.length - 1 ||
+        (position - candidates[index - 1].position >= 14 && candidates.at(-1).position - position >= 14)
+    ) : candidates;
     return (
         <div
             style={{
@@ -537,6 +550,8 @@ const Chart = ({
         geometryRef: rectangleGeometryRef,
         onSelectionChange: handleRectangleFocus,
     });
+    const setRectangleDragging = useBrushActivity();
+    useEffect(() => setRectangleDragging(Boolean(rectangleDragMode)), [rectangleDragMode, setRectangleDragging]);
     const [temporalHistory, setTemporalHistory] = useState(null);
     const handleBrushRangeChange = useCallback(
         (range, timeRange = null) => {
@@ -1269,10 +1284,57 @@ const Chart = ({
         };
         const fullLinked = selectFocusPoints(linkedSelection,
             focusEntries.map(([, records], position) => ({ record: records[0], position })), target);
-        const emptyMessage = linkedSelection && !(focusIsText ? linkedText : linkedRecords).points.length
-            ? fullLinked.points.length ? "Selected interactions are outside the current view" : "No interactions in selected range" : null;
-        const selectionNotice = emptyMessage && <div role="status" data-provenance-empty-selection={target}>{emptyMessage}</div>;
-        
+        const emptyState = linkedSelection && !(focusIsText ? linkedText : linkedRecords).points.length
+            ? fullLinked.points.length ? "outside" : "empty" : null;
+        const widget = focusIsText ? "input-text" : chartData.isRangeSlider ? "range-slider" : "single-slider";
+        const selectionNotice = emptyState && <SelectionNotice id={target} state={emptyState}
+            widget={temporalZoom.enabled && !isCompositeView(scalability) ? widget : undefined} />;
+
+        // Reuse the same filtered entries and zoom state as the vertical chart.
+        // Composite keeps its original renderer.
+        if (focusIsText && !isCompositeView(scalability) && (temporalZoom.enabled || clipping.enabled)) {
+            const records = inputTextEntries.map(([, [record]]) => record)
+                .filter(record => record.kind === "interaction" || (record.kind == null && record.sequenceIndex > 0));
+            const history = textHistory(records);
+            const timed = mode === "time";
+            const extent = getTemporalTimeExtent(allInputTextEntries);
+            const timeWindow = selectedTimeRange ?? clippedTimeRange ?? extent;
+            if (timed && timeWindow && timeWindow[1] > timeWindow[0]) {
+                const [first, last] = timeWindow;
+                history.positions = records.map(record => (new Date(record.time).getTime() - first) / (last - first));
+                history.positions.push(1);
+            }
+            const domain = timed ? getTemporalTimeDomain(allInputTextEntries)
+                : getInputTextZoomDomain(allInputTextEntries, [0, allInputTextEntries.length - 1]);
+            // Convert the horizontal brush back to the original chart coordinates for filtering and events.
+            const readSelection = percent => {
+                const selection = percent[0] === 0 && percent[1] === 100 ? null
+                    : timeRangeToBrushSelection(percent, [0, 100], inputTextPlotHeight);
+                return { selection, range: brushSelectionToPositionRange(selection, inputTextBrushYPositions) };
+            };
+            const brush = inputTextZoom.visible && domain && allInputTextEntries.length > 1 && {
+                domain,
+                value: timed && selectedTimeRange && extent && extent[1] > extent[0]
+                    ? selectedTimeRange.map(t => Math.max(0, Math.min(100, 100 * (t - extent[0]) / (extent[1] - extent[0]))))
+                    : effectiveBrushRange?.[0] < 0 ? [0, 0] : effectiveBrushRange
+                        ? effectiveBrushRange.map(index => 100 * index / (allInputTextEntries.length - 1)) : [0, 100],
+                onChange: percent => {
+                    const { selection, range } = readSelection(percent);
+                    handleBrushRangeChange(range, timed ? brushSelectionToTimeRange(selection, extent, inputTextPlotHeight) : null);
+                },
+                onCommit: percent => window.dispatchEvent(new CustomEvent("provenance-widgets", {
+                    detail: { id: target, widget, mode, interaction: "brush-end", data: readSelection(percent) },
+                })),
+            };
+            return <InputTextTracks id={target} label={chartData.tooltipLabel} height={inputTextPlotHeight}
+                history={history} mode={mode} reverseRows brush={brush} notice={selectionNotice}
+                domain={temporalZoom.enabled && !emptyState && inputTextZoomDomain}
+                tooltip={index => getTooltipAnchorProps(tooltipId, () => formatTemporalTooltip({
+                    label: chartData.tooltipLabel, value: records[index].value, record: records[index], kind: "input",
+                }))}
+                onRestore={temporalHistoryRestore ? value => restoreWidgetValue?.(target, value, "history") : undefined} />;
+        }
+
         let calculatedMax = 0;
         for (const [, records] of sortedEntries) {
             for (const record of records) {
@@ -1612,6 +1674,7 @@ const Chart = ({
              >
                  {showInteractionAxis && (
                      <TemporalBrush
+                         adaptiveLabels={temporalZoom.enabled && !isCompositeView(scalability)}
                          interactionLabels={allSortedEntries.map(([, records]) => records[0]?.sequenceIndex)}
                          height={temporalPlotHeight}
                          interactive={brushEnabled}

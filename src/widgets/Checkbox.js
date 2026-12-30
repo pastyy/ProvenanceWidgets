@@ -7,6 +7,7 @@ import useElementSize from "../shared/hooks/useElementSize.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import { CHECKBOX_GAP, TIMELINE_HEIGHT, TIMELINE_ROW_GAP, timelineLabelStyle } from "../shared/logic/barAppearance.js";
 import TimelineVis from "./TimelineVis.js";
+import { useSelectionBins } from "../shared/components/SelectionBins.js";
 import DropdownBarLabel from "../shared/components/DropdownBarLabel.js";
 import {
     formatAggregateTooltip,
@@ -65,6 +66,7 @@ const Checkbox = ({
         useState(checkedProp ?? defaultChecked);
     const [containerRef, { width: containerWidth }] =
         useElementSize();
+    const binning = useSelectionBins(checkboxGroup?.binning, value, containerWidth);
     const containerElementRef = useRef(null);
     const setContainerElement = useCallback(element => {
         containerElementRef.current = element;
@@ -110,6 +112,7 @@ const Checkbox = ({
     ]);
 
     const timelineData = useMemo(() => {
+        if (checkboxGroup?.binning) return null;
         if (
             !showTimeline ||
             !hasProvenance ||
@@ -145,6 +148,7 @@ const Checkbox = ({
         timeVersion,
         provenanceMode,
         timeDomain,
+        checkboxGroup?.binning,
     ]);
 
     const aggregateTooltipProps =
@@ -325,7 +329,7 @@ const Checkbox = ({
 
                 {visualize &&
                     showTimeline &&
-                    timelineData && (
+                    (timelineData || binning) && (
                         <div
                             style={{
                                 position: "absolute",
@@ -336,8 +340,8 @@ const Checkbox = ({
                             }}
                         >
                             <TimelineVis
-                                records={timelineData.records}
-                                maxIndex={timelineData.maxIndex}
+                                {...timelineData}
+                                binning={binning}
                                 mode={provenanceMode}
                                 timeDomain={timeDomain}
                                 brushRange={checkboxGroup?.brushRange}
@@ -370,6 +374,7 @@ const Checkbox = ({
                     className={labelStyleClass}
                     style={{
                         ...timelineLabelStyle,
+                        pointerEvents: binning ? "none" : undefined,
                         cursor: disabled
                             ? "not-allowed"
                             : "pointer",
@@ -377,6 +382,7 @@ const Checkbox = ({
                     }}
                 >
                     <DropdownBarLabel
+                        binning={binning}
                         value={value}
                         provenance={provenance}
                         orientationScheme={interpolateOranges}

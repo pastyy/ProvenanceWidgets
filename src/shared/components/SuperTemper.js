@@ -1,4 +1,5 @@
-import { resolveScalability, projectClippedZoomRange } from "../logic/scalability/composite.js";
+import SelectionNotice from "./SelectionNotice.js";
+import { resolveScalability, isCompositeView, projectClippedZoomRange } from "../logic/scalability/composite.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Tooltip } from "react-tooltip";
 import TimeZoomBrush from "./TimeZoomBrush.js";
@@ -104,7 +105,8 @@ export default function SuperTemper({
 
     return (
         <div ref={measure} data-provenance-super-temporal={id}>
-            {(selectionState === "empty" || selectionState === "outside") && <div role="status">{selectionState === "empty" ? "No interactions in selected range" : "Selected interactions are outside the current view"}</div>}
+            {(!visible || isCompositeView(scalability)) && <SelectionNotice id={id} state={selectionState}
+                widget={enabled && !isCompositeView(scalability) ? "super-provenance" : undefined} />}
             {visibleInteractions.length > 0 && (
                 <div style={{ position: "relative", width: "100%", height: 40, marginBottom: 8 }}>
                     {bars.map(({ interaction, sequenceIndex, left, width }) => (
@@ -171,6 +173,7 @@ export default function SuperTemper({
             )}
             {visible && (
                 <TimeZoomBrush
+                    widget={isCompositeView(scalability) ? undefined : "super-provenance"}
                     id={id} label="SuperProvenance" mode="interaction"
                     domain={[0, visibleInteractions.length]} value={range} selectionState={selectionState}
                     onChange={changeRange}

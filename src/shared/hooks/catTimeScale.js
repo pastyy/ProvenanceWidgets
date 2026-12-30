@@ -129,6 +129,7 @@ export default function useCatTimeScale(options) {
             ? range.map(percent => domain[0] + (domain[1] - domain[0]) * percent / 100)
             : null,
         zoomProps: {
+            widget: isCompositeView(scalability) ? undefined : widget,
             domain, value: range[0] < 0 ? [0, 0] : range, selectionState,
             onChange: value => {
                 const normalized = normRange(value);

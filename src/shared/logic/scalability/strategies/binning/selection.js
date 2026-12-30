@@ -13,17 +13,20 @@ export function selectionHistory(records, mode, config, include = () => true) {
     const rows = new Map(), gaps = [];
     let section = 0;
     events.forEach((record, i) => {
-        const value = Array.isArray(record.value) ? record.value[0] : record.value;
+        const selection = Array.isArray(record.value) ? record.value : [record.value];
         const start = position(record, i);
         const stop = events[i + 1] ? position(events[i + 1], i + 1) : end;
-        const item = { start, stop, index: i + 1, section };
+        // One interaction can occupy several rows but always restores the same selection.
+        const item = { start, stop, index: i + 1, section, selection };
         if (cuts) item.bin = binIndex(cuts, start);
-        if (value == null) {
+        if (selection[0] == null) {
             if (include(record, i + 1)) gaps.push(item);
             section += 1;
         } else if (include(record, i + 1)) {
-            if (!rows.has(value)) rows.set(value, []);
-            rows.get(value).push(item);
+            for (const value of selection) {
+                if (!rows.has(value)) rows.set(value, []);
+                rows.get(value).push(item);
+            }
         }
     });
     return { rows, gaps, config, timed, end: end || 1 };

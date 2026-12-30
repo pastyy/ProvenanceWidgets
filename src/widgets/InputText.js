@@ -23,15 +23,14 @@ import {
     getScentColor,
 } from "../shared/logic/barAppearance.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
-import Chart from "./Chart.js";
-import InputTextSmoothing from "./InputTextSmoothing.js";
+import Chart, { INPUT_TEXT_TEMPORAL_HEIGHT } from "./Chart.js";
+import { InputTextHistory } from "./InputTextTracks.js";
 import { TextBinningAggregate } from "./InputTextBinning.js";
 import {
     groupTextBinningByLength,
     isBinning,
     resolveRecordAggregateView,
     textBinningPoints,
-    textSmoothingConfig,
 } from "../shared/logic/scalability/index.js";
 import {
     callInputTextCallbacks,
@@ -70,8 +69,7 @@ const InputText = (props) => {
     const [showSuggestions, setShowSuggestions] = useState(false);
     const [isDropdownVisible, setDropdownVisible] = useState(false);
     const temporalView = props.scalability?.temporal_view;
-    const smoothing = textSmoothingConfig(temporalView);
-    const plainTracks = temporalView?.strategy === "none";
+    const showTracks = ["none", "smoothing", "binning"].includes(temporalView?.strategy);
     const aggregateBinning = isBinning(props.scalability?.aggregate_view);
     const elementRef = useRef(null);
     const [measureContainer, { width: containerWidth }] = useElementSize();
@@ -613,18 +611,17 @@ const InputText = (props) => {
                             "0 2px 4px -1px rgba(0, 0, 0, 0.06)",
                     }}
                 >
-                    {smoothing || plainTracks ? isDropdownVisible && (
-                        <InputTextSmoothing
-                            key={String(smoothing?.zoom && temporalBrush)}
+                    {showTracks ? isDropdownVisible && (
+                        <InputTextHistory
+                            key={temporalView.strategy}
                             id={id}
                             label={tooltipLabel}
+                            height={INPUT_TEXT_TEMPORAL_HEIGHT}
                             records={serializedProvenance.data}
-                            mode={smoothing?.mode ?? "bar"}
-                            plainTracks={plainTracks}
-                            timed={plainTracks && provenanceMode === "time"}
-                            onRestore={plainTracks && props.temporalHistoryRestore
+                            mode={provenanceMode}
+                            scalability={scalability}
+                            onRestore={props.temporalHistoryRestore && temporalView.strategy !== "smoothing"
                                 ? value => restoreWidgetValue?.(id, value, "history") : undefined}
-                            zoom={smoothing?.zoom && temporalBrush}
                         />
                     ) : (
                         <Chart

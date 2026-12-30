@@ -50,12 +50,3 @@ export function smoothConfig(scalability, view = "aggregate_view") {
         trigger: { type, threshold: isCompositeView(scalability, view) ? 0 : Math.max(1, Math.floor(threshold)) },
     };
 }
-
-export function textSmoothingConfig(view) {
-    if (view?.strategy !== "smoothing") return null;
-    const mode = view.smoothing_options?.text_mode;
-    return {
-        mode: ["scatter", "bar", "heatmap"].includes(mode) ? mode : "auto",
-        zoom: view.zoom_in_options?.enabled === true,
-    };
-}

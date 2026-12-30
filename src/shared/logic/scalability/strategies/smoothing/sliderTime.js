@@ -10,7 +10,7 @@ import { smoothSavgol } from "./savgol.js";
 import { smoothGaussian } from "./gaussian.js";
 import { smoothBspline } from "./bspline.js";
 
-const timeMethods = {
+export const timeMethods = {
     savgol: smoothSavgol,
     gaussian: smoothGaussian,
     bspline: smoothBspline,

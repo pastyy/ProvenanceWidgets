@@ -18,9 +18,16 @@ Original values and timestamps keep their precision. InputText groups by length.
 
 ## Temporal selection
 
-SingleSelectDropdown and RadioGroup support `temporal_view: { strategy: "binning" }`.
+RadioGroup, SingleSelectDropdown, CheckboxGroup, MultiSelectDropdown and InputText support
+`temporal_view: { strategy: "binning" }`. A multi-selection interaction counts
+once in each selected row. Restoring it restores the whole selection.
+InputText uses one row per submitted string. Expand a group to inspect its
+submissions. Restoring text requires `temporalHistoryRestore={true}`.
+The Showcase defaults to `auto_binning: true`. Turn off Auto binning to select a BinGuru algorithm.
 Without an algorithm or interval, Auto splits each option at large gaps first. A clear always breaks a group.
-Gray marks show earlier groups and orange marks show the latest group per option.
+For selection widgets, gray marks show earlier groups and orange marks show the latest group per option.
+InputText keeps the orange recency colors of None. A grouped block runs from the
+oldest to the newest submission color. Expanding it reveals the original colors.
 Bars span the same track behind the option labels as Checkbox. The thin line
 inside each group shows actual selection intervals. Activate a group
 to see individual records and activate a single record to restore its value.

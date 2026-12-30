@@ -129,7 +129,7 @@ selection uses the four-way move cursor. Two-dimensional selections are unchange
 - [TimeZoomBrush.js](../../../../components/TimeZoomBrush.js): categorical drag selection.
 - [CheckZoomAxis.js](../../../../components/CheckZoomAxis.js): selected-range axis.
 
-InputText supports the `interactions` mode through Chart's vertical history
+InputText supports the `interactions` mode through the horizontal Checkbox history
 brush. It honors `visibility`, interaction/time triggers, `auto_zoom`, and
 `temporalBrush`. Interaction triggers count committed searches and exclude the
 baseline and time-sampling records. Standalone time triggers include the baseline and

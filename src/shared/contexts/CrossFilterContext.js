@@ -4,9 +4,10 @@ import { buildFocusSequence, focusRecordKey, focusTimestamp, interactionKey, res
 
 const noop = () => {};
 const emptyRegistrations = new Map();
-const CrossFilterContext = createContext({ enabled: false, selection: null, sequence: [], publish: noop, clear: noop });
+const CrossFilterContext = createContext({ enabled: false, setBrushOwner: noop, selection: null, sequence: [], publish: noop, clear: noop });
 
 export function CrossFilterProvider({ enabled = false, registrations = emptyRegistrations, children }) {
+    const [brushOwner, setBrushOwner] = useState(null);
     const [focus, setFocus] = useState(null);
     const [revision, setRevision] = useState(0);
     const liveOrder = useRef(new Map());
@@ -60,10 +61,23 @@ export function CrossFilterProvider({ enabled = false, registrations = emptyRegi
         });
     }, [enabled, clear]);
     const selection = useMemo(() => enabled ? resolveFocusSelection(focus, sequence) : null, [enabled, focus, sequence]);
-    const value = useMemo(() => ({ enabled, selection, sequence, publish, clear }), [enabled, selection, sequence, publish, clear]);
+    const value = useMemo(() => ({ enabled, selection, sequence, publish, clear, setBrushOwner, dragging: enabled && brushOwner !== null }),
+        [enabled, selection, sequence, publish, clear, brushOwner]);
     return <CrossFilterContext.Provider value={value}>{children}</CrossFilterContext.Provider>;
 }
 
+// Only the notice waits for commit. Linked data still updates on every move.
+export function useBrushActivity() {
+    const { enabled, setBrushOwner } = useContext(CrossFilterContext);
+    const owner = useId();
+    const setActive = useCallback(active => {
+        if (enabled) setBrushOwner(current => active ? owner : current === owner ? null : current);
+    }, [enabled, owner, setBrushOwner]);
+    useEffect(() => () => setActive(false), [setActive]);
+    return setActive;
+}
+
+export const useBrushDragging = () => useContext(CrossFilterContext).dragging;
 export const useLinkedSelection = () => useContext(CrossFilterContext).selection;
 export const useLinkedSequence = () => useContext(CrossFilterContext).sequence;
 export const useCrossFilterEnabled = () => useContext(CrossFilterContext).enabled;

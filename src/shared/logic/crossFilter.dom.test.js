@@ -29,6 +29,7 @@ const compiled = await build({
         'export { default as InputText } from "./src/widgets/InputText.js";' +
         'export { default as RadioGroup } from "./src/widgets/RadioGroup.js";' +
         'export { default as SingleSelectDropdown } from "./src/widgets/SingleSelectDropdown.js";' +
+        'export { default as MultiSelectDropdown } from "./src/widgets/MultiSelectDropdown.js";' +
         'export { default as CheckboxGroup } from "./src/widgets/CheckboxGroup.js";' +
         'export { default as ProvenanceProvider } from "./src/provenance/ProvenanceProvider.js";' +
         'export { default as SuperTemper } from "./src/shared/components/SuperTemper.js";' +
@@ -40,7 +41,7 @@ const compiled = await build({
 });
 const componentModule = { exports: {} };
 new Function("require", "module", "exports", compiled.outputFiles[0].text)(createRequire(import.meta.url), componentModule, componentModule.exports);
-const { Singleslider, InputText, CheckboxGroup, RadioGroup, SingleSelectDropdown, ProvenanceProvider, SuperTemper, useWidgetRegistry, useCrossFilterSource, useLinkedSelection } = componentModule.exports;
+const { Singleslider, InputText, CheckboxGroup, RadioGroup, SingleSelectDropdown, MultiSelectDropdown, ProvenanceProvider, SuperTemper, useWidgetRegistry, useCrossFilterSource, useLinkedSelection } = componentModule.exports;
 after(() => browserWindow.close());
 const origin = Date.UTC(2026, 0, 1);
 const stamp = index => new Date(origin + index * 1000).toISOString();
@@ -78,7 +79,7 @@ async function mount(initial = {}) {
             configuration.super && element(SuperTemper, { id: "super", interactions: configuration.super, widgetIds: ["w1", "w2", "w3"], scalability: zoom, onRestore: () => {} }),
             configuration.isolated && element(ProvenanceProvider, { crossFilter: true }, widget(Singleslider, "isolated", configuration.isolated))))));
     };
-    const open = async id => act(async () => window.dispatchEvent(new CustomEvent(id === "w3" && configuration.categoryWidget !== SingleSelectDropdown ? "provenance-timeline-toggle" : "provenance-dropdown-toggle", { detail: { target: id, open: true } })));
+    const open = async id => act(async () => window.dispatchEvent(new CustomEvent(id === "w3" && ![SingleSelectDropdown, MultiSelectDropdown].includes(configuration.categoryWidget) ? "provenance-timeline-toggle" : "provenance-dropdown-toggle", { detail: { target: id, open: true } })));
     const publish = async input => act(async () => source.publish(input));
     await render();
     for (const id of ["w1", "w2", "w3", "text", "isolated"]) await open(id);
@@ -186,15 +187,15 @@ for (const enabled of [true, false]) {
         const first = withSample(fixture("w1", [1, 3, 5], "single-slider", "time"), 8);
         const mounted = await mount({ enabled, mode: "time", text, first, second: null, category: null });
         try {
-            await emit(brush(mounted, "text").querySelector(".overlay"), "mousedown", -10, 114, 1);
-            await emit(window, "mousemove", -10, 432, 1);
-            await emit(window, "mouseup", -10, 432);
+            await emit(brush(mounted, "text").querySelector(".overlay"), "mousedown", 100, 12, 1);
+            await emit(window, "mousemove", 400, 12, 1);
+            await emit(window, "mouseup", 400, 12);
             for (const time of [9, 12]) {
                 await mounted.render({ text: withSample(text, time), first: withSample(first, time) });
                 if (enabled) assert.deepEqual(mounted.linked().timeRange, [origin + 2000, origin + 8000]);
                 const selection = brush(mounted, "text").querySelector(".selection");
-                near(selection.getAttribute("y"), 8 + 2 / time * 424);
-                near(selection.getAttribute("height"), 6 / time * 424);
+                near(selection.getAttribute("x"), 2 / time * 400);
+                near(selection.getAttribute("width"), 6 / time * 400);
             }
         } finally { await mounted.close(); }
     });
@@ -232,7 +233,7 @@ for (const mode of ["time", "interaction"]) {
             assert.equal(label.style.pointerEvents, "none");
             assert.equal(row.querySelector('[aria-hidden="true"]'), null);
             assert.equal(track.style.height, checkbox.parentElement.style.minHeight);
-            assert.equal(track.style.backgroundColor, "rgb(246, 246, 246)");
+            assert.equal(track.style.backgroundColor, "rgb(249, 249, 249)");
             const mark = track.querySelector("button");
             assert.equal(mark.style.borderTopWidth, "1px");
             near(parseFloat(mark.style.left), mode === "time" ? 400 / 7 : 0);
@@ -343,19 +344,87 @@ for (const [name, Widget] of [["radio group", RadioGroup], ["single-select dropd
     });
 }
 
-test("adaptive text history remains read-only and responds to cross-filtering", async () => {
+for (const [widgetType, Widget] of [["checkbox-group", CheckboxGroup], ["multiselect", MultiSelectDropdown]]) {
+    for (const mode of ["interaction", "time"]) test(widgetType + " " + mode + " bins restore the entire multi-selection", async () => {
+        const category = fixture("w3", [1, 2, 3, 4], widgetType, mode);
+        const states = [[], ["a", "b"], ["b"], [], ["a"]];
+        category.data.forEach((record, i) => { record.value = states[i]; });
+        const mounted = await mount({ mode, category, categoryWidget: Widget, freeze: false, categoryProps: {
+            scalability: { temporal_view: { strategy: "binning", binning_options: {
+                algorithm: "defined_interval", defined_bin_interval: 5,
+            } } },
+        } });
+        try {
+            const bins = key => [...document.querySelectorAll(`[data-provenance-bin-count][data-provenance-temporal-value="${key}"]`)];
+            assert.deepEqual(bins("a").map(el => el.dataset.provenanceBinCount), ["1", "1"]);
+            assert.deepEqual(bins("b").map(el => el.dataset.provenanceBinCount), ["2"]);
+            await mounted.publish([origin + 2000, origin + 2500]);
+            assert.equal(bins("a").length, 0);
+            assert.equal(bins("b")[0].dataset.provenanceBinCount, "1");
+            await mounted.publish(null);
+            await act(async () => bins("b")[0].click());
+            assert.equal(bins("b").length, 2);
+            assert.equal(mounted.changes.length, 0);
+            await act(async () => bins("b")[0].click());
+            assert.deepEqual(mounted.registry().registrations.get("w3").getValue(), ["a", "b"]);
+        } finally { await mounted.close(); }
+    });
+}
+
+test("every standalone text timeline shows the same light track behind each term", async () => {
+    const mounted = await mount({ text: fixture("text", [1, 3, 5], "input-text") });
+    try {
+        for (const strategy of ["none", "zoom_in", "clipping", "smoothing", "binning"]) {
+            await mounted.render({ textProps: { scalability: { temporal_view: { strategy } } } });
+            const tracks = mounted.container.querySelectorAll('[data-provenance-selection-track="text"]');
+            assert.equal(tracks.length, 3, strategy);
+            for (const track of tracks) {
+                assert.equal(track.parentElement.style.paddingInline, "8px");
+                assert.equal(track.style.backgroundColor, "rgb(249, 249, 249)");
+                if (strategy === "binning") assert.equal(track.firstElementChild.style.background, "transparent");
+            }
+        }
+    } finally { await mounted.close(); }
+});
+
+test("text smoothing wraps complete names over full-width tracks in a bounded list", async () => {
+    const text = fixture("text", Array.from({ length: 14 }, (_, i) => i + 1), "input-text", "time");
+    text.data[1].value = "London hotels";
+    text.data[2].value = "London hotels near " + "Paddington".repeat(10);
+    const mounted = await mount({ mode: "time", text, textProps: { scalability: { temporal_view: { strategy: "smoothing" } } } });
+    try {
+        const list = mounted.container.querySelector('[data-text-mode="trajectory"]');
+        assert.equal(list.style.overflowY, "auto");
+        assert.ok(parseFloat(list.style.maxHeight) > 0);
+        const rows = [...list.querySelectorAll("[data-provenance-temporal-value]")];
+        assert.equal(rows.length, 14);
+        for (const row of rows.slice(-2)) {
+            const label = row.firstElementChild;
+            const track = row.querySelector("[data-provenance-selection-track]");
+            assert.equal(label.textContent, row.dataset.provenanceTemporalValue);
+            assert.equal(label.style.overflowWrap, "anywhere");
+            assert.equal(label.style.textOverflow, "");
+            assert.equal(track.style.marginLeft, "");
+            assert.equal(track.style.insetInline, row.style.paddingInline);
+        }
+    } finally { await mounted.close(); }
+});
+
+test("text smoothing connects submissions without icons and respects cross-filtering", async () => {
     const mounted = await mount({
         text: fixture("text", [1, 5, 9], "input-text"),
         textProps: { scalability: {
-            temporal_view: { strategy: "smoothing", smoothing_options: { text_mode: "bar" }, zoom_in_options: { enabled: true } },
+            temporal_view: { strategy: "smoothing" },
             aggregate_view: { strategy: "binning" },
         } },
     });
     try {
-        const track = () => mounted.container.querySelector('[data-provenance-chart-target="text"][data-text-mode="bar"]');
+        const track = () => mounted.container.querySelector('[data-provenance-chart-target="text"][data-text-mode="trajectory"]');
         const labels = [...track().querySelectorAll('[data-provenance-temporal-value]')];
-        assert.deepEqual(labels.map(row => row.dataset.provenanceTemporalValue), ["query-1", "query-2", "query-3"]);
-        assert.ok(labels[0].querySelector('[aria-hidden="true"]'));
+        assert.deepEqual(labels.map(row => row.dataset.provenanceTemporalValue), ["query-3", "query-2", "query-1"]);
+        assert.equal(labels[0].querySelector('[aria-hidden="true"]'), null);
+        assert.equal(track().querySelectorAll('[data-text-trajectory="connected"] g path').length, 3);
+        assert.equal(brush(mounted, "text"), null);
         await mounted.publish([origin + 4000, origin + 7000]);
         const rows = [...track().querySelectorAll('[data-provenance-temporal-value]')];
         assert.deepEqual(rows.map(row => row.dataset.provenanceTemporalValue), ["query-2"]);
@@ -366,9 +435,95 @@ test("adaptive text history remains read-only and responds to cross-filtering", 
     } finally { await mounted.close(); }
 });
 
+for (const mode of ["interaction", "time"]) {
+    test("text binning groups repeated submissions in " + mode + " mode with optional restore", async () => {
+        const text = fixture("text", [1, 2, 3, 4], "input-text", mode);
+        text.data[2].value = "query-1";
+        const scalability = { temporal_view: { strategy: "binning", binning_options: { auto_binning: true } } };
+        const mounted = await mount({ mode, text, freeze: false, textProps: { scalability } });
+        try {
+            const scope = mounted.container.querySelector('[data-text-mode="binning"]');
+            const row = () => scope.querySelector('div[data-provenance-temporal-value="query-1"]');
+            const bins = () => row().querySelectorAll("[data-provenance-bin-count]");
+            assert.equal(bins()[0].dataset.provenanceBinCount, "2");
+            await act(async () => bins()[0].click());
+            assert.equal(bins().length, 2);
+            assert.equal(bins()[0].tagName, "SPAN");
+            assert.equal(mounted.changes.length, 0);
+            await mounted.render({ textProps: { temporalHistoryRestore: true, scalability: { temporal_view: {
+                strategy: "binning", binning_options: { algorithm: "defined_interval", defined_bin_interval: 1 },
+            } } } });
+            assert.equal(bins().length, 2);
+            await act(async () => bins()[0].click());
+            assert.equal(mounted.registry().registrations.get("text").getValue(), "query-1");
+        } finally { await mounted.close(); }
+    });
+}
+
+test("text bins and smoothing preserve the recency colors of the plain timeline", async () => {
+    const text = fixture("text", [1, 2, 3, 4, 5, 6], "input-text");
+    text.data.forEach((r, i) => { r.value = i === 4 ? "other" : "repeat"; });
+    const props = strategy => ({ textProps: { scalability: { temporal_view: { strategy } } } });
+    const mounted = await mount({ text, ...props("none") });
+    try {
+        const row = () => mounted.container.querySelector('div[data-provenance-temporal-value="repeat"]');
+        const colors = [...row().querySelectorAll("[data-provenance-selection-track] > span")].map(m => m.style.backgroundColor);
+        assert.equal(new Set(colors).size, 5);
+        await mounted.render(props("binning"));
+        const bins = () => [...row().querySelectorAll("[data-provenance-bin-count]")];
+        assert.equal(bins().length, 2);
+        for (const [i, start, end] of [[0, 0, 2], [1, 3, 4]]) {
+            const gradient = bins()[i].style.backgroundImage;
+            assert.ok(gradient.includes("linear-gradient") && colors.slice(start, end + 1).every(color => gradient.includes(color)), gradient);
+        }
+        await act(async () => bins()[0].click());
+        assert.deepEqual(bins().slice(0, 3).map(bin => bin.style.backgroundColor), colors.slice(0, 3));
+        await mounted.render(props("smoothing"));
+        const dots = [...mounted.container.querySelectorAll("[data-text-trajectory] g path")];
+        assert.deepEqual(dots.filter((_, i) => i !== 3).map(dot => dot.getAttribute("stroke")), colors);
+        await mounted.publish([origin + 2000, origin + 2500]);
+        assert.equal(mounted.container.querySelector("[data-text-trajectory] g path").getAttribute("stroke"), colors[1]);
+        await mounted.render(props("binning"));
+        assert.equal(bins()[0].style.backgroundColor, colors[1]);
+        await mounted.render(props("none"));
+        assert.equal(row().querySelector("[data-provenance-selection-track] > span").style.backgroundColor, colors[1]);
+        assert.equal(mounted.changes.length, 0);
+    } finally { await mounted.close(); }
+});
+
+test("text smoothing uses the chosen method and threshold without moving the raw submissions", async () => {
+    const text = fixture("text", Array.from({ length: 100 }, (_, i) => i + 1), "input-text");
+    text.data.forEach((r, i) => { r.value = String((i * i + i % 7) % 5); });
+    const mounted = await mount({ text, textProps: { scalability: { temporal_view: { strategy: "smoothing" } } } });
+    try {
+        const plot = () => mounted.container.querySelector("[data-text-trajectory]");
+        const marks = () => [...plot().querySelectorAll("g path")].map(path => path.getAttribute("d")).join("");
+        const raw = marks();
+        assert.equal(raw.match(/M/g).length, 100);
+        const render = async (type, options, threshold = 100) => {
+            await mounted.render({ textProps: { scalability: { temporal_view: { strategy: "smoothing",
+                smoothing_options: { method: { type, options }, trigger: { type: "interaction", threshold } },
+            } } } });
+            assert.equal(brush(mounted, "text"), null);
+            assert.equal(marks(), raw);
+            assert.equal(plot().dataset.textTrajectory, threshold > 100 ? "connected" : type);
+            const d = plot().querySelector("path").getAttribute("d");
+            assert.doesNotMatch(d, /NaN|Infinity/);
+            return d;
+        };
+        await render("gaussian", { sigma: 2 }, 101);
+        for (const [type, a, b] of [
+            ["gaussian", { sigma: 1 }, { sigma: 3 }],
+            ["savgol", { window_size: 5, degree: 3 }, { window_size: 9, degree: 3 }],
+            ["bspline", { knot_spacing: 4 }, { knot_spacing: 12 }],
+        ]) assert.notEqual(await render(type, a), await render(type, b));
+        assert.equal(mounted.changes.length, 0);
+    } finally { await mounted.close(); }
+});
+
 test("default text history is read-only and restoration can be enabled", async () => {
     const mounted = await mount({ freeze: false, text: fixture("text", [1, 5, 9], "input-text") });
-    const historicalValue = () => mounted.container.querySelector('[data-provenance-chart-target="text"] [data-provenance-temporal-value="query-1"]');
+    const historicalValue = () => mounted.container.querySelector('[data-provenance-chart-target="text"] [data-provenance-temporal-value="query-1"] [data-provenance-selection-track] > *');
     try {
         assert.equal(historicalValue().tagName, "SPAN");
         await mounted.render({ textProps: { temporalHistoryRestore: true } });
@@ -385,7 +540,7 @@ test("empty and single selections do not become full history; clear resets all l
     try {
         await mounted.publish(interactionSelection("w2", 2, 2));
         assert.deepEqual(values(mounted, "w1"), []);
-        assert.match(mounted.container.querySelector('[data-provenance-empty-selection="w1"]').textContent, /No interactions/);
+        assert.match(mounted.container.querySelector('[data-provenance-empty-selection="w1"]').textContent, /No Single Slider interactions in the selected range/);
         assert.equal(brush(mounted, "w3").dataset.provenanceSelectionState, "empty");
         assert.equal(mounted.container.querySelectorAll('[data-widget-id="w3"] [data-provenance-timeline-bar]').length, 0);
         await mounted.publish(interactionSelection("w2", 2, 3));
@@ -529,4 +684,52 @@ test("same timestamp live insertions retain their actual global order", async ()
         assert.deepEqual(mounted.linked().sequence.map(entry => entry.widgetId), ["w2", "w1", "w2", "w1"]);
         assert.deepEqual(values(mounted, "w1"), [10]);
     } finally { Date.now = realNow; await mounted.close(); }
+});
+
+test("linked notices name the receiving widgets and wait for mouseup", async () => {
+    const mounted = await mount({ first: fixture("w1", [1, 5, 8]), text: fixture("text", [1, 7], "input-text") });
+    const notice = id => mounted.container.querySelector(`[data-provenance-empty-selection="${id}"]`);
+    try {
+        await emit(brush(mounted, "w2").querySelector(".overlay"), "mousedown", -10, 65, 1);
+        await emit(window, "mousemove", -10, 161, 1);
+        assert.equal(brush(mounted, "w3").dataset.provenanceSelectionState, "empty");
+        for (const id of ["w1", "w3", "text"]) assert.equal(notice(id), null);
+        await emit(window, "mouseup", -10, 161);
+        for (const [id, name] of [["w1", "Single Slider"], ["w3", "Checkbox"], ["text", "Input Text"]]) {
+            assert.equal(notice(id)?.textContent, `No ${name} interactions in the selected range`);
+        }
+        await mounted.publish(null);
+        assert.equal(notice("w3"), null);
+    } finally { await mounted.close(); }
+});
+
+test("standalone text clipping shows retained searches without an axis", async () => {
+    const text = fixture("text", [1, 2, 3, 4, 5], "input-text");
+    text.data[5].value = "query-3";
+    const mounted = await mount({ text, textProps: { scalability: { temporal_view: {
+        strategy: "clipping", clipping_options: { trigger: { type: "interaction", threshold: 3 } },
+    } } } });
+    try {
+        const panel = mounted.container.querySelector('[data-provenance-temporal-panel="text"]');
+        const rows = panel.querySelectorAll("[data-provenance-temporal-value]");
+        assert.deepEqual([...rows].map(r => r.dataset.provenanceTemporalValue).sort(), ["query-3", "query-4"]);
+        assert.equal(panel.querySelectorAll("[data-provenance-selection-track] > span").length, 3);
+        assert.equal(panel.querySelector("[data-provenance-zoom-axis]"), null);
+        assert.equal(brush(mounted, "text"), null);
+        assert.equal(mounted.changes.length, 0);
+    } finally { await mounted.close(); }
+});
+
+test("horizontal zoom labels leave space for the last interaction", async () => {
+    const mounted = await mount();
+    try {
+        // The checkbox domain includes the baseline.
+        for (const count of [51, 61, 101, 1001]) {
+            await mounted.render({ category: fixture("w3", Array.from({ length: count - 1 }, (_, i) => i + 1), "checkbox-group") });
+            const ticks = [...brush(mounted, "w3").querySelectorAll("g > g > text")].map(t => Number(t.textContent));
+            assert.equal(ticks[0], 0);
+            assert.equal(ticks.at(-1), count);
+            assert.ok(ticks.slice(1).every((tick, i) => (tick - ticks[i]) * 400 / count >= 24));
+        }
+    } finally { await mounted.close(); }
 });
