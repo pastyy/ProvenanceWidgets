@@ -304,6 +304,99 @@ test("disabling crossFilter keeps a real drag local to the source", async () => 
     } finally { await mounted.close(); }
 });
 
+const compositeZoom = (actions = [zoom.temporal_view], fallback = []) => ({ temporal_view: {
+    strategy: "composite", rules: [{ when: { interactions: { eq: 3 } }, apply: actions }], default: fallback,
+} });
+const timelineBins = { strategy: "binning", binning_options: { algorithm: "defined_interval", defined_bin_interval: 10 } };
+
+for (const mode of ["interaction", "time"]) {
+    for (const [id, type, provenanceKey, propsKey] of [
+        ["text", "input-text", "text", "textProps"],
+        ["w3", "checkbox-group", "category", "categoryProps"],
+    ]) test(`composite ${type} in ${mode} publishes a real drag and releases it when leaving zoom`, async () => {
+        const provenance = fixture(id, [2, 4, 7], type, mode);
+        const mounted = await mount({ mode, first: fixture("w1", [1, 3, 5], "single-slider", mode), second: null, category: null,
+            [provenanceKey]: provenance, [propsKey]: { scalability: compositeZoom([timelineBins, zoom.temporal_view], [timelineBins]) } });
+        const counts = () => [...mounted.container.querySelectorAll('[data-provenance-timeline-bar][data-provenance-bin-count]')]
+            .reduce((sum, mark) => sum + Number(mark.dataset.provenanceBinCount), 0);
+        const drag = async () => {
+            await emit(brush(mounted, id).querySelector(".overlay"), "mousedown", 180, 12, 1);
+            await emit(window, "mousemove", 335, 12, 1);
+        };
+        try {
+            const snapshot = JSON.stringify(mounted.registry().registrations.get(id).getProvenance());
+            const fullCount = points(mounted, "w1").length;
+            assert.equal(counts(), 3);
+            await drag();
+            assert.equal(mounted.linked()?.sourceId, id);
+            assert.equal(mounted.linked()?.mode, mode);
+            assert.ok(points(mounted, "w1").length < fullCount);
+            assert.ok(counts() > 0 && counts() < 3);
+            assert.equal(mounted.events.filter(event => event.interaction === "brush-end").length, 0);
+            await emit(window, "mouseup", 335, 12);
+            assert.equal(JSON.stringify(mounted.registry().registrations.get(id).getProvenance()), snapshot);
+            assert.equal(mounted.changes.length, 0);
+
+            const overlay = brush(mounted, id).querySelector(".overlay");
+            await emit(overlay, "mousedown", 10, 12, 1);
+            await emit(window, "mouseup", 10, 12);
+            assert.equal(mounted.linked(), null);
+            assert.equal(counts(), 3);
+            assert.equal(points(mounted, "w1").length, fullCount);
+
+            await drag();
+            await emit(window, "mouseup", 335, 12);
+            const appended = fixture(id, [2, 4, 7, 9], type, mode);
+            await mounted.render({ [provenanceKey]: appended });
+            assert.equal(mounted.linked(), null);
+            assert.equal(points(mounted, "w1").length, fullCount);
+            assert.equal(counts(), 4);
+        } finally { await mounted.close(); }
+    });
+}
+
+test("composite automatic zoom is local and disabling the Provider releases manual zoom", async () => {
+    const text = fixture("text", [2, 4, 7], "input-text");
+    const automatic = { ...zoom.temporal_view, zoom_in_options: { ...zoom.temporal_view.zoom_in_options,
+        trigger: { threshold: 2, auto_zoom: true } } };
+    const mounted = await mount({ text, textProps: { scalability: compositeZoom([timelineBins, automatic]) } });
+    try {
+        const fullCount = points(mounted, "w1").length;
+        const bins = () => mounted.container.querySelectorAll('[data-text-mode="binning"] [data-provenance-bin-count]');
+        assert.equal(bins().length, 2);
+        assert.equal(mounted.linked(), null);
+        await emit(brush(mounted, "text").querySelector(".overlay"), "mousedown", 180, 12, 1);
+        await emit(window, "mousemove", 335, 12, 1);
+        await emit(window, "mouseup", 335, 12);
+        assert.equal(mounted.linked()?.sourceId, "text");
+        assert.equal(bins().length, 1);
+        assert.ok(points(mounted, "w1").length < fullCount);
+        await mounted.render({ enabled: false });
+        assert.equal(mounted.linked(), null);
+        assert.equal(points(mounted, "w1").length, fullCount);
+        assert.equal(bins().length, 1);
+    } finally { await mounted.close(); }
+});
+
+test("receiving composite text bins keep their geometry and count only matching records", async () => {
+    const text = fixture("text", [2, 4, 7], "input-text", "time");
+    for (const record of text.data.slice(1)) record.value = "same";
+    const mounted = await mount({ text, mode: "time", textProps: { scalability: compositeZoom([timelineBins, zoom.temporal_view]) } });
+    const bin = () => mounted.container.querySelector('[data-text-mode="binning"] [data-provenance-bin-count]');
+    try {
+        assert.equal(bin().dataset.provenanceBinCount, "3");
+        const { left, width } = bin().style;
+        await mounted.publish([origin + 3500, origin + 4500]);
+        assert.equal(bin().dataset.provenanceBinCount, "1");
+        assert.equal(bin().style.left, left);
+        assert.equal(bin().style.width, width);
+        await mounted.publish([origin + 4500, origin + 5500]);
+        assert.equal(bin(), null);
+        await mounted.publish(null);
+        assert.equal(bin().dataset.provenanceBinCount, "3");
+    } finally { await mounted.close(); }
+});
+
 test("default slider bins coexist with a composite temporal view", async () => {
     const mounted = await mount({ category: null, scalability: {
         temporal_view: { strategy: "composite", default: [zoom.temporal_view] },
@@ -459,6 +552,29 @@ for (const mode of ["interaction", "time"]) {
         } finally { await mounted.close(); }
     });
 }
+
+test("external linked selections cannot bring clipped records back into bins", async () => {
+    const scalability = { temporal_view: { strategy: "composite", default: [
+        { strategy: "binning", binning_options: { defined_bin_interval: 10 } },
+        { strategy: "clipping", clipping_options: { trigger: { threshold: 2 } } },
+        zoom.temporal_view,
+    ] } };
+    const mounted = await mount({ mode: "time", scalability,
+        category: fixture("w3", [1, 2, 3, 4], "checkbox-group", "time"),
+        text: fixture("text", [1, 2, 3, 4], "input-text", "time") });
+    const counts = () => [...mounted.container.querySelectorAll('[data-provenance-timeline-bar][data-provenance-bin-count]')]
+        .reduce((total, mark) => total + Number(mark.dataset.provenanceBinCount), 0);
+    try {
+        assert.equal(counts(), 4);
+        await mounted.publish([origin + 1000, origin + 2500]);
+        assert.equal(counts(), 0);
+        await mounted.publish([origin + 1500, origin + 3500]);
+        assert.equal(counts(), 2);
+        await mounted.publish(null);
+        assert.equal(counts(), 4);
+        assert.equal(mounted.changes.length, 0);
+    } finally { await mounted.close(); }
+});
 
 test("text bins and smoothing preserve the recency colors of the plain timeline", async () => {
     const text = fixture("text", [1, 2, 3, 4, 5, 6], "input-text");

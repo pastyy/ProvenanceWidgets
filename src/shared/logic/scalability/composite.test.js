@@ -12,6 +12,7 @@ import { timeSmoothView } from "./strategies/smoothing/sliderTime.js";
 import { aggWinConfig } from "./strategies/window/config.js";
 import { timeZoomConfig } from "./strategies/zoomin/config.js";
 import { timeZoomActions, timeZoomRange } from "./strategies/zoomin/autoZoom.js";
+import { selectionBinConfig, sliderBinConfig } from "./strategies/binning/config.js";
 
 const records = count => Array.from({ length: count }, (_, index) => ({
     kind: "interaction", value: index % 10, timestamp: new Date(index * 1000).toISOString(),
@@ -133,6 +134,45 @@ test("invalid structures fail closed per view and warn once per configuration", 
 
 const clipping = { strategy: "clipping", clipping_options: { trigger: { threshold: 3 } } };
 const smoothing = { strategy: "smoothing", smoothing_options: { trigger: { threshold: 4 }, method: { type: "gaussian", options: { sigma: 1 } } } };
+const binning = { strategy: "binning", binning_options: { defined_bin_interval: 10 } };
+
+for (const [view, otherView, binConfig] of [
+    ["temporal_view", "aggregate_view", selectionBinConfig],
+    ["aggregate_view", "temporal_view", sliderBinConfig],
+]) {
+    test(`${view}: binning/smoothing exclusions validate all branches and warn once`, () => {
+        const configuration = {
+            [view]: { strategy: "composite", default: [clipping], rules: [
+                { when: { interactions: { gt: 100 } }, apply: [smoothing, binning] },
+            ] },
+            [otherView]: { strategy: "composite", default: [clipping] },
+        };
+        const warnings = [];
+        const original = console.warn;
+        try {
+            console.warn = warning => warnings.push(warning);
+            for (const count of [10, 111]) {
+                const resolved = resolveScalability(configuration, records(count));
+                assert.equal(active(resolved, "clipping", view), false);
+                assert.equal(active(resolved, "binning", view), false);
+                assert.equal(active(resolved, "smoothing", view), false);
+                assert.equal(active(resolved, "clipping", otherView), true);
+            }
+            assert.equal(warnings.length, 1);
+
+            configuration[view].default = [binning];
+            configuration[view].rules[0].apply = [smoothing];
+            assert.ok(binConfig(resolveScalability(configuration, records(10)), "interaction"));
+            assert.equal(active(resolveScalability(configuration, records(111)), "smoothing", view), true);
+
+            const badOptions = { ...binning, binning_options: { bin_count: 0 } };
+            const resolved = resolveScalability(composite([clipping, badOptions], view), records(10));
+            assert.equal(binConfig(resolved, "interaction"), null);
+            assert.equal(active(resolved, "clipping", view), true);
+            assert.equal(warnings.length, 1);
+        } finally { console.warn = original; }
+    });
+}
 test("legacy zoom visibility aliases remain valid with the new options", () => {
     for (const [visibility, expected] of [["always-shown", "all-active"], ["after-threshold", "after-trigger"], ["off", "off"]]) {
         const config = { temporal_view: { strategy: "zoom_in", zoom_in_options: { visibility } } };
@@ -143,8 +183,10 @@ test("legacy zoom visibility aliases remain valid with the new options", () => {
 const zoom = { strategy: "zoom_in", zoom_in_options: { visibility: "after-trigger", trigger: { threshold: 2, auto_zoom: true } } };
 const windowing = { strategy: "window", window_options: { window_size: 20, window_start: 30 } };
 for (const [view, combinations] of [
-    ["temporal_view", [[clipping, zoom], [clipping, smoothing], [zoom, smoothing], [clipping, zoom, smoothing]]],
-    ["aggregate_view", [[clipping, smoothing], [clipping, windowing], [smoothing, windowing], [clipping, smoothing, windowing]]],
+    ["temporal_view", [[clipping, zoom], [clipping, smoothing], [zoom, smoothing], [clipping, zoom, smoothing],
+        [clipping, binning], [binning, zoom], [clipping, binning, zoom]]],
+    ["aggregate_view", [[clipping, smoothing], [clipping, windowing], [smoothing, windowing], [clipping, smoothing, windowing],
+        [clipping, binning], [binning, windowing], [clipping, binning, windowing]]],
 ]) {
     for (const combination of combinations) {
         test(`${view} supports ${combination.map(action => action.strategy).join(" + ")}`, () => {

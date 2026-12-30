@@ -1,28 +1,37 @@
 import { binIndex, binThresholds } from "./thresholds.js";
 
 // Project the log once per widget. Samples extend the clock but never add selections.
-export function selectionHistory(records, mode, config, include = () => true) {
+export function selectionHistory(records, mode, config, include = () => true, { startTime, endTime, startCount = 0, range } = {}) {
     if (!config) return null;
     const timed = mode === "time";
     const events = records.filter(r => r.kind === "interaction");
-    const origin = timed ? Date.parse(records[0]?.timestamp) : 0;
+    const origin = timed ? startTime ?? Date.parse(records[0]?.timestamp) : 0;
     const position = (r, i) => timed ? (Date.parse(r.timestamp) - origin) / 1000 : i;
-    const end = events.length ? position(records.at(-1), events.length) : 0;
-    const cuts = config.algorithm ? binThresholds(config, 0, end, () => events.map(position)) : null;
+    const fullEnd = !events.length ? 0 : timed && endTime != null
+        ? (endTime - origin) / 1000
+        : position(records.at(-1), events.length);
+    const [low, high] = range ?? [0, fullEnd];
+    const end = high - low;
+    const items = events.flatMap((record, index) => {
+        const start = position(record, index);
+        const stop = index + 1 < events.length ? position(events[index + 1], index + 1) : fullEnd;
+        if (range && (timed ? start < low || start > high : stop <= low || start >= high)) return [];
+        return [{ record, index: index + 1, start: Math.max(low, start) - low, stop: Math.min(high, stop) - low }];
+    });
+    const cuts = config.algorithm ? binThresholds(config, 0, end, () => items.map(item => item.start)) : null;
     if (config.algorithm && !cuts && end > 0) return null;
     const rows = new Map(), gaps = [];
     let section = 0;
-    events.forEach((record, i) => {
+    items.forEach(({ record, index, start, stop }) => {
         const selection = Array.isArray(record.value) ? record.value : [record.value];
-        const start = position(record, i);
-        const stop = events[i + 1] ? position(events[i + 1], i + 1) : end;
         // One interaction can occupy several rows but always restores the same selection.
-        const item = { start, stop, index: i + 1, section, selection };
+        const included = include(record, startCount + index);
+        const item = { start, stop, index, section, selection, included };
         if (cuts) item.bin = binIndex(cuts, start);
         if (selection[0] == null) {
-            if (include(record, i + 1)) gaps.push(item);
+            if (included) gaps.push(item);
             section += 1;
-        } else if (include(record, i + 1)) {
+        } else {
             for (const value of selection) {
                 if (!rows.has(value)) rows.set(value, []);
                 rows.get(value).push(item);

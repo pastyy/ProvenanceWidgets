@@ -27,11 +27,13 @@ export interface ScalabilityCondition {
 }
 
 export type TemporalScalabilityAction =
+  | { strategy: "binning"; binning_options?: TemporalBinningOptions }
   | { strategy: "clipping"; clipping_options?: TemporalClippingOptions }
   | { strategy: "zoom_in"; zoom_in_options?: TemporalZoomInOptions }
   | { strategy: "smoothing"; smoothing_options?: SmoothingOptions };
 
 export type AggregateScalabilityAction =
+  | { strategy: "binning"; binning_options?: AggregateBinningOptions }
   | { strategy: "clipping"; clipping_options?: AggregateClippingOptions }
   | { strategy: "smoothing"; smoothing_options?: SmoothingOptions }
   | { strategy: "window"; window_options?: WindowOptions };

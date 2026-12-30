@@ -122,7 +122,7 @@ const Rangeslider = (props) => {
     });
     const scalability = useMemo(() => resolveScalability(props.scalability, serializedProvenance.data),
         [props.scalability, serializedProvenance]);
-    const { aggregateProvenance } = useMemo(() => resolveRecordAggregateView({
+    const { aggregateProvenance, retainedRecords } = useMemo(() => resolveRecordAggregateView({
         records: serializedProvenance.data,
         provenance: strategy,
         strategyFactory,
@@ -132,8 +132,8 @@ const Rangeslider = (props) => {
     }), [serializedProvenance, strategy, strategyFactory, scalability, containerWidth, provenanceMode]);
     const binnedSegments = useMemo(() => {
         const binConfig = sliderBinConfig(scalability);
-        return binConfig && binRangeHistory(serializedProvenance.data, { min, max, ...binConfig });
-    }, [serializedProvenance.data, min, max, scalability]);
+        return binConfig && binRangeHistory(retainedRecords, { min, max, ...binConfig });
+    }, [retainedRecords, min, max, scalability]);
     const smoothingSamples = useMemo(() => resolveSliderAggregateSmoothing({
         scalability,
         records: serializedProvenance.data,

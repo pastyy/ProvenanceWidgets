@@ -50,6 +50,7 @@ const clipping = { strategy: "clipping", clipping_options: { trigger: { type: "i
 const smoothing = { strategy: "smoothing", smoothing_options: { method: { type: "gaussian", options: { sigma: 1 } }, trigger: { threshold: 4 } } };
 const zoom = { strategy: "zoom_in", zoom_in_options: { modes: ["interactions"], visibility: "after-trigger", trigger: { threshold: 3, auto_zoom: false } } };
 const windowing = { strategy: "window", window_options: { window_size: 20, window_start: 30 } };
+const binning = { strategy: "binning", binning_options: { defined_bin_interval: 10 } };
 const fixture = (type, mode, count = 12) => ({ schemaVersion: 2, widgetId: "widget", widgetType: type, mode,
     data: Array.from({ length: count + 1 }, (_, index) => ({
         value: type === "input-text" ? `query-${index}` : type === "range-slider" ? [index % 12 * 4, index % 12 * 4 + 20]
@@ -61,14 +62,14 @@ const fixture = (type, mode, count = 12) => ({ schemaVersion: 2, widgetId: "widg
 const config = (actions, view) => ({ temporal_view: { strategy: "none" }, aggregate_view: { strategy: "none" },
     [view]: { strategy: "composite", default: actions } });
 
-async function mount(Widget, initial) {
+async function mount(Widget, initial, providerProps) {
     const container = document.createElement("div"); document.body.append(container);
     const root = createRoot(container);
     let props = initial;
     const render = async extra => {
         props = { ...props, ...extra };
         await act(async () => root.render(createElement(StrictMode, null,
-            createElement(ProvenanceProvider, null, createElement(Widget, props)))));
+            createElement(ProvenanceProvider, providerProps, createElement(Widget, props)))));
     };
     await render();
     return { container, render, async close() { await act(async () => root.unmount()); container.remove(); } };
@@ -89,6 +90,201 @@ async function select(container) {
     assert.ok(selection && selection.style.display !== "none", "selection is active");
     return ["x", "y", "width", "height"].map(key => selection.getAttribute(key));
 }
+
+async function clearHorizontalZoom() {
+    const overlay = document.querySelector('[data-provenance-temporal-brush="widget"] .overlay');
+    await act(async () => {
+        overlay.dispatchEvent(new browserWindow.MouseEvent("mousedown", { bubbles: true, view: browserWindow, clientX: 20, clientY: 20, buttons: 1 }));
+        browserWindow.dispatchEvent(new browserWindow.MouseEvent("mouseup", { bubbles: true, view: browserWindow, clientX: 20, clientY: 20 }));
+    });
+}
+
+const temporalBinTotal = () => [...document.querySelectorAll('[data-provenance-timeline-bar][data-provenance-bin-count]')]
+    .reduce((total, mark) => total + Number(mark.dataset.provenanceBinCount), 0);
+const binnedTextValues = container => [...container.querySelectorAll('[data-text-mode="binning"] [data-provenance-bin-count]')]
+    .map(mark => mark.dataset.provenanceTemporalValue);
+
+for (const [type, Widget, eventName] of [
+    ["checkbox-group", CheckboxGroup, "provenance-timeline-toggle"],
+    ["radio-group", RadioGroup, "provenance-timeline-toggle"],
+    ["dropdown", SingleSelectDropdown, "provenance-dropdown-toggle"],
+    ["multiselect", MultiSelectDropdown, "provenance-dropdown-toggle"],
+    ["input-text", InputText, "provenance-dropdown-toggle"],
+]) {
+    for (const mode of ["interaction", "time"]) {
+        test(`${type}/${mode}: bin overview, binned zoom, clear, and disjoint clipping`, async () => {
+            const mounted = await mount(Widget, { id: "widget", options: ["a", "b"], mode, freeze: true,
+                provenance: fixture(type, mode), scalability: config([binning, clipping, zoom], "temporal_view") }, { crossFilter: true });
+            try {
+                await open(eventName);
+                assert.equal(temporalBinTotal(), 6);
+                await select(document);
+                assert.equal(temporalBinTotal(), mode === "time" || type === "input-text" ? 3 : 4);
+                if (type === "input-text") {
+                    const queries = binnedTextValues(mounted.container).sort();
+                    assert.deepEqual(queries, ["query-10", "query-8", "query-9"]);
+                }
+                await clearHorizontalZoom();
+                assert.equal(temporalBinTotal(), 6);
+                await select(document);
+                await mounted.render({ provenance: fixture(type, mode, 24) });
+                assert.equal(temporalBinTotal(), 6);
+            } finally { await mounted.close(); }
+        });
+    }
+}
+
+test("InputText ignores removed aggregate binning but still applies aggregate clipping", async () => {
+    const mounted = await mount(InputText, { id: "widget", freeze: true, provenance: fixture("input-text", "interaction"),
+        scalability: { aggregate_view: binning } });
+    try {
+        const input = mounted.container.querySelector('input');
+        await act(async () => {
+            input.focus();
+            Object.getOwnPropertyDescriptor(browserWindow.HTMLInputElement.prototype, "value").set.call(input, "");
+            input.dispatchEvent(new browserWindow.Event("input", { bubbles: true }));
+        });
+        const suggestions = () => [...mounted.container.querySelectorAll('[role="listbox"] [role="option"]')];
+        assert.equal(suggestions().length, 13);
+        await mounted.render({ scalability: config([clipping, binning], "aggregate_view") });
+        assert.equal(suggestions().length, 6);
+    } finally { await mounted.close(); }
+});
+
+test("InputText supports an unclipped binned overview with automatic zoom", async () => {
+    const automatic = { ...zoom, zoom_in_options: { ...zoom.zoom_in_options,
+        trigger: { threshold: 3, auto_zoom: true } } };
+    const mounted = await mount(InputText, { id: "widget", freeze: true, provenance: fixture("input-text", "interaction"),
+        scalability: config([binning, automatic], "temporal_view") });
+    try {
+        await open();
+        assert.deepEqual(binnedTextValues(mounted.container).sort(), ["query-10", "query-11", "query-12"]);
+        await clearHorizontalZoom();
+        assert.equal(temporalBinTotal(), 12);
+    } finally { await mounted.close(); }
+});
+
+const rawTextValues = container => [...container.querySelectorAll('[data-text-mode="bar"] div[data-provenance-temporal-value]')]
+    .map(row => row.dataset.provenanceTemporalValue);
+
+test("InputText retains a zoom reduced to one interaction by clipping", async () => {
+    const lastOnly = { ...clipping, clipping_options: { trigger: { threshold: 1 } } };
+    const mounted = await mount(InputText, { id: "widget", freeze: true, provenance: fixture("input-text", "interaction"),
+        scalability: config([binning, clipping, zoom], "temporal_view") });
+    try {
+        await open();
+        const overlay = mounted.container.querySelector('[data-provenance-temporal-brush] .overlay');
+        await act(async () => {
+            for (const [target, type, x, buttons] of [[overlay, "mousedown", 260, 1], [browserWindow, "mousemove", 400, 1], [browserWindow, "mouseup", 400, 0]]) {
+                target.dispatchEvent(new browserWindow.MouseEvent(type, { bubbles: true, view: browserWindow, clientX: x, clientY: 20, buttons }));
+            }
+        });
+        assert.ok(binnedTextValues(mounted.container).includes("query-12"));
+        await mounted.render({ scalability: config([binning, lastOnly, zoom], "temporal_view") });
+        assert.deepEqual(binnedTextValues(mounted.container), ["query-12"]);
+        await mounted.render({ provenance: fixture("input-text", "interaction", 13) });
+        assert.equal(temporalBinTotal(), 1);
+    } finally { await mounted.close(); }
+});
+
+test("InputText auto-zooms to one timestamp in a binned time view", async () => {
+    const automatic = { ...zoom, zoom_in_options: { ...zoom.zoom_in_options,
+        trigger: { type: "interaction", threshold: 1, auto_zoom: true } } };
+    const mounted = await mount(InputText, { id: "widget", mode: "time", freeze: true, provenance: fixture("input-text", "time"),
+        scalability: config([binning, automatic], "temporal_view") });
+    try {
+        await open();
+        assert.deepEqual(binnedTextValues(mounted.container), ["query-12"]);
+        await clearHorizontalZoom();
+        assert.equal(temporalBinTotal(), 12);
+    } finally { await mounted.close(); }
+});
+
+test("InputText keeps local zoom across binning branches with cross-filtering", async () => {
+    const scalability = { temporal_view: { strategy: "composite", rules: [
+        { when: { interactions: { eq: 13 } }, apply: [zoom] },
+    ], default: [binning, zoom] } };
+    const mounted = await mount(InputText, { id: "widget", freeze: true, provenance: fixture("input-text", "interaction"),
+        scalability }, { crossFilter: true });
+    try {
+        await open();
+        await select(document);
+        const selected = binnedTextValues(mounted.container);
+        assert.ok(selected.length > 0 && selected.length < 12);
+        await mounted.render({ provenance: fixture("input-text", "interaction", 13) });
+        assert.deepEqual(rawTextValues(mounted.container), selected);
+        await mounted.render({ provenance: fixture("input-text", "interaction", 14) });
+        assert.deepEqual(binnedTextValues(mounted.container), selected);
+        assert.equal(temporalBinTotal(), selected.length);
+    } finally { await mounted.close(); }
+});
+
+for (const [type, Widget, selector] of [
+    ["single-slider", Singleslider, "[data-provenance-aggregate-bin]"],
+    ["range-slider", Rangeslider, "[data-provenance-aggregate-range][data-provenance-bin-count]"],
+]) {
+    test(`${type}: scrolling does not change clipped bin boundaries, counts or restore targets`, async () => {
+        const history = fixture(type, "interaction");
+        const restored = [];
+        const mounted = await mount(Widget, { id: "widget", min: 0, max: 100, freeze: true,
+            onChange: (value, meta) => { if (meta?.source === "history") restored.push(value); },
+            provenance: history, scalability: config([binning, windowing], "aggregate_view") });
+        const snapshot = () => [...mounted.container.querySelectorAll(selector)].map(mark => [
+            mark.dataset.provenanceAggregateBin ?? mark.dataset.provenanceAggregateRange,
+            Number(mark.dataset.provenanceBinCount), mark.getAttribute("aria-label"),
+        ]);
+        try {
+            const full = snapshot();
+            assert.ok(full.length > 0);
+            const viewport = mounted.container.querySelector('[data-provenance-slider-viewport="windowed"]');
+            const scroll = async offset => act(async () => {
+                viewport.scrollLeft = offset;
+                viewport.dispatchEvent(new browserWindow.Event("scroll"));
+            });
+            await scroll(880);
+            assert.deepEqual(snapshot(), full);
+            await mounted.render({ scalability: config([windowing, clipping, binning], "aggregate_view") });
+            const recent = snapshot();
+            assert.ok(recent.length > 0);
+            assert.ok(recent.reduce((total, [, count]) => total + count, 0) < full.reduce((total, [, count]) => total + count, 0));
+            assert.ok(recent.every(([bounds]) => full.some(([original]) => bounds === original)));
+            await scroll(180);
+            assert.deepEqual(snapshot(), recent);
+            const mark = mounted.container.querySelector(selector);
+            await act(async () => mark.dispatchEvent(new browserWindow.MouseEvent("click", { bubbles: true })));
+            assert.equal(restored.length, 1);
+            assert.ok(history.data.slice(-6).some(record => JSON.stringify(record.value) === JSON.stringify(restored[0])));
+
+            const quantile = { strategy: "binning", binning_options: { algorithm: "quantile", bin_count: 2 } };
+            await mounted.render({ scalability: config([quantile, clipping, windowing], "aggregate_view") });
+            const adaptive = snapshot();
+            const retained = { ...history, data: [history.data[0], ...history.data.slice(-6)] };
+            await mounted.render({ provenance: retained, scalability: config([quantile, windowing], "aggregate_view") });
+            assert.deepEqual(snapshot(), adaptive);
+            await mounted.render({ provenance: fixture(type, "interaction", 0) });
+            assert.deepEqual(snapshot(), []);
+        } finally { await mounted.close(); }
+    });
+}
+
+test("SuperProvenance bins only the clipped and zoomed interactions", async () => {
+    const interactions = fixture("single-slider", "interaction").data.slice(1).map((record, index) =>
+        ({ widgetId: index % 2 ? "a" : "b", time: new Date(record.timestamp), color: "#123456", index }));
+    const mounted = await mount(SuperTemper, { id: "widget", interactions, widgetIds: ["a", "b"],
+        scalability: config([clipping, binning, zoom], "temporal_view") });
+    const raw = () => mounted.container.querySelectorAll("[data-provenance-super-interaction]");
+    const total = () => [...mounted.container.querySelectorAll('[data-provenance-super-track="a"] [data-provenance-super-bin], [data-provenance-super-track="b"] [data-provenance-super-bin]')]
+        .reduce((sum, element) => sum + Number(element.dataset.provenanceBinCount), 0);
+    try {
+        assert.equal(total(), 6);
+        assert.equal(raw().length, 0);
+        await select(document);
+        assert.equal(total(), 4);
+        assert.equal(raw().length, 0);
+        await clearHorizontalZoom();
+        assert.equal(total(), 6);
+    } finally { await mounted.close(); }
+});
 
 for (const [type, Widget] of [["single-slider", Singleslider], ["range-slider", Rangeslider]]) {
     for (const mode of ["interaction", "time"]) {
@@ -171,6 +367,33 @@ test("aggregate branch updates preserve user scroll until window exits", async (
 });
 
 for (const mode of ["interaction", "time"]) {
+    test(`InputText/${mode}: standalone and composite zoom share the tracks and brush`, async () => {
+        const mounted = await mount(InputText, { id: "widget", mode, freeze: true, provenance: fixture("input-text", mode),
+            scalability: { temporal_view: zoom } });
+        const layout = () => {
+            const tracks = mounted.container.querySelector('[data-text-mode="bar"]');
+            assert.ok(tracks);
+            const brush = mounted.container.querySelector("[data-provenance-temporal-brush]");
+            return {
+                label: brush.querySelector("svg").getAttribute("aria-label"),
+                rows: [...tracks.querySelectorAll("[data-provenance-temporal-value]")].map(row => [
+                    row.dataset.provenanceTemporalValue, row.style.order,
+                    row.querySelector("[data-provenance-selection-track]").style.background,
+                ]),
+            };
+        };
+        try {
+            await open();
+            const overview = layout();
+            const selection = await select(mounted.container);
+            const zoomed = layout();
+            assert.ok(zoomed.rows.length < overview.rows.length);
+            await mounted.render({ scalability: config([zoom], "temporal_view") });
+            assert.deepEqual(layout(), overview);
+            assert.deepEqual(await select(mounted.container), selection);
+            assert.deepEqual(layout(), zoomed);
+        } finally { await mounted.close(); }
+    });
     test(`InputText/${mode}: clipping and zoom coexist`, async () => {
         const mounted = await mount(InputText, { id: "widget", mode, freeze: true, provenance: fixture("input-text", mode), scalability: config([clipping, zoom], "temporal_view") });
         try { await open(); await select(mounted.container); } finally { await mounted.close(); }

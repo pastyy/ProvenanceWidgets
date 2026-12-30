@@ -1,6 +1,6 @@
 import { binIndex, binThresholds } from "./thresholds.js";
 
-export function binSuperTemporalHistory(interactions, options, selectedPositions) {
+export function binSuperTemporalHistory(interactions, options, selectedPositions, startPosition = 0) {
     const end = interactions.length;
     if (!options) return null;
     if (end === 0) return [];
@@ -21,7 +21,7 @@ export function binSuperTemporalHistory(interactions, options, selectedPositions
             });
         }
         const bin = bins.get(index);
-        const entry = { interaction, sequenceIndex };
+        const entry = { interaction, sequenceIndex: startPosition + sequenceIndex };
         bin.entries.push(entry);
         const { widgetId } = interaction;
         if (!bin.widgets.has(widgetId)) bin.widgets.set(widgetId, []);

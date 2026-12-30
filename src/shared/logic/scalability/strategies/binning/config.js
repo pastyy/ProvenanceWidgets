@@ -1,4 +1,5 @@
 import { binningDefaults } from "./binningDefaults.js";
+import { strategyConfig } from "../../composite.js";
 
 export function withDefaultScalabilityView(scalability, view, fallback) {
     return scalability?.[view] || !fallback
@@ -26,7 +27,7 @@ export function validBinOptions(options) {
 }
 
 export function selectionBinConfig(scalability, mode) {
-    const view = scalability?.temporal_view;
+    const view = strategyConfig(scalability, "temporal_view", "binning");
     const options = view?.binning_options ?? {};
     if (!isBinning(view) || !validBinOptions(options)) return null;
     if (options.algorithm || options.defined_bin_interval !== undefined) {
@@ -43,7 +44,7 @@ export function selectionBinConfig(scalability, mode) {
 }
 
 export function sliderBinConfig(scalability) {
-    const view = scalability?.aggregate_view;
+    const view = strategyConfig(scalability, "aggregate_view", "binning");
     const options = view?.binning_options ?? {};
     if (!isBinning(view) || !validBinOptions(options)) return null;
     if (options.algorithm || options.defined_bin_interval !== undefined || options.bin_width !== undefined) {
@@ -53,6 +54,7 @@ export function sliderBinConfig(scalability) {
 }
 
 export function superTemporalBinConfig(view) {
+    view = strategyConfig({ temporal_view: view }, "temporal_view", "binning");
     const options = view?.binning_options ?? {};
     return isBinning(view) && validBinOptions(options) ? options : null;
 }

@@ -10,7 +10,7 @@ export function recordAggView({
     scalability = resolveScalability(scalability, records);
     const config = clipConfig(scalability, { view: "aggregate_view", width });
     const period = clipPeriod({ records, config, mode });
-    if (!period.boundary) return { ...period, aggregateProvenance: provenance };
+    if (!period.boundary) return { ...period, aggregateProvenance: provenance, retainedRecords: records };
 
     const display = strategyFactory();
     // This period starts without a baseline. Its first interaction is selection 1.
@@ -23,5 +23,5 @@ export function recordAggView({
         });
     }
     display.hasUserInteracted = remaining.length > 0;
-    return { ...period, aggregateProvenance: display };
+    return { ...period, aggregateProvenance: display, retainedRecords: remaining };
 }

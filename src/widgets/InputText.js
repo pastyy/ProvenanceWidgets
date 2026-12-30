@@ -25,13 +25,7 @@ import {
 import useElementSize from "../shared/hooks/useElementSize.js";
 import Chart, { INPUT_TEXT_TEMPORAL_HEIGHT } from "./Chart.js";
 import { InputTextHistory } from "./InputTextTracks.js";
-import { TextBinningAggregate } from "./InputTextBinning.js";
-import {
-    groupTextBinningByLength,
-    isBinning,
-    resolveRecordAggregateView,
-    textBinningPoints,
-} from "../shared/logic/scalability/index.js";
+import { resolveRecordAggregateView } from "../shared/logic/scalability/index.js";
 import {
     callInputTextCallbacks,
     getControlledInputTextValue,
@@ -70,7 +64,6 @@ const InputText = (props) => {
     const [isDropdownVisible, setDropdownVisible] = useState(false);
     const temporalView = props.scalability?.temporal_view;
     const showTracks = ["none", "smoothing", "binning"].includes(temporalView?.strategy);
-    const aggregateBinning = isBinning(props.scalability?.aggregate_view);
     const elementRef = useRef(null);
     const [measureContainer, { width: containerWidth }] = useElementSize();
     const setContainerRef = useCallback(node => {
@@ -289,20 +282,8 @@ const InputText = (props) => {
         applyRegisteredValue(revertedValue, "history");
     }, [revertedValue, applyRegisteredValue]);
 
-    const showBinningAggregate = aggregateBinning && showSuggestions && !isDropdownVisible;
-    const binningPoints = useMemo(() => (
-        showBinningAggregate ? textBinningPoints(serializedProvenance.data) : []
-    ), [serializedProvenance.data, showBinningAggregate]);
-    const binningGroups = useMemo(() => {
-        if (!showBinningAggregate) return [];
-        const query = text === currentValue ? "" : text.toLocaleLowerCase();
-        return groupTextBinningByLength(query
-            ? binningPoints.filter(({ value }) => value.toLocaleLowerCase().includes(query))
-            : binningPoints);
-    }, [binningPoints, currentValue, showBinningAggregate, text]);
-
     const suggestions = useMemo(() => {
-        if (aggregateBinning || !aggregateProvenance?.aggregateData || !hasProvenance) return [];
+        if (!aggregateProvenance?.aggregateData || !hasProvenance) return [];
 
         const query = text.toLocaleLowerCase();
         const entries = [...aggregateProvenance.aggregateData.entries()]
@@ -336,7 +317,7 @@ const InputText = (props) => {
                     interpolateOranges
                 ) || "#f4bd88",
         }));
-    }, [aggregateBinning, aggregateProvenance, hasProvenance, text, historyVersion]);
+    }, [aggregateProvenance, hasProvenance, text, historyVersion]);
 
     const commitValue = (
         value,
@@ -439,7 +420,7 @@ const InputText = (props) => {
 
             {!isDropdownVisible &&
                 showSuggestions &&
-                (aggregateBinning ? binningGroups.length > 0 : suggestions.length > 0) && (
+                suggestions.length > 0 && (
                     <div
                         role="listbox"
                         aria-label={
@@ -462,15 +443,7 @@ const InputText = (props) => {
                             overflowY: "auto",
                         }}
                     >
-                        {aggregateBinning ? (
-                            <TextBinningAggregate
-                                groups={binningGroups}
-                                provenance={aggregateProvenance}
-                                selected={text}
-                                onSelect={selectSuggestion}
-                                visualize={visualize}
-                            />
-                        ) : suggestions.map(({
+                        {suggestions.map(({
                             value,
                             record,
                             width,

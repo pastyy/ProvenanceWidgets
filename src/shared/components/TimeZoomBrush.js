@@ -1,7 +1,7 @@
 import { useBrushActivity } from "../contexts/CrossFilterContext.js";
 import SelectionNotice from "./SelectionNotice.js";
 import { buildAdaptiveSliderTicks } from "../logic/sliderTicks.js";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { brushX, select, ticks } from "d3";
 import useElementSize from "../hooks/useElementSize.js";
 import { styleZoomBrush } from "./brushAppearance.js";
@@ -14,6 +14,8 @@ export default function TimeZoomBrush({ id, label, widget, mode, domain, value, 
     const live = useRef({ value, onChange, onCommit });
     live.current = { value, onChange, onCommit };
     const instance = useRef(null);
+    const localDrag = useRef(false);
+    const [commitRevision, setCommitRevision] = useState(0);
     const [min, max] = domain;
     const setDragging = useBrushActivity();
     const candidates = mode === "time"
@@ -33,12 +35,18 @@ export default function TimeZoomBrush({ id, label, widget, mode, domain, value, 
             const range = event.selection?.map(x => x / width * 100) ?? [0, 100];
             live.current.onChange(range);
             if (event.type === "end") {
+                localDrag.current = false;
                 setDragging(false);
                 live.current.onCommit(range);
+                setCommitRevision(revision => revision + 1);
             }
         };
         const brush = brushX().extent([[0, 0], [width, 32]])
-            .on("start", event => { if (event.sourceEvent) setDragging(true); })
+            .on("start", event => {
+                if (!event.sourceEvent) return;
+                localDrag.current = true;
+                setDragging(true);
+            })
             .on("brush end", change);
         instance.current = brush;
         const group = select(brushRef.current).call(brush);
@@ -47,16 +55,17 @@ export default function TimeZoomBrush({ id, label, widget, mode, domain, value, 
         group.call(brush.move, range[0] === 0 && range[1] === 100
             ? null : range.map(percent => percent / 100 * width));
         return () => {
+            localDrag.current = false;
             group.on(".brush", null);
             instance.current = null;
         };
     }, [width, setDragging]);
 
     useEffect(() => {
-        if (!instance.current || !brushRef.current) return;
+        if (!instance.current || !brushRef.current || localDrag.current) return;
         select(brushRef.current).call(instance.current.move,
             value[0] === 0 && value[1] === 100 ? null : value.map(percent => percent / 100 * width));
-    }, [value[0], value[1], width]);
+    }, [value[0], value[1], width, commitRevision]);
 
     return (
         <div ref={measure} data-provenance-temporal-brush={id} data-provenance-selection-state={selectionState}>

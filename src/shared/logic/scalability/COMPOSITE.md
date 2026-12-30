@@ -95,23 +95,41 @@ all scalability strategies and stops matching; the normal base view remains.
 
 | View | Allowed strategies |
 | --- | --- |
-| Temporal | `clipping`, `zoom_in`, `smoothing`, individually or any combination |
-| Aggregate | `clipping`, `smoothing`, `window`, individually or any combination |
+| Temporal | `clipping`, `zoom_in`, `smoothing`, `binning` |
+| Aggregate | `clipping`, `smoothing`, `window`, `binning` |
+
+These actions can appear individually or in combination, except `binning` and
+`smoothing` cannot appear in the same `apply` or `default`. Different branches
+may use them separately.
 
 `window` remains SingleSlider/RangeSlider-only, with integer value domains.
 Smoothing still depends on widget capabilities: numeric curves for Sliders,
 blurred temporal tracks for categorical widgets and SuperProvenance.
 SuperProvenance ignores composite aggregate smoothing actions while clipping
 still applies. Its standalone aggregate smoothing remains available. InputText
-adaptive smoothing and `binning` remain standalone strategies, not composite actions.
+adaptive smoothing remains standalone.
+
+| Binning view | Supported widgets | Combinations with binning |
+| --- | --- | --- |
+| Temporal | SuperProvenance, RadioGroup, CheckboxGroup, SingleSelectDropdown, MultiSelectDropdown, InputText | Clipping, Zoom In, or both |
+| Aggregate | SingleSlider, RangeSlider | Clipping, Window, or both |
+
+On other widgets, binning is ignored and any supported actions still apply.
+InputText does not bin aggregate suggestions, even with a legacy standalone
+aggregate `binning` configuration.
 Aggregate zoom is not implemented. `none`, nested composite and duplicate
 strategies are not allowed in action arrays; use `[]` to select no strategies.
 
 Array order does not determine execution order:
 
-- Temporal: clip history, smooth the retained data, then zoom the display.
-- Aggregate: clip history, rebuild aggregates, smooth the full value domain,
-  then display the scrolling window.
+- Temporal: clip history first. With Zoom In and Binning, bin the records in
+  the selected range. Clearing zoom restores the binned overview of the
+  retained period. When receiving a cross-filter selection, keep the overview
+  bin boundaries and count only matching records.
+- Aggregate: clip history, then rebuild aggregates and smooth or bin over the
+  original value domain. Fixed/equal interval bins use the whole domain;
+  distribution-based boundaries, bin counts and restore targets use retained
+  records only. Window scroll changes visibility, not the bins.
 
 All changes are display-only. Source records, exports, selected values and
 restore targets stay intact. Zooming and scrolling do not record new history.
@@ -142,10 +160,15 @@ Branches with equivalent zoom/window options preserve user view state. Removing
 and re-enabling a strategy initializes it from its configuration. Window size,
 start and resize behavior otherwise follow the existing window contract.
 
+Manual temporal zoom publishes selections through `<ProvenanceProvider
+crossFilter>` just like standalone Zoom In. Clearing the brush or leaving an
+active Zoom In branch releases its linked selection. Automatic zoom stays local.
+
 ## Validation and checks
 
 Empty conditions or groups, unknown metrics/operators/actions, invalid comparison
-values, duplicate actions and wrong-view strategies invalidate the entire
+values, duplicate actions, wrong-view strategies and binning together with
+smoothing in a branch invalidate the entire
 composite view, including errors in currently unmatched branches. That view
 uses no strategies and emits a deduplicated warning; the other view is unaffected.
 Strategy parameter defaults/normalization continue to apply after structural

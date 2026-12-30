@@ -3,6 +3,7 @@ import SelectionNotice from "../shared/components/SelectionNotice.js";
 import TimelineVis from "./TimelineVis.js";
 import { useBrushActivity, useCrossFilterSource, useLinkedSelection } from "../shared/contexts/CrossFilterContext.js";
 import { focusFromPoints, focusTimeExtent, selectFocusPoints } from "../shared/logic/crossFilter.js";
+import { inputTextBinning, temporalBinningPolicy } from "../shared/logic/scalability/shared/temporalBinning.js";
 import { rectangleZoomStyle, styleZoomBrush } from "../shared/components/brushAppearance.js";
 import {
     useCallback,
@@ -482,7 +483,6 @@ const Chart = ({
     sliderTicksArray,
 }) => {
     const chartRef = useRef(null);
-    const linkedSelection = useLinkedSelection();
     const focusGeometryRef = useRef(null);
     const handleRectangleFocus = useCallback(rectangle => {
         const geometry = focusGeometryRef.current;
@@ -508,11 +508,6 @@ const Chart = ({
     const [brushRange, setBrushRange] = useState(null);
     const [brushTimeRange, setBrushTimeRange] = useState(null);
     const [brushSyncRevision, setBrushSyncRevision] = useState(0);
-    useEffect(() => {
-        if (!linkedSelection) return;
-        setBrushRange(null);
-        setBrushTimeRange(null);
-    }, [linkedSelection?.sourceId, linkedSelection?.owner]);
     const [valueBrushRange, setValueBrushRange] = useState(null);
     const [valueBrushWidth, setValueBrushWidth] = useState(0);
     const valueBrushContainerRef = useRef(null);
@@ -1022,14 +1017,23 @@ const Chart = ({
         temporalBrush: normalizeTemporalBrush(temporalBrush),
     }), [chartData, temporalBrush, temporalZoom]);
 
+    const composite = isCompositeView(scalability);
+    const compositeText = chartData?.isInputText && composite;
+    const clippingHistoryKey = mode === "time" ? clipping.config : composite ? null : clipping.resetKey;
     const temporalHistoryKey = JSON.stringify([
-        target, mode, temporalBrush, temporalZoomKey,
-        mode === "time" ? clipping.config : isCompositeView(scalability) ? null : clipping.resetKey,
+        target, mode, temporalBrush, temporalZoomKey, compositeText ? null : clippingHistoryKey,
     ]);
     const focusEntries = sourceChartData?.isInputText
         ? sourceChartData.inputTextEntries : sourceChartData?.detailedDataEntries ?? [];
-    const focusSource = useCrossFilterSource(target, JSON.stringify([mode, temporalBrush, scalability]),
+    const focusSource = useCrossFilterSource(target, JSON.stringify([mode, temporalBrush, composite ? temporalZoomKey : scalability]),
         focusEntries.flatMap(([, records]) => Array.isArray(records) ? records : []));
+    const textBinConfig = compositeText && temporalBinningPolicy(scalability, mode).config;
+    const linkedSelection = useLinkedSelection(composite && temporalZoom.enabled ? focusSource.owner : undefined);
+    useEffect(() => {
+        if (!linkedSelection) return;
+        setBrushRange(null);
+        setBrushTimeRange(null);
+    }, [linkedSelection?.sourceId, linkedSelection?.owner]);
     if (
         temporalHistory?.chartData !== chartData ||
         temporalHistory?.key !== temporalHistoryKey
@@ -1106,8 +1110,18 @@ const Chart = ({
                 };
                 const low = Math.max(valueAt(nextBrushRange[0]), entryPosition(entries[0]));
                 const high = Math.min(valueAt(nextBrushRange[1]), entryPosition(entries.at(-1)));
-                nextBrushRange = high > low ? [positionAt(low), positionAt(high)] : null;
+                const containsPoint = compositeText && high === low && entries.some(entry => entryPosition(entry) === low);
+                nextBrushRange = high > low || containsPoint ? [positionAt(low), positionAt(high)] : null;
+            } else if (compositeText && !entries.length) {
+                nextBrushRange = null;
             }
+        }
+        if (compositeText && mode === "time" && nextBrushTimeRange && clipping.boundary > 0) {
+            const start = Math.max(clipping.startTime, nextBrushTimeRange[0]);
+            const end = Math.min(clipping.latest, nextBrushTimeRange[1]);
+            const containsRecord = end >= start && filterTemporalEntries(entries, null, [start, end]).length > 0;
+            nextBrushTimeRange = containsRecord ? [start, end] : null;
+            if (!nextBrushTimeRange) nextBrushRange = null;
         }
         if (shouldAutoZoom && !nextBrushTimeRange) {
             const autoRange = getRecordAutoZoomRange(entries, temporalZoom.trigger);
@@ -1245,7 +1259,13 @@ const Chart = ({
                 : getTemporalTimeDomain(allSortedEntries)
             : null;
         const allInputTextEntries = chartData.inputTextEntries ?? [];
-        const inputTextBrushEnabled = Boolean(linkedSelection) || inputTextZoom.visible;
+        const textExtent = mode === "time"
+            ? (clippedTimeRange ?? getTemporalTimeExtent(allInputTextEntries)) : null;
+        const textZoomed = Boolean(inputTextZoom.enabled && temporalZoom.visibility !== "off" && !linkedSelection &&
+            (mode === "time" ? selectedTimeRange && textExtent &&
+                (selectedTimeRange[0] === selectedTimeRange[1] || selectedTimeRange[0] > textExtent[0] || selectedTimeRange[1] < textExtent[1])
+                : brushRange && (brushRange[0] === brushRange[1] || brushRange[0] > 0 || brushRange[1] < allInputTextEntries.length - 1)));
+        const inputTextBrushEnabled = Boolean(linkedSelection) || inputTextZoom.visible || textZoomed;
         const reserveInputTextZoomAxisSpace = inputTextZoom.enabled;
         const inputTextEntries = linkedText
             ? linkedText.points.map(point => allInputTextEntries[point.position])
@@ -1278,7 +1298,9 @@ const Chart = ({
         const focusPlotTimeDomain = clippedTimeRange ?? selectedTimeRange ??
             focusTimeExtent(focusPlotEntries.map(([, records]) => records[0]));
         focusGeometryRef.current = {
-            mode: chartData.mode ?? mode, publish: focusSource.publish,
+            mode: chartData.mode ?? mode,
+            publish: !composite || temporalZoom.enabled && normalizeTemporalBrush(temporalBrush) && temporalZoom.visibility !== "off"
+                ? focusSource.publish : () => {},
             sourceEntries: focusIsText ? allInputTextEntries : allSortedEntries,
             entries: focusPlotEntries, positions: focusPlotPositions,
             timeDomain: focusPlotTimeDomain, height: focusPlotHeight,
@@ -1291,21 +1313,23 @@ const Chart = ({
         const selectionNotice = emptyState && <SelectionNotice id={target} state={emptyState}
             widget={temporalZoom.enabled && !isCompositeView(scalability) ? widget : undefined} />;
 
-        // Reuse the same filtered entries and zoom state as the vertical chart.
-        // Composite keeps its original renderer.
-        if (focusIsText && !isCompositeView(scalability) && (temporalZoom.enabled || clipping.enabled)) {
-            const records = inputTextEntries.map(([, [record]]) => record)
+        if (focusIsText && (textBinConfig || temporalZoom.enabled || clipping.enabled)) {
+            const timed = mode === "time";
+            const bins = textBinConfig && inputTextBinning({
+                entries: allInputTextEntries, mode, config: textBinConfig, linkedPoints: linkedText?.points, extent: textExtent,
+                zoomRange: textZoomed ? brushRange : null, zoomTimeRange: textZoomed ? selectedTimeRange : null,
+            });
+            const records = inputTextEntries
+                .map(([, [record]]) => record)
                 .filter(record => record.kind === "interaction" || (record.kind == null && record.sequenceIndex > 0));
             const history = textHistory(records);
-            const timed = mode === "time";
-            const extent = getTemporalTimeExtent(allInputTextEntries);
-            const timeWindow = selectedTimeRange ?? clippedTimeRange ?? extent;
+            const timeWindow = selectedTimeRange ?? textExtent;
             if (timed && timeWindow && timeWindow[1] > timeWindow[0]) {
                 const [first, last] = timeWindow;
                 history.positions = records.map(record => (new Date(record.time).getTime() - first) / (last - first));
                 history.positions.push(1);
             }
-            const domain = timed ? getTemporalTimeDomain(allInputTextEntries)
+            const domain = timed ? clipping.boundary > 0 ? [clipping.start, clipping.end] : getTemporalTimeDomain(allInputTextEntries)
                 : getInputTextZoomDomain(allInputTextEntries, [0, allInputTextEntries.length - 1]);
             // Convert the horizontal brush back to the original chart coordinates for filtering and events.
             const readSelection = percent => {
@@ -1313,23 +1337,24 @@ const Chart = ({
                     : timeRangeToBrushSelection(percent, [0, 100], inputTextPlotHeight);
                 return { selection, range: brushSelectionToPositionRange(selection, inputTextBrushYPositions) };
             };
-            const brush = inputTextZoom.visible && domain && allInputTextEntries.length > 1 && {
+            const brush = domain && (inputTextZoom.visible || textZoomed) && {
                 domain,
-                value: timed && selectedTimeRange && extent && extent[1] > extent[0]
-                    ? selectedTimeRange.map(t => Math.max(0, Math.min(100, 100 * (t - extent[0]) / (extent[1] - extent[0]))))
+                value: allInputTextEntries.length === 1 ? [50, 50]
+                    : timed && selectedTimeRange && textExtent && textExtent[1] > textExtent[0]
+                    ? selectedTimeRange.map(t => Math.max(0, Math.min(100, 100 * (t - textExtent[0]) / (textExtent[1] - textExtent[0]))))
                     : effectiveBrushRange?.[0] < 0 ? [0, 0] : effectiveBrushRange
                         ? effectiveBrushRange.map(index => 100 * index / (allInputTextEntries.length - 1)) : [0, 100],
                 onChange: percent => {
                     const { selection, range } = readSelection(percent);
-                    handleBrushRangeChange(range, timed ? brushSelectionToTimeRange(selection, extent, inputTextPlotHeight) : null);
+                    handleBrushRangeChange(range, timed ? brushSelectionToTimeRange(selection, textExtent, inputTextPlotHeight) : null);
                 },
                 onCommit: percent => window.dispatchEvent(new CustomEvent("provenance-widgets", {
                     detail: { id: target, widget, mode, interaction: "brush-end", data: readSelection(percent) },
                 })),
             };
             return <InputTextTracks id={target} label={chartData.tooltipLabel} height={inputTextPlotHeight}
-                history={history} mode={mode} reverseRows brush={brush} notice={selectionNotice}
-                domain={temporalZoom.enabled && !emptyState && inputTextZoomDomain}
+                history={history} bins={bins} mode={mode} reverseRows brush={brush} notice={selectionNotice}
+                empty={textZoomed && !records.length} domain={temporalZoom.enabled && !emptyState && (!bins || textZoomed) && inputTextZoomDomain}
                 tooltip={index => getTooltipAnchorProps(tooltipId, () => formatTemporalTooltip({
                     label: chartData.tooltipLabel, value: records[index].value, record: records[index], kind: "input",
                 }))}

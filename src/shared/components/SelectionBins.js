@@ -20,13 +20,18 @@ export function useSelectionBins(history, value, trackWidth) {
         }
     }, [history, value, trackWidth, groups]);
     if (!history) return null;
-    const bins = groups.flatMap(bin => bin[0].index === expanded ? bin.map(r => [r]) : [bin]);
+    const bins = groups.flatMap(group => {
+        const items = group.filter(item => item.included);
+        if (!items.length) return [];
+        if (group[0].index === expanded) return items.map(item => ({ items: [item], first: item, last: item }));
+        return [{ items, first: group[0], last: group.at(-1) }];
+    });
     const latest = bins.at(-1);
-    const last = latest?.at(-1);
+    const last = latest?.items.at(-1);
     const latestFill = last && (history.colorFor?.(last) ?? selectionTimelineColor(last.start / history.end));
     const scale = trackWidth / history.end;
     const darkRange = getContrastColor(latestFill) === "white"
-        ? { start: latest[0].start * scale, end: last.stop * scale }
+        ? { start: latest.first.start * scale, end: latest.last.stop * scale }
         : null;
     return { bins, latestFill, darkRange, setExpanded, labelRef, labelWidth: width, trackWidth, history };
 }
@@ -49,11 +54,10 @@ export default function SelectionBins({ binning, value, tooltipId, widgetId, onR
                     style={{ position: "absolute", insetBlock: 0, left: percent(g.start), width: percent(g.stop - g.start),
                         background: "repeating-linear-gradient(135deg,#fff 0 4px,#dedede 4px 5.5px)" }} />
             ))}
-            {bins.map(items => {
-                const first = items[0], last = items.at(-1);
+            {bins.map(({ items, first, last }, index) => {
                 const span = last.stop - first.start;
                 const badge = "×" + items.length;
-                const fill = history.colorFor?.(last) ?? (items === bins.at(-1) ? latestFill : historyColor);
+                const fill = history.colorFor?.(items.at(-1)) ?? (index === bins.length - 1 ? latestFill : historyColor);
                 // Text bins retain the original recency scale. Limit stops to visible pixels.
                 let background = fill;
                 if (history.colorFor && items.length > 1) {
@@ -62,7 +66,7 @@ export default function SelectionBins({ binning, value, tooltipId, widgetId, onR
                         history.colorFor(items[Math.round(i * (items.length - 1) / steps)]));
                     background = `linear-gradient(to right, ${colors.join(", ")})`;
                 }
-                const range = items.length > 8 ? label(first) + " … " + label(last) : items.map(label).join(", ");
+                const range = items.length > 8 ? label(items[0]) + " … " + label(items.at(-1)) : items.map(label).join(", ");
                 const detail = widgetId + " · " + value + " " + badge + "\n" + range;
                 // Only the count needs to clear the label. Keep the entire time axis behind it.
                 const overlap = Math.max(0, labelWidth + 2 * ROW_HORIZONTAL_PADDING - first.start * trackWidth / end);
@@ -75,7 +79,7 @@ export default function SelectionBins({ binning, value, tooltipId, widgetId, onR
                         {...getTooltipAnchorProps(tooltipId, detail)}
                         aria-label={action ? action + " " + detail : detail}
                         onClick={items.length > 1 ? () => setExpanded(first.index)
-                            : onRestore && (event => onRestore(value, first, event, { selection: first.selection }))}
+                            : onRestore && (event => onRestore(value, items[0], event, { selection: items[0].selection }))}
                         style={{
                             ...selectionTimelineBarStyle(percent(first.start), percent(span), fill),
                             background,

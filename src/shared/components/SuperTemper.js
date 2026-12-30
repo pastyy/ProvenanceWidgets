@@ -60,14 +60,13 @@ export default function SuperTemper({
     const key = JSON.stringify([id, temporalBrush, config]);
     const domain = [temporalView.clipping.startCount, temporalView.clipping.end];
     const focus = useCrossFilterSource(id, key, interactions);
-    const linkedSelection = useLinkedSelection();
+    const binConfig = superTemporalBinConfig(scalability?.temporal_view);
+    const linkedSelection = useLinkedSelection(binConfig || (isCompositeView(scalability) && config.enabled) ? focus.owner : undefined);
     useEffect(() => {
         if (linkedSelection) setSelection(null);
     }, [linkedSelection?.sourceId, linkedSelection?.owner]);
     const linked = selectFocusPoints(linkedSelection, visibleInteractions.map((record, index) => ({ record, position: index, end: index + 1 })), id);
     const fullLinked = selectFocusPoints(linkedSelection, interactions.map((record, index) => ({ record, position: index })), id);
-    const binning = binSuperTemporalHistory(visibleInteractions, superTemporalBinConfig(scalability?.temporal_view),
-        linked && new Set(linked.points.map(({ position }) => position)));
     const selectionState = linked ? linked.state === "empty" && fullLinked.state === "selected" ? "outside" : linked.state : null;
     const metric = timeZoomMetric(entries, config.trigger.type);
     const reset = !previous.current || previous.current.key !== key ||
@@ -79,7 +78,11 @@ export default function SuperTemper({
             : rebaseHistoricalZoomRange(selection.value, selection.end, visibleInteractions.length)
         : [0, 100];
     const zoomed = range[0] > 0 || range[1] < 100;
-    const bars = binning || linked?.state === "empty" ? [] : superTimeBars(visibleInteractions, range);
+    const localBars = !linked && zoomed ? superTimeBars(visibleInteractions, range) : null;
+    const binning = localBars
+        ? binSuperTemporalHistory(localBars.map(bar => bar.interaction), binConfig, undefined, localBars[0]?.sequenceIndex)
+        : binSuperTemporalHistory(visibleInteractions, binConfig, linked && new Set(linked.points.map(({ position }) => position)));
+    const bars = binning || linked?.state === "empty" ? [] : localBars ?? superTimeBars(visibleInteractions, range);
 
     useEffect(() => {
         const prior = previous.current;

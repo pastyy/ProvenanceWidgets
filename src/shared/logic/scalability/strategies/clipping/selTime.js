@@ -4,7 +4,7 @@ import { clipConfig } from "./config.js";
 import { clipPeriod } from "./period.js";
 
 /** Pure display projection. Never mutate the controller, source records, or source strategy. */
-function clippedView(records, provenance, config, mode) {
+function clippedView(records, provenance, config, mode, retainBoundarySelection) {
     const period = clipPeriod({ records, config, mode });
     const { boundary, cutoff, startTime } = period;
     if (!boundary) return { ...period, provenance };
@@ -16,7 +16,7 @@ function clippedView(records, provenance, config, mode) {
     {
         const baseline = records.slice(0, cutoff + 1).findLast(record => record.kind !== "sample");
         if (baseline) {
-            display.insert(baseline.value, { time: new Date(startTime), kind: "baseline" });
+            display.insert(retainBoundarySelection ? baseline.value : [], { time: new Date(startTime), kind: "baseline" });
             if (config.view === "aggregate_view") {
                 display.aggregateData.clear();
                 for (const key of ["index", "selections", "interactions", "selectionIndex", "interactionIndex"]) {
@@ -37,11 +37,12 @@ function clippedView(records, provenance, config, mode) {
 
 /** One configuration/trigger contract for all four categorical selection widgets. */
 export function selTimeView({
-    scalability, provenance, records = [], mode = "interaction", width = 0,
+    scalability, provenance, records = [], mode = "interaction", width = 0, retainBoundarySelection = true,
 }) {
     scalability = resolveScalability(scalability, records);
     const resolveView = view => clippedView(
-        records, provenance, clipConfig(scalability, { view, width }), mode
+        records, provenance, clipConfig(scalability, { view, width }), mode,
+        view !== "temporal_view" || retainBoundarySelection
     );
     const temporal = resolveView("temporal_view");
     const aggregate = resolveView("aggregate_view");

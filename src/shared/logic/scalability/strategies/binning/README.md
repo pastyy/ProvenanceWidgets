@@ -14,7 +14,10 @@ algorithm in `binning_options`. All numeric options must be integers of at least
 Defined and equal intervals use the full axis. The other algorithms use slider
 values, range endpoints or temporal event starts. BinGuru rounds cuts to integers.
 Repeated cuts collapse and empty bins are omitted, so fewer bins may appear.
-Original values and timestamps keep their precision. InputText groups by length.
+Original values and timestamps keep their precision.
+
+See [Composite scalability](../../COMPOSITE.md) for supported combinations
+and the order in which clipping, binning, zooming and scrolling apply.
 
 ## Temporal selection
 
@@ -72,11 +75,8 @@ bin ends at the domain maximum. Legacy `bin_width` is still accepted.
   an endpoint does not count. Clicking or pressing Enter or Space restores the
   latest selection that overlapped the bin. Grids exceeding 10,000 bins fall
   back to native bars to bound rendering cost.
-- InputText uses `strategy: "binning"` without a width. It groups submissions
-  by character length and counts each query, excluding baselines and samples.
-
 SingleSlider defaults to binning when the aggregate view is omitted.
-RangeSlider and InputText require explicit selection. Without an algorithm or interval, slider binning uses
+RangeSlider requires explicit selection. Without an algorithm or interval, slider binning uses
 [binningDefaults.js](./binningDefaults.js) for its default width.
 
 Run `node playground/binning/serve.mjs` to compare both sliders.

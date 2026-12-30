@@ -45,6 +45,11 @@ or threshold.
   and 7–17. The left bound is the cutoff: at 15, the ten interactions 6–15
   contribute to aggregate statistics; temporal selection intervals can carry
   their existing state across the left edge.
+- With Temporal Binning, the cutoff record and earlier records do not count
+  as bin members or restore targets. Categorical tracks start with no carried
+  selection at the cutoff, so zoom details cannot restore the clipped state.
+  InputText keeps showing raw detail if a zoom selection still contains a
+  single retained record; it returns to the overview when no selection remains.
 - Time triggers keep the latest threshold seconds of recorded history.
 - Imported history uses the same rolling window. Reaching an exact multiple
   of the threshold no longer clears the view.

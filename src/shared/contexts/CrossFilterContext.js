@@ -78,7 +78,10 @@ export function useBrushActivity() {
 }
 
 export const useBrushDragging = () => useContext(CrossFilterContext).dragging;
-export const useLinkedSelection = () => useContext(CrossFilterContext).selection;
+export function useLinkedSelection(localOwner) {
+    const { selection } = useContext(CrossFilterContext);
+    return localOwner && selection?.owner === localOwner ? null : selection;
+}
 export const useLinkedSequence = () => useContext(CrossFilterContext).sequence;
 export const useCrossFilterEnabled = () => useContext(CrossFilterContext).enabled;
 
@@ -96,6 +99,7 @@ export function useCrossFilterSource(id, resetKey, records = []) {
     });
     useEffect(() => () => clear(id, owner), [id, owner, clear]);
     return useMemo(() => ({
+        owner,
         publish: input => publish(id, owner, input),
         clear: () => clear(id, owner),
     }), [id, owner, publish, clear]);

@@ -129,7 +129,7 @@ const Singleslider = (props) => {
     });
     const scalability = useMemo(() => resolveScalability(defaultedScalability, serializedProvenance.data),
         [defaultedScalability, serializedProvenance]);
-    const { aggregateProvenance } = useMemo(() => resolveRecordAggregateView({
+    const { aggregateProvenance, retainedRecords } = useMemo(() => resolveRecordAggregateView({
         records: serializedProvenance.data,
         provenance: strategy,
         strategyFactory,
@@ -140,10 +140,10 @@ const Singleslider = (props) => {
     const binnedAggregate = useMemo(() => {
         const binConfig = sliderBinConfig(scalability);
         if (!binConfig || max <= min) return null;
-        const interactions = serializedProvenance.data.filter(record => record.kind === "interaction");
+        const interactions = retainedRecords.filter(record => record.kind === "interaction");
         const bins = binSliderHistory(interactions, { min, max, ...binConfig });
         return bins && { bins, total: interactions.length };
-    }, [scalability, min, max, serializedProvenance.data]);
+    }, [scalability, min, max, retainedRecords]);
     const smoothingSamples = useMemo(() => resolveSliderAggregateSmoothing({
         scalability,
         records: serializedProvenance.data,

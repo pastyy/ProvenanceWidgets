@@ -7,7 +7,7 @@ import { selTimeView } from "../logic/scalability/index.js";
 
 /** Shared display-only clipping and brush state for categorical selection widgets. */
 export default function useSelTimeScale({
-    id, widget, mode, provenance, scalability, records = [], elementRef,
+    id, widget, mode, provenance, scalability, records = [], elementRef, retainBoundarySelection,
 }) {
     const [width, setWidth] = useState(0);
     const [selection, setSelection] = useState(null);
@@ -26,7 +26,7 @@ export default function useSelTimeScale({
         return () => observer.disconnect();
     }, [elementRef]);
 
-    const view = selTimeView({ scalability, mode, provenance, records, width });
+    const view = selTimeView({ scalability, mode, provenance, records, width, retainBoundarySelection });
     const brushKey = mode === "time" ? JSON.stringify([id, mode, view.period.config]) : `${id}:${view.resetKey}`;
     const timeDomain = view.timeDomain ?? getSelectionTimeDomain(records);
     const brushRange = selection?.key === brushKey

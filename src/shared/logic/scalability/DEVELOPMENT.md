@@ -12,7 +12,7 @@ independent from React and browser rendering.
 scalability/
 ├── index.js                 # Stable shared entry point for widget consumers
 ├── strategies/
-│   ├── binning/             # Aggregate slider and text bins, temporal selection groups
+│   ├── binning/             # Aggregate slider bins and temporal interaction groups
 │   ├── clipping/            # Rolling history windows and hidden-record notices
 │   │   ├── README.md
 │   │   ├── index.js

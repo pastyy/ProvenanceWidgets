@@ -7,7 +7,7 @@ const operators = {
     gte: (actual, expected) => actual >= expected,
     eq: (actual, expected) => actual === expected,
 };
-const optionNames = { clipping: "clipping_options", zoom_in: "zoom_in_options", smoothing: "smoothing_options", window: "window_options" };
+const optionNames = { clipping: "clipping_options", zoom_in: "zoom_in_options", smoothing: "smoothing_options", window: "window_options", binning: "binning_options" };
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
 export function scalabilityMetrics(records = []) {
@@ -48,14 +48,14 @@ const validCondition = (condition, ancestors = new Set()) => {
 
 const validActions = (actions, view) => {
     if (!Array.isArray(actions)) return false;
-    const allowed = view === "temporal_view" ? ["clipping", "zoom_in", "smoothing"] : ["clipping", "smoothing", "window"];
+    const allowed = view === "temporal_view" ? ["clipping", "zoom_in", "smoothing", "binning"] : ["clipping", "smoothing", "window", "binning"];
     const seen = new Set();
     return actions.every(action => {
         if (!isObject(action) || !allowed.includes(action.strategy) || seen.has(action.strategy)) return false;
         seen.add(action.strategy);
         return Object.keys(action).every(key => key === "strategy" || key === optionNames[action.strategy]) &&
             (action[optionNames[action.strategy]] === undefined || isObject(action[optionNames[action.strategy]]));
-    });
+    }) && !(seen.has("binning") && seen.has("smoothing"));
 };
 
 function resolveView(viewConfig, view, metrics) {

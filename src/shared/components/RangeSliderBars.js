@@ -73,6 +73,7 @@ const RangeSliderBars = ({
                                 data-provenance-aggregate-range={
                                     `${segment.low},${segment.high}`
                                 }
+                                data-provenance-bin-count={binnedSegments ? segment.count : undefined}
                                 aria-label={
                                     `Restore range to ${restoreRange[0]}–${restoreRange[1]}`
                                 }
