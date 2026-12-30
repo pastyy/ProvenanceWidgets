@@ -1,4 +1,4 @@
-export { smoothConfig, resolveCategoricalTemporalSmoothing } from "./config.js";
+export { smoothConfig, resolveCategoricalTemporalSmoothing, resolveTextTemporalSmoothing } from "./config.js";
 export { shouldSmooth } from "./trigger.js";
 export { smoothSavgol } from "./savgol.js";
 export { smoothGaussian } from "./gaussian.js";

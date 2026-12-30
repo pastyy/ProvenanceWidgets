@@ -21,12 +21,12 @@ ones. Baselines and samples do not add dots.
 Before the trigger, the line connects the original dots. After the trigger,
 the selected Savitzky–Golay, Gaussian or B-spline method fits the row positions
 using the same method options as slider timelines. Time mode uses elapsed
-seconds. Smoothing is display-only. Use the separate `zoom_in` strategy for
-an interactive brush.
+seconds. Smoothing is display-only.
 
-[Composite rules and combinations](../../COMPOSITE.md) support smoothing on
-other compatible controls. InputText trajectories use the standalone
-configuration above.
+Use [Composite rules](../../COMPOSITE.md) to combine `smoothing` with `clipping`,
+`zoom_in`, or both. The trigger uses the full history; the trajectory shows
+only the submissions retained by clipping and the current selection.
+`smoothing` and `binning` cannot share a branch.
 
 ## Categorical Temporal Views
 

@@ -107,7 +107,7 @@ Smoothing still depends on widget capabilities: numeric curves for Sliders,
 blurred temporal tracks for categorical widgets and SuperProvenance.
 SuperProvenance ignores composite aggregate smoothing actions while clipping
 still applies. Its standalone aggregate smoothing remains available. InputText
-adaptive smoothing remains standalone.
+temporal smoothing can be combined with Clipping, Zoom In, or both.
 
 | Binning view | Supported widgets | Combinations with binning |
 | --- | --- | --- |
@@ -122,7 +122,9 @@ strategies are not allowed in action arrays; use `[]` to select no strategies.
 
 Array order does not determine execution order:
 
-- Temporal: clip history first. With Zoom In and Binning, bin the records in
+- Temporal: clip history first. InputText fits its trajectory to the visible
+  submissions, while the smoothing trigger uses the full source history.
+  With Zoom In and Binning, bin the records in
   the selected range. Clearing zoom restores the binned overview of the
   retained period. When receiving a cross-filter selection, keep the overview
   bin boundaries and count only matching records.

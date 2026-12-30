@@ -26,6 +26,11 @@ export function resolveCategoricalTemporalSmoothing(scalability, records) {
     };
 }
 
+export function resolveTextTemporalSmoothing(scalability, records) {
+    const config = smoothConfig(scalability, "temporal_view");
+    return config.enabled ? { method: shouldSmooth(records, config.trigger) ? config.method : null } : null;
+}
+
 /** Smoothing is opt-in per view. Unsupported methods never fall back to Savgol. */
 export function smoothConfig(scalability, view = "aggregate_view") {
     const config = strategyConfig(scalability, view, "smoothing");

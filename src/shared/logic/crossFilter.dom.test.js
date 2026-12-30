@@ -397,6 +397,28 @@ test("receiving composite text bins keep their geometry and count only matching 
     } finally { await mounted.close(); }
 });
 
+test("receiving composite text smoothing respects clipping and linked time selections", async () => {
+    const text = fixture("text", [2, 4, 7, 9], "input-text", "time");
+    const clipping = { strategy: "clipping", clipping_options: { trigger: { type: "interaction", threshold: 3 } } };
+    const smoothing = { strategy: "smoothing", smoothing_options: { method: { type: "gaussian" }, trigger: { threshold: 4 } } };
+    const mounted = await mount({ text, mode: "time", textProps: { scalability: {
+        temporal_view: { strategy: "composite", default: [clipping, zoom.temporal_view, smoothing] },
+    } } });
+    const rows = () => [...mounted.container.querySelectorAll('[data-text-mode="trajectory"] [data-provenance-temporal-value]')]
+        .map(row => row.dataset.provenanceTemporalValue);
+    try {
+        const snapshot = JSON.stringify(mounted.registry().registrations.get("text").getProvenance());
+        assert.deepEqual(rows(), ["query-4", "query-3", "query-2"]);
+        await mounted.publish([origin + 1000, origin + 8000]);
+        assert.deepEqual(rows(), ["query-3", "query-2"]);
+        assert.ok(mounted.container.querySelector('[data-text-trajectory="gaussian"]'));
+        await mounted.publish(null);
+        assert.deepEqual(rows(), ["query-4", "query-3", "query-2"]);
+        assert.equal(JSON.stringify(mounted.registry().registrations.get("text").getProvenance()), snapshot);
+        assert.equal(mounted.changes.length, 0);
+    } finally { await mounted.close(); }
+});
+
 test("default slider bins coexist with a composite temporal view", async () => {
     const mounted = await mount({ category: null, scalability: {
         temporal_view: { strategy: "composite", default: [zoom.temporal_view] },

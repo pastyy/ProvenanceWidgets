@@ -52,6 +52,7 @@ import {
     getClippedTemporalYPositions,
     resolveSliderTemporalSmoothing,
     resolveCategoricalTemporalSmoothing,
+    resolveTextTemporalSmoothing,
 } from "../shared/logic/scalability/index.js";
 import { buildInputTextTemporalEntries } from '../shared/logic/inputTextValue.js';
 import {
@@ -1028,6 +1029,7 @@ const Chart = ({
     const focusSource = useCrossFilterSource(target, JSON.stringify([mode, temporalBrush, composite ? temporalZoomKey : scalability]),
         focusEntries.flatMap(([, records]) => Array.isArray(records) ? records : []));
     const textBinConfig = compositeText && temporalBinningPolicy(scalability, mode).config;
+    const textSmoothing = compositeText && resolveTextTemporalSmoothing(scalability, provenance?.data);
     const linkedSelection = useLinkedSelection(composite && temporalZoom.enabled ? focusSource.owner : undefined);
     useEffect(() => {
         if (!linkedSelection) return;
@@ -1313,21 +1315,26 @@ const Chart = ({
         const selectionNotice = emptyState && <SelectionNotice id={target} state={emptyState}
             widget={temporalZoom.enabled && !isCompositeView(scalability) ? widget : undefined} />;
 
-        if (focusIsText && (textBinConfig || temporalZoom.enabled || clipping.enabled)) {
+        if (focusIsText && (textBinConfig || textSmoothing || temporalZoom.enabled || clipping.enabled)) {
             const timed = mode === "time";
             const bins = textBinConfig && inputTextBinning({
                 entries: allInputTextEntries, mode, config: textBinConfig, linkedPoints: linkedText?.points, extent: textExtent,
                 zoomRange: textZoomed ? brushRange : null, zoomTimeRange: textZoomed ? selectedTimeRange : null,
             });
-            const records = inputTextEntries
-                .map(([, [record]]) => record)
+            const submissions = entries => entries.map(([, [record]]) => record)
                 .filter(record => record.kind === "interaction" || (record.kind == null && record.sequenceIndex > 0));
-            const history = textHistory(records);
-            const timeWindow = selectedTimeRange ?? textExtent;
+            const records = submissions(inputTextEntries);
+            const visibleSubmissions = textSmoothing && inputTextEntries !== allInputTextEntries ? new Set(records) : null;
+            const history = textHistory(visibleSubmissions ? submissions(allInputTextEntries) : records, {
+                newestFirst: Boolean(textSmoothing),
+                include: visibleSubmissions ? record => visibleSubmissions.has(record) : undefined,
+            });
+            const timeWindow = textSmoothing && linkedSelection ? textExtent : selectedTimeRange ?? textExtent;
             if (timed && timeWindow && timeWindow[1] > timeWindow[0]) {
                 const [first, last] = timeWindow;
                 history.positions = records.map(record => (new Date(record.time).getTime() - first) / (last - first));
                 history.positions.push(1);
+                history.seconds = (last - first) / 1000;
             }
             const domain = timed ? clipping.boundary > 0 ? [clipping.start, clipping.end] : getTemporalTimeDomain(allInputTextEntries)
                 : getInputTextZoomDomain(allInputTextEntries, [0, allInputTextEntries.length - 1]);
@@ -1353,12 +1360,13 @@ const Chart = ({
                 })),
             };
             return <InputTextTracks id={target} label={chartData.tooltipLabel} height={inputTextPlotHeight}
-                history={history} bins={bins} mode={mode} reverseRows brush={brush} notice={selectionNotice}
+                history={history} bins={bins} smoothing={textSmoothing} mode={mode} reverseRows={!textSmoothing}
+                brush={brush} notice={selectionNotice}
                 empty={textZoomed && !records.length} domain={temporalZoom.enabled && !emptyState && (!bins || textZoomed) && inputTextZoomDomain}
                 tooltip={index => getTooltipAnchorProps(tooltipId, () => formatTemporalTooltip({
                     label: chartData.tooltipLabel, value: records[index].value, record: records[index], kind: "input",
                 }))}
-                onRestore={temporalHistoryRestore ? value => restoreWidgetValue?.(target, value, "history") : undefined} />;
+                onRestore={temporalHistoryRestore && !textSmoothing ? value => restoreWidgetValue?.(target, value, "history") : undefined} />;
         }
 
         let calculatedMax = 0;

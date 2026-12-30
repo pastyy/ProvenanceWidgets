@@ -367,6 +367,45 @@ test("aggregate branch updates preserve user scroll until window exits", async (
 });
 
 for (const mode of ["interaction", "time"]) {
+    for (const [label, actions] of [
+        ["clipping", [clipping]], ["zoom", [zoom]], ["clipping and zoom", [clipping, zoom]],
+    ]) test(`InputText/${mode}: temporal smoothing composes with ${label}`, async () => {
+        const provenance = fixture("input-text", mode);
+        const strategy = threshold => config([...actions, { ...smoothing, smoothing_options: {
+            ...smoothing.smoothing_options, trigger: { type: mode, threshold },
+        } }], "temporal_view");
+        const threshold = mode === "time" ? 100 : 10;
+        const mounted = await mount(InputText, { id: "widget", mode, freeze: true, provenance,
+            scalability: strategy(threshold + 100) });
+        const trajectory = () => mounted.container.querySelector('[data-text-mode="trajectory"] [data-text-trajectory]');
+        const marks = () => [...trajectory().querySelectorAll("g path")].map(path => path.getAttribute("d")).join("");
+        const rows = () => [...mounted.container.querySelectorAll('[data-text-mode="trajectory"] [data-provenance-temporal-value]')]
+            .map(row => row.dataset.provenanceTemporalValue);
+        const overview = Array.from({ length: actions.includes(clipping) ? 6 : 12 }, (_, index) => `query-${12 - index}`);
+        try {
+            await open();
+            assert.deepEqual(rows(), overview);
+            assert.equal(trajectory().dataset.textTrajectory, "connected");
+            const originalDots = marks();
+            await mounted.render({ scalability: strategy(threshold) });
+            assert.equal(trajectory().dataset.textTrajectory, "gaussian");
+            assert.equal(marks(), originalDots);
+            assert.doesNotMatch(trajectory().querySelector("path").getAttribute("d"), /NaN|Infinity/);
+            if (!actions.includes(zoom)) {
+                assert.equal(mounted.container.querySelector("[data-provenance-temporal-brush]"), null);
+                return;
+            }
+            await select(mounted.container);
+            const selected = rows();
+            assert.ok(selected.length > 1 && selected.length < overview.length);
+            assert.ok(selected.every(value => overview.includes(value)));
+            assert.equal(marks().match(/M/g).length, selected.length);
+            assert.equal(trajectory().dataset.textTrajectory, "gaussian");
+            await clearHorizontalZoom();
+            assert.deepEqual(rows(), overview);
+            assert.equal(marks(), originalDots);
+        } finally { await mounted.close(); }
+    });
     test(`InputText/${mode}: standalone and composite zoom share the tracks and brush`, async () => {
         const mounted = await mount(InputText, { id: "widget", mode, freeze: true, provenance: fixture("input-text", mode),
             scalability: { temporal_view: zoom } });

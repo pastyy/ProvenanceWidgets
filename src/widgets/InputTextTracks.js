@@ -8,7 +8,7 @@ import useElementSize from "../shared/hooks/useElementSize.js";
 import { useLinkedSelection } from "../shared/contexts/CrossFilterContext.js";
 import { focusMatches } from "../shared/logic/crossFilter.js";
 import { ROW_HORIZONTAL_PADDING as trackInset, TIMELINE_HEIGHT, TIMELINE_ROW_GAP, timelineLabelStyle, selectionTimelineBarStyle, selectionTimelineColor } from "../shared/logic/barAppearance.js";
-import { selectionBinConfig, selectionHistory, smoothConfig, shouldSmooth, textHistory, textTracks } from "../shared/logic/scalability/index.js";
+import { selectionBinConfig, selectionHistory, resolveTextTemporalSmoothing, textHistory, textTracks } from "../shared/logic/scalability/index.js";
 import InputTextSmoothing from "./InputTextSmoothing.js";
 
 const rowHeight = `calc(${TIMELINE_HEIGHT}px + ${TIMELINE_ROW_GAP})`;
@@ -22,10 +22,7 @@ export function InputTextHistory({ id, label, records, mode, scalability, height
         const bins = selectionHistory(records, mode, selectionBinConfig(scalability, mode), include);
         const history = textHistory(entries, { newestFirst: true, include, timeline: mode === "time" && !bins ? records : undefined });
         if (bins) bins.colorFor = item => selectionTimelineColor((item.index - 1) / Math.max(1, entries.length - 1));
-        const config = smoothConfig(scalability, "temporal_view");
-        const smoothing = config.enabled && {
-            method: shouldSmooth(records, config.trigger) ? config.method : null,
-        };
+        const smoothing = resolveTextTemporalSmoothing(scalability, records);
         return { history, bins, smoothing };
     }, [records, mode, scalability, linked, id]);
     return <InputTextTracks id={id} label={label} history={history} height={height} onRestore={onRestore}
