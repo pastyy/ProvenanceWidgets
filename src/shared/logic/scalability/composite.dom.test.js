@@ -447,6 +447,28 @@ for (const mode of ["interaction", "time"]) {
     });
 }
 
+for (const trigger of [{ type: "interaction", threshold: 12 }, { type: "time", threshold: 110 }]) {
+    test(`SuperProvenance uses full history for the ${trigger.type} smoothing trigger but draws only retained interactions`, async () => {
+        const interactions = fixture("single-slider", "interaction").data.slice(1).map((record, index) => ({
+            widgetId: index < 6 ? "older" : "recent", time: new Date(record.timestamp), color: "#123456", index,
+        }));
+        const smoothingAction = { strategy: "smoothing", smoothing_options: { trigger, blur_radius: 2 } };
+        const mounted = await mount(SuperTemper, { id: "widget", interactions: interactions.slice(0, -1),
+            widgetIds: ["older", "recent"], scalability: config([clipping, smoothingAction], "temporal_view") });
+        const overview = () => mounted.container.querySelectorAll("[data-provenance-super-interaction]");
+        const track = id => mounted.container.querySelector(`[data-provenance-super-smoothing="${id}"]`);
+        try {
+            assert.equal(overview().length, 6);
+            assert.equal(track("recent"), null);
+            await mounted.render({ interactions });
+            assert.equal(overview().length, 6);
+            assert.equal(track("recent")?.querySelector("feGaussianBlur").getAttribute("stdDeviation"), "2 0");
+            assert.equal(track("recent").querySelectorAll("g rect").length, 6);
+            assert.equal(track("older").querySelectorAll("g rect").length, 0);
+        } finally { await mounted.close(); }
+    });
+}
+
 test("SuperProvenance clips and smooths the same zoomable history", async () => {
     const interactions = fixture("single-slider", "interaction").data.slice(1).map((record, index) => ({ widgetId: index % 2 ? "a" : "b", time: new Date(record.timestamp), color: "#123456", index }));
     const mounted = await mount(SuperTemper, { id: "widget", interactions, widgetIds: ["a", "b"], scalability: config([clipping, zoom, smoothing], "temporal_view") });

@@ -50,7 +50,7 @@ test("aggregate clipping retains only the configured recent interaction count", 
 });
 
 for (const type of ["savgol", "gaussian", "bspline"]) {
-    test(`standalone aggregate view preserves ${type} smoothing`, () => {
+    test(`SuperProvenance ignores standalone aggregate ${type} smoothing`, () => {
         const superProvenance = makeSuperProvenance();
         const baseline = resolveSuperAggregateView({ superProvenance });
         const view = resolveSuperAggregateView({
@@ -66,11 +66,10 @@ for (const type of ["savgol", "gaussian", "bspline"]) {
             },
         });
 
-        assert.deepEqual(view.boxes.map(box => box.interactionCount), baseline.boxes.map(box => box.interactionCount));
-        assert.ok(Math.abs(view.boxes.reduce((sum, box) => sum + box.width, 0) - 400) < 1e-8);
-        if (type === "gaussian") assert.notDeepEqual(view.boxes.map(box => box.width), baseline.boxes.map(box => box.width));
-        assert.equal(view.boxes.find(box => box.widgetId === "idle").width, 20);
-        assert.equal(view.smoothed, true);
+        assert.deepEqual(view.boxes, baseline.boxes);
+        assert.equal(view.clipping.boundary, 0);
+        assert.equal(view.clippingNotice, null);
+        assert.equal(Object.hasOwn(view, "smoothed"), false);
     });
 }
 

@@ -33,16 +33,17 @@ only the submissions retained by clipping and the current selection.
 Checkbox groups, radio groups, and single/multi-select dropdowns blur each
 option's timeline horizontally after the smoothing trigger is reached. The
 trigger is measured against the widget's full history, not each option or the
-visible brush range. SuperProvenance applies the same blur to each widget row
-after its overview history reaches the trigger. Original records, tooltips and
-replay targets stay intact. No fitted trend line is drawn.
+visible brush range. SuperProvenance also uses its full interaction history
+for the trigger and applies the blur to the records retained by clipping.
+Original records, tooltips and replay targets stay intact. No fitted trend
+line is drawn.
 
 Use `temporal_view.smoothing_options.blur_radius` (percent of track width,
 default 1.2; zero leaves sharp edges). Numerical method options do not control
 these tracks. Without an explicit threshold, smoothing starts at 50 interactions
 or, for a time trigger, 3,600 recorded seconds. The same thresholds apply when
-a composite branch selects smoothing. SuperProvenance supports standalone
-aggregate smoothing for box widths, but ignores composite aggregate smoothing.
+a composite branch selects smoothing. SuperProvenance only supports temporal
+smoothing. Its aggregate box widths use the actual retained interaction counts.
 
 [Source layout](../../../../../README.md)
 

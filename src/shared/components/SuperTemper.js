@@ -52,6 +52,7 @@ export default function SuperTemper({
     });
     const smoothing = resolveSuperTemporalSmoothing({
         interactions: visibleInteractions,
+        sourceInteractions: interactions,
         widgetIds,
         scalability,
     });

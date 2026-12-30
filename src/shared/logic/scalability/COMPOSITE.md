@@ -105,9 +105,9 @@ may use them separately.
 `window` remains SingleSlider/RangeSlider-only, with integer value domains.
 Smoothing still depends on widget capabilities: numeric curves for Sliders,
 blurred temporal tracks for categorical widgets and SuperProvenance.
-SuperProvenance ignores composite aggregate smoothing actions while clipping
-still applies. Its standalone aggregate smoothing remains available. InputText
-temporal smoothing can be combined with Clipping, Zoom In, or both.
+SuperProvenance does not support aggregate smoothing; aggregate clipping still
+applies. InputText temporal smoothing can be combined with Clipping, Zoom In,
+or both.
 
 | Binning view | Supported widgets | Combinations with binning |
 | --- | --- | --- |
