@@ -19,7 +19,7 @@ export const temporal: TemporalViewScalability = {
         { strategy: "clipping", clipping_options: { trigger: { type: "interaction", threshold: 50 } } },
         { strategy: "zoom_in", zoom_in_options: { trigger: { auto_zoom: true } } },
         { strategy: "smoothing", smoothing_options: { method: { type: "gaussian", options: { sigma: 2 } } } },
-    ] }], default: [{ strategy: "binning", binning_options: { auto_binning: true } }],
+    ] }], default: [{ strategy: "binning", binning_options: { defined_bin_interval: 5 } }],
 };
 export const aggregate: AggregateViewScalability = {
     strategy: "composite", default: [

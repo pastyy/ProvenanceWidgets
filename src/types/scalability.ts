@@ -182,21 +182,12 @@ export interface BinningOptions {
   bin_count?: number;
   /** Positive integer in slider units, interactions or seconds. */
   defined_bin_interval?: number;
-  /** Legacy positive integer width for sliders and gap-based timelines. */
+  /** Alias for defined_bin_interval. */
   bin_width?: number;
   bin_breaks?: readonly number[];
 }
 
-export interface TemporalBinningOptions extends BinningOptions {
-  /** Gap-based grouping defaults to Auto when no algorithm or width is set. */
-  auto_binning?: boolean;
-  /** Positive integer gap in CSS pixels. Defaults to 24. */
-  gap_px?: number;
-  /** Reports automatic groups per option for switching to manual mode. */
-  on_auto_bins?: (value: unknown, row: { starts: number[]; span: number; gap: number }) => void;
-  /** Preserve these one-based interaction boundaries until the manual limits are edited. */
-  bin_starts?: number[];
-}
+export type TemporalBinningOptions = BinningOptions;
 
 export type AggregateBinningOptions = BinningOptions;
 

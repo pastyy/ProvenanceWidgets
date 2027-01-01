@@ -17,7 +17,7 @@ export default function useCatTimeScale(options) {
     const resolvedScalability = resolveScalability(options.scalability, options.records);
     options = { ...options, scalability: resolvedScalability };
     const { id, records, mode, scalability, provenance, temporalBrush, widget = "checkbox-group" } = options;
-    const { config: binConfig, retainBoundarySelection } = temporalBinningPolicy(scalability, mode);
+    const { config: binConfig, retainBoundarySelection } = temporalBinningPolicy(scalability);
     const selectionView = useSelTimeScale({ ...options, retainBoundarySelection });
     const config = timeZoomConfig(scalability);
     const enabled = config.enabled && config.modes.includes("interactions") && temporalBrush;
@@ -85,7 +85,7 @@ export default function useCatTimeScale(options) {
         : relativeRange(range) : undefined;
     const binning = options.showTimeline && selectionHistory(retainedRecords, mode, binConfig,
         linkedSelection ? (record, ordinal) => focusMatches(linkedSelection, record, id, ordinal) : undefined,
-        { ...period, endTime: period.latest, range: binRange });
+        { ...period, endTime: period.latest, range: binRange, sourceCount });
     const autoRange = () => {
         const indexes = timeZoomRange(entries, config.trigger);
         if (!indexes) return [0, 100];

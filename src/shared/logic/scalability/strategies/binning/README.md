@@ -6,9 +6,9 @@ Set `strategy: "binning"` and choose a [BinGuru](https://github.com/exploropleth
 algorithm in `binning_options`. The same names work in all views that support
 binning, in both React and Web Components.
 
-| `algorithm` | Active parameter |
+| `algorithm` | Public option or fixed behavior |
 | --- | --- |
-| `defined_interval` | `defined_bin_interval` (default 5) in slider units, interactions or seconds |
+| `defined_interval` | `defined_bin_interval` (`bin_width` is an alias; default 5 for selection timelines) in slider units, interactions or seconds |
 | `equal_interval`, `geometric_interval`, `quantile` | `bin_count` (1–100, default 10) |
 | `percentile` | Fixed cuts at P1, P10, P50, P90 and P99 |
 | `exponential_interval`, `standard_deviation`, `maximum_breaks`, `pretty_breaks`, `ck_means`, `fisher_jenks`, `resiliency` | `bin_count` (1 to 100, default 10) |
@@ -17,6 +17,11 @@ binning, in both React and Web Components.
 | `manual_interval` | `bin_breaks`: explicit integer cuts, e.g. `[-10, 0, 20]` |
 | `unique` | Separates distinct observed values or event positions |
 | `unclassed` | No interior cuts; one bin across the view axis |
+
+The widget API exposes all 17 algorithm names, not every BinGuru 1.0.1 setting.
+`standard_deviation` uses BinGuru's `meanAsBinBoundary: false` and `sdfactor: 1`;
+`resiliency` does not expose the method list or precomputed method results.
+BinGuru's constructor `precision` is not configurable through `binning_options`.
 
 Defined, equal and manual intervals use the view axis. Distribution-based
 algorithms use slider values, range endpoints or temporal event starts. Cuts
@@ -42,47 +47,44 @@ and the order in which clipping, binning, zooming and scrolling apply.
 ## Temporal selection
 
 RadioGroup, SingleSelectDropdown, CheckboxGroup, MultiSelectDropdown and InputText support
-`temporal_view: { strategy: "binning" }`. A multi-selection interaction counts
-once in each selected row. Restoring it restores the whole selection.
-InputText uses one row per submitted string. Expand a group to inspect its
-submissions. Restoring text requires `temporalHistoryRestore={true}`.
-The Showcase defaults to `auto_binning: true`. Turn off Auto binning to select a BinGuru algorithm.
-Without an algorithm or interval, Auto splits each option at large gaps first. A clear always breaks a group.
-For selection widgets, gray marks show earlier groups and orange marks show the latest group per option.
-InputText keeps the orange recency colors of None. A grouped block runs from the
-oldest to the newest submission color. Expanding it reveals the original colors.
-Bars span the same track behind the option labels as Checkbox. The thin line
-inside each group shows actual selection intervals. Activate a group
-to see individual records and activate a single record to restore its value.
-Samples advance time without increasing counts. Baselines do not count.
+`temporal_view: { strategy: "binning" }`. Rows share the same timeline and
+count scale. Distribution-based algorithms such as `quantile` and `ck_means`
+compute cuts from each row's own interactions, within that row's observed
+span. A single instant in time mode appears as a thin mark. Defined, equal and
+manual intervals still use shared cuts; `unclassed` uses one bin across the axis.
+The default is a fixed width of 5 interactions or seconds. Use
+`defined_bin_interval` (or `bin_width`) to change that width, or choose a
+distribution-based algorithm to see per-row boundaries.
 
-For manual grouping use `binning_options: { auto_binning: false, bin_width: 17, gap_px: 24 }`
-inside `temporal_view`. Width limits the full span, including intervening gaps.
-The default is 17 interactions or 170 seconds. The default maximum gap is
-24 CSS pixels. Providing a width
-selects manual mode unless `auto_binning` is explicitly true.
+Each bar is centered vertically. Its width is the bin's interval, its height
+is proportional to the count, and its color reflects the latest visible
+interaction in that bin. Empty bins leave their intervals unpainted without
+compressing the axis. Hover for the interval and count; bins do not restore history.
+
+A multi-selection counts once in each selected row. InputText uses one row per
+submitted string. Clears do not add a count or split a bin. Samples advance time
+without adding counts, and baselines do not count. Linked selections change counts
+and recency without moving the cuts or rescaling the heights.
 
 ## SuperProvenance temporal binning
 
 Set `temporal_view: { strategy: "binning" }` on `SuperProvenanceWidget`.
 The overview and all widget rows share bin boundaries along the merged
-interaction sequence, not elapsed time. Each mark shows the count for its
-row, and the overview shows the widget composition by color. A bin with one
-record restores immediately; a bin with multiple records opens a list so you
-can restore an exact interaction. A linked selection filters the counts and
-records without moving the bin boundaries.
+interaction sequence, not elapsed time. Bar height represents count, and all
+bars are vertically centered. The overview stacks component colors by count;
+each widget row uses its component color. Hover for the interval, total, and
+in the overview, the count by widget. A linked selection filters counts without
+moving the cuts or rescaling the heights.
 
 Use any of the algorithms above. The default is a fixed width of 5
 interactions; `defined_bin_interval` (or legacy `bin_width`) sets the width.
-The gap-based selection options do not apply to this shared axis.
 
 ## Slider temporal binning
 
 Set `temporal_view: { strategy: "binning", binning_options: { defined_bin_interval: 5 } }`
 on SingleSlider or RangeSlider. The same algorithms and parameters above
 apply (including legacy `bin_width`). Width is measured in interactions or
-elapsed seconds. The gap-based selection options and composite combinations
-do not apply.
+elapsed seconds. Composite combinations do not apply.
 
 Only interactions contribute to counts and means. In time mode, baseline and
 sample records can extend the axis. The vertical axis marks bin starts and a

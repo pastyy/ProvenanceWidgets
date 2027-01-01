@@ -36,19 +36,11 @@ const DropdownBarLabel = ({
         provenance,
         positionDomain
     ) * containerWidth;
-    const darkRange = binning?.darkRange;
-    const whiteOverlayWidth = Math.max(
-        0,
-        (darkRange?.end ?? barWidth) - ROW_HORIZONTAL_PADDING
-    );
-    const overlayStart = Math.max(0, (darkRange?.start ?? 0) - ROW_HORIZONTAL_PADDING);
-    const showOverlay = darkRange
-        ? overlayStart < binning.labelWidth && whiteOverlayWidth > overlayStart
-        : shouldRenderBarLabelOverlay({ showTimeline, disableOverlay, barLabelColor, whiteOverlayWidth });
+    const whiteOverlayWidth = Math.max(0, barWidth - ROW_HORIZONTAL_PADDING);
+    const showOverlay = !binning && shouldRenderBarLabelOverlay({ showTimeline, disableOverlay, barLabelColor, whiteOverlayWidth });
 
     return (
         <span
-            ref={binning?.labelRef}
             style={{
                 display: binning ? 'inline-block' : undefined,
                 position: 'relative',
@@ -56,6 +48,7 @@ const DropdownBarLabel = ({
                 pointerEvents: 'none',
                 color: 'black',
                 whiteSpace: 'nowrap',
+                textShadow: binning ? '0 0 2px white, 0 0 2px white' : undefined,
             }}
         >
             {children}
@@ -66,8 +59,6 @@ const DropdownBarLabel = ({
                             position: 'absolute',
                             inset: 0,
                             width: `${whiteOverlayWidth}px`,
-                            maxWidth: darkRange ? '100%' : undefined,
-                            clipPath: darkRange ? `inset(0 0 0 ${overlayStart}px)` : undefined,
                             overflow: 'hidden',
                             color: 'white',
                             whiteSpace: 'nowrap',

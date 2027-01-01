@@ -32,30 +32,18 @@ export const binMethods = {
 };
 
 export function validBinOptions(options) {
-    const { algorithm, bin_count, bin_width, defined_bin_interval, gap_px, bin_starts, bin_breaks } = options;
+    const { algorithm, bin_count, bin_width, defined_bin_interval, bin_breaks } = options;
     return (algorithm === undefined || (typeof algorithm === "string" && Object.hasOwn(binMethods, algorithm))) &&
         (bin_count === undefined || (positiveInteger(bin_count) && bin_count <= 100)) &&
-        [bin_width, defined_bin_interval, gap_px].every(value => value === undefined || positiveInteger(value)) &&
-        (bin_starts === undefined || (Array.isArray(bin_starts) && bin_starts.every(positiveInteger))) &&
+        [bin_width, defined_bin_interval].every(value => value === undefined || positiveInteger(value)) &&
         (algorithm !== "manual_interval" || (Array.isArray(bin_breaks) && bin_breaks.length < maxBins &&
             Array.from(bin_breaks).every(Number.isSafeInteger)));
 }
 
-export function selectionBinConfig(scalability, mode) {
+export function selectionBinConfig(scalability) {
     const view = strategyConfig(scalability, "temporal_view", "binning");
     const options = view?.binning_options ?? {};
-    if (!isBinning(view) || !validBinOptions(options)) return null;
-    if (options.algorithm || options.defined_bin_interval !== undefined) {
-        return { ...options, algorithm: options.algorithm ?? "defined_interval" };
-    }
-    // Keep the existing gap-based timeline when no algorithm is requested.
-    const { auto_binning, bin_width, gap_px = 24, on_auto_bins, bin_starts } = options;
-    const auto = auto_binning ?? (bin_width == null);
-    return {
-        auto, span: bin_width ?? (mode === "time" ? 170 : 17), gap: gap_px,
-        report: auto ? on_auto_bins : undefined,
-        starts: !auto && bin_starts?.length ? new Set(bin_starts) : null,
-    };
+    return isBinning(view) && validBinOptions(options) ? options : null;
 }
 
 export function sliderBinConfig(scalability) {

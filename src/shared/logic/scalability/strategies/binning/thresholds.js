@@ -66,6 +66,10 @@ function fisherBreaks(guru) {
     }
 }
 
+export function usesObservedPositions(algorithm = "defined_interval") {
+    return !["defined_interval", "equal_interval", "manual_interval", "unclassed"].includes(algorithm);
+}
+
 // Interval algorithms span the widget axis. Distribution algorithms use observations.
 export function binThresholds(options, min, max, getValues) {
     if (!options || !validBinOptions(options) || !(max > min)) return null;
@@ -75,8 +79,9 @@ export function binThresholds(options, min, max, getValues) {
     if (algorithm === "unclassed") return [];
     if (algorithm === "manual_interval") return sortedInteriorCuts(bin_breaks, min, max);
 
-    let values = fixed || algorithm === "equal_interval" ? [min, max]
-        : getValues().filter(value => Number.isFinite(value) && value >= min && value <= max);
+    let values = usesObservedPositions(algorithm)
+        ? getValues().filter(value => Number.isFinite(value) && value >= min && value <= max)
+        : [min, max];
     if (!values.length) return [];
     if (algorithm === "unique") return uniqueBreaks(values, max);
     if (algorithm === "exponential_interval") {

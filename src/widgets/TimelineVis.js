@@ -18,7 +18,7 @@ import {
 const UNSELECTED_COLOR = "#E5E5E5";
 
 const TimelineVis = props => props.binning
-    ? <SelectionBins {...props} historyColor={UNSELECTED_COLOR} />
+    ? <SelectionBins {...props} />
     : <TimelineBars {...props} />;
 
 const TimelineBars = ({

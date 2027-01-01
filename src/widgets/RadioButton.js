@@ -6,7 +6,7 @@ import { useRadioGroup } from "../shared/contexts/RadioGroupContext.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import TimelineVis from "./TimelineVis.js";
-import { useSelectionBins } from "../shared/components/SelectionBins.js";
+import { selectionBinsForRow } from "../shared/components/SelectionBins.js";
 import DropdownBarLabel from "../shared/components/DropdownBarLabel.js";
 import {
     formatAggregateTooltip,
@@ -45,7 +45,7 @@ const Radiobutton = ({
     const radioGroup = useRadioGroup();
     const [containerRef, { width: containerWidth }] =
         useElementSize();
-    const binning = useSelectionBins(radioGroup?.binning, value, containerWidth);
+    const binning = selectionBinsForRow(radioGroup?.binning, value);
     const tooltip = useProvenanceTooltip();
     const provenance = radioGroup?.provenance;
     const hasProvenance =

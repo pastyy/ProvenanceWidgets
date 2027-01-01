@@ -27,7 +27,7 @@ import { useTemporalDropdownPanel } from "../provenance/TemporalViewContext.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import TimelineVis from "./TimelineVis.js";
-import { useSelectionBins } from "../shared/components/SelectionBins.js";
+import { selectionBinsForRow } from "../shared/components/SelectionBins.js";
 import DropdownBarLabel from "../shared/components/DropdownBarLabel.js";
 import {
     formatAggregateTooltip,
@@ -78,7 +78,7 @@ const MultiSelectItem = ({
 }) => {
     const [containerRef, { width: containerWidth }] =
         useElementSize();
-    const binning = useSelectionBins(binHistory, optionKey, containerWidth);
+    const binning = selectionBinsForRow(binHistory, optionKey);
     const tooltip = useProvenanceTooltip();
     const timelineVersion =
         provenance?.domain?.get?.("index")?.[1] ?? 0;
@@ -146,6 +146,9 @@ const MultiSelectItem = ({
         <div
             ref={containerRef}
             {...aggregateTooltipProps}
+            onClick={binning ? event => {
+                if (event.target.closest('[data-provenance-temporal-bin="true"]')) event.stopPropagation();
+            } : undefined}
             data-provenance-chart-target={target}
             data-provenance-option={optionKey}
             style={{

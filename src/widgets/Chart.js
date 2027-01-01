@@ -1045,7 +1045,7 @@ const Chart = ({
         ? sourceChartData.inputTextEntries : sourceChartData?.detailedDataEntries ?? [];
     const focusSource = useCrossFilterSource(target, JSON.stringify([mode, temporalBrush, composite ? temporalZoomKey : scalability]),
         focusEntries.flatMap(([, records]) => Array.isArray(records) ? records : []));
-    const textBinConfig = compositeText && temporalBinningPolicy(scalability, mode).config;
+    const textBinConfig = compositeText && temporalBinningPolicy(scalability).config;
     const textSmoothing = compositeText && resolveTextTemporalSmoothing(scalability, provenance?.data);
     const linkedSelection = useLinkedSelection(composite && temporalZoom.enabled ? focusSource.owner : undefined);
     useEffect(() => {

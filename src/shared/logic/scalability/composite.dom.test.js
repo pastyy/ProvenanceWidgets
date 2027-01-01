@@ -150,6 +150,29 @@ for (const [type, Widget, eventName] of [
     }
 }
 
+test("selection time bins show per-option cuts and keep a final instant hoverable", async () => {
+    const provenance = fixture("checkbox-group", "time");
+    const values = [["a"], ["a", "b"], ["a"], ["a"], [], [], [], ["b"], ["b"], ["a", "b"], [], [], ["c"]];
+    provenance.data.forEach((record, index) => { record.value = values[index]; });
+    const mounted = await mount(CheckboxGroup, { id: "widget", options: ["a", "b", "c"], mode: "time", freeze: true,
+        provenance, scalability: { temporal_view: { strategy: "binning", binning_options: { algorithm: "quantile", bin_count: 2 } } } });
+    const bars = value => [...mounted.container.querySelectorAll(`[data-provenance-temporal-bin][data-provenance-temporal-value="${value}"]`)];
+    try {
+        await open("provenance-timeline-toggle");
+        assert.equal(bars("a").length, 2);
+        assert.equal(bars("b").length, 2);
+        assert.match(bars("a")[1].dataset.provenanceTooltipContent, /Time: 30 to 90 s\nCount: 2/);
+        assert.match(bars("b")[1].dataset.provenanceTooltipContent, /Time: 80 to 90 s\nCount: 2/);
+        assert.equal(bars("a")[1].style.height, bars("b")[1].style.height);
+        assert.notEqual(bars("a")[1].style.width, bars("b")[1].style.width);
+        const [instant] = bars("c");
+        assert.match(instant.dataset.provenanceTooltipContent, /Time: 120 to 120 s\nCount: 1/);
+        assert.equal(instant.style.width, "1px");
+        assert.equal(instant.style.left, "calc(100% - 1px)");
+        assert.equal(instant.hasAttribute("tabindex"), false);
+    } finally { await mounted.close(); }
+});
+
 test("InputText ignores removed aggregate binning but still applies aggregate clipping", async () => {
     const mounted = await mount(InputText, { id: "widget", freeze: true, provenance: fixture("input-text", "interaction"),
         scalability: { aggregate_view: binning } });
@@ -527,9 +550,9 @@ test("SuperProvenance bins the overview and each widget row with every algorithm
     } finally { await mounted.close(); }
 });
 
-test("SuperProvenance bins the overview and widget rows and restores the chosen original interaction", async () => {
+test("SuperProvenance centers read-only bins and stacks the counts by widget color", async () => {
     const interactions = fixture("single-slider", "interaction", 5).data.slice(1).map((record, index) =>
-        ({ widgetId: index % 2 ? "b" : "a", time: new Date(record.timestamp), color: "#123456", index }));
+        ({ widgetId: index % 2 ? "b" : "a", time: new Date(record.timestamp), color: index % 2 ? "blue" : "red", index }));
     const restored = [];
     const mounted = await mount(SuperTemper, { id: "widget", interactions, widgetIds: ["a", "b"],
         onRestore: interaction => restored.push(interaction),
@@ -539,22 +562,28 @@ test("SuperProvenance bins the overview and widget rows and restores the chosen 
         const root = mounted.container;
         const bins = [...root.querySelectorAll("[data-provenance-super-bin]")];
         const counts = marks => marks.map(mark => Number(mark.dataset.provenanceBinCount));
-        const firstTrack = [...root.querySelectorAll('[data-provenance-super-track="a"] button')];
+        const firstTrack = [...root.querySelectorAll('[data-provenance-super-track="a"] [data-provenance-super-bin]')];
         assert.deepEqual(counts(bins.slice(0, 3)), [2, 2, 1]);
         assert.deepEqual(counts(firstTrack), [1, 1, 1]);
         assert.equal(firstTrack[1].style.left, bins[1].style.left);
         assert.equal(firstTrack[1].style.width, bins[1].style.width);
+        assert.equal(firstTrack[1].style.height, "50%");
+        assert.equal(firstTrack[1].style.backgroundColor, "red");
+        assert.equal(bins[0].style.height, "100%");
+        assert.equal(bins[0].style.top, "50%");
+        assert.equal(bins[0].style.transform, "translateY(-50%)");
+        assert.deepEqual([...bins[0].children].map(segment => [segment.style.backgroundColor, segment.style.flexGrow]), [["red", "1"], ["blue", "1"]]);
+        assert.match(bins[0].dataset.provenanceTooltipContent, /Interactions: 1 to 2\nCount: 2\na: 1\nb: 1/);
+        assert.equal(bins[0].textContent, "");
+        assert.equal(bins[0].hasAttribute("tabindex"), false);
         assert.equal(root.querySelector("[data-provenance-super-interaction]"), null);
 
         await click(bins[0]);
-        assert.equal(bins[0].getAttribute("aria-expanded"), "true");
-        const detail = root.querySelector("[data-provenance-super-bin-details]");
-        assert.equal(detail.querySelectorAll("li button").length, 2);
-        await click(detail.querySelectorAll("li button")[1]);
         await click(firstTrack[2]);
-        assert.equal(restored.length, 2);
-        assert.equal(restored[0], interactions[1]);
-        assert.equal(restored[1], interactions[4]);
+        await act(async () => firstTrack[2].dispatchEvent(new browserWindow.KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+        assert.equal(bins[0].hasAttribute("aria-expanded"), false);
+        assert.equal(root.querySelector("[data-provenance-super-bin-details]"), null);
+        assert.equal(restored.length, 0);
 
         await mounted.render({ scalability: { temporal_view: { strategy: "none" } } });
         assert.equal(root.querySelector("[data-provenance-super-binning]"), null);

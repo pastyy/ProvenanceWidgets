@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import DropdownBarLabel from "../shared/components/DropdownBarLabel.js";
 import CheckboxZoomAxis from "../shared/components/CheckboxZoomAxis.js";
 import TimeZoomBrush from "../shared/components/TimeZoomBrush.js";
-import SelectionBins, { useSelectionBins } from "../shared/components/SelectionBins.js";
+import SelectionBins, { selectionBinsForRow } from "../shared/components/SelectionBins.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import { useLinkedSelection } from "../shared/contexts/CrossFilterContext.js";
@@ -19,9 +19,8 @@ export function InputTextHistory({ id, label, records, mode, scalability, height
     const { history, bins, smoothing } = useMemo(() => {
         const entries = records.filter(r => r.kind === "interaction" && typeof r.value === "string");
         const include = linked ? (record, ordinal) => focusMatches(linked, record, id, ordinal) : undefined;
-        const bins = selectionHistory(records, mode, selectionBinConfig(scalability, mode), include);
+        const bins = selectionHistory(records, mode, selectionBinConfig(scalability), include);
         const history = textHistory(entries, { newestFirst: true, include, timeline: mode === "time" && !bins ? records : undefined });
-        if (bins) bins.colorFor = item => selectionTimelineColor((item.index - 1) / Math.max(1, entries.length - 1));
         const smoothing = resolveTextTemporalSmoothing(scalability, records);
         return { history, bins, smoothing };
     }, [records, mode, scalability, linked, id]);
@@ -29,9 +28,9 @@ export function InputTextHistory({ id, label, records, mode, scalability, height
         bins={bins} smoothing={smoothing} empty={linked && !history.values.length} />;
 }
 
-function TextRow({ id, label, value, measure, width, marks, bins, smoothing, tooltip, onRestore, order }) {
+function TextRow({ id, label, value, measure, marks, bins, smoothing, tooltip, onRestore, order }) {
     const name = value || "<empty>";
-    const binning = useSelectionBins(bins, value, width);
+    const binning = selectionBinsForRow(bins, value);
     const tooltipId = useProvenanceTooltip();
     const Mark = onRestore ? "button" : "span";
     return (
@@ -53,7 +52,7 @@ function TextRow({ id, label, value, measure, width, marks, bins, smoothing, too
                         ? { position: "absolute", insetInline: trackInset, insetBlock: halfGap }
                         : { flex: 1, height: TIMELINE_HEIGHT, position: "relative" }) }}>
                 {binning && <SelectionBins binning={binning} value={value} widgetId={label} tooltipId={tooltipId}
-                    onRestore={onRestore} background="transparent" />}
+                    background="transparent" />}
                 {marks?.map(mark => (
                     <Mark key={mark.first} {...tooltip?.(mark.first - 1)}
                         type={onRestore ? "button" : undefined}
@@ -102,7 +101,7 @@ export default function InputTextTracks({ id, label, history, height, onRestore,
                 <div style={{ position: "relative", display: "grid", gridAutoRows: smoothing ? "auto" : rowHeight }}>
                     {history.labels.map((value, index) => (
                         <TextRow key={value} id={id} label={label} value={value} measure={index === 0 ? measure : undefined}
-                            width={width} marks={rows?.get(value)} bins={bins} smoothing={smoothing}
+                            marks={rows?.get(value)} bins={bins} smoothing={smoothing}
                             tooltip={tooltip} onRestore={onRestore} order={reverseRows ? -index : undefined} />
                     ))}
                     {smoothing && <InputTextSmoothing history={history} width={width} inset={trackInset} method={smoothing.method} />}

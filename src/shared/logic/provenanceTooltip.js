@@ -217,8 +217,10 @@ export function getTooltipAnchorProps(tooltip, content, options = {}) {
             onMouseOver: event => tooltip.show(resolveContent(), event),
             onMouseMove: event => tooltip.move?.(event, resolveContent()),
             onMouseLeave: () => tooltip.hide(),
-            onFocus: event => tooltip.show(resolveContent(), event),
-            onBlur: () => tooltip.hide(),
+            ...(options.hoverOnly ? {} : {
+                onFocus: event => tooltip.show(resolveContent(), event),
+                onBlur: () => tooltip.hide(),
+            }),
         };
     }
 

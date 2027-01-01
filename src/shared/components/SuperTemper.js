@@ -80,9 +80,10 @@ export default function SuperTemper({
         : [0, 100];
     const zoomed = range[0] > 0 || range[1] < 100;
     const localBars = !linked && zoomed ? superTimeBars(visibleInteractions, range) : null;
+    const startPosition = temporalView.clipping.startCount;
     const binning = localBars
-        ? binSuperTemporalHistory(localBars.map(bar => bar.interaction), binConfig, undefined, localBars[0]?.sequenceIndex)
-        : binSuperTemporalHistory(visibleInteractions, binConfig, linked && new Set(linked.points.map(({ position }) => position)));
+        ? binSuperTemporalHistory(localBars.map(bar => bar.interaction), binConfig, undefined, startPosition + (localBars[0]?.sequenceIndex ?? 0))
+        : binSuperTemporalHistory(visibleInteractions, binConfig, linked && new Set(linked.points.map(({ position }) => position)), startPosition);
     const bars = binning || linked?.state === "empty" ? [] : localBars ?? superTimeBars(visibleInteractions, range);
 
     useEffect(() => {
@@ -116,7 +117,7 @@ export default function SuperTemper({
         <div ref={measure} data-provenance-super-temporal={id}>
             {(!visible || isCompositeView(scalability)) && <SelectionNotice id={id} state={selectionState}
                 widget={enabled && !isCompositeView(scalability) ? "super-provenance" : undefined} />}
-            {binning && <SuperTemporalBins bins={binning} widgetIds={widgetIds} onRestore={onRestore} />}
+            {binning && <SuperTemporalBins history={binning} widgetIds={widgetIds} />}
             {!binning && visibleInteractions.length > 0 && (
                 <div style={{ position: "relative", width: "100%", height: 40, marginBottom: 8 }}>
                     {bars.map(({ interaction, sequenceIndex, left, width }) => (

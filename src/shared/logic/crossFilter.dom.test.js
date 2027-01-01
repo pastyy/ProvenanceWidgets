@@ -683,13 +683,20 @@ for (const [name, Widget] of [["radio group", RadioGroup], ["single-select dropd
         } });
         try {
             const scope = Widget === SingleSelectDropdown ? document : mounted.container;
-            const bins = () => scope.querySelectorAll('[data-provenance-bin-count][data-provenance-temporal-value="b"]').length;
-            assert.equal(bins(), 2);
+            const bin = () => scope.querySelector('[data-provenance-bin-count][data-provenance-temporal-value="b"]');
+            assert.equal(bin().dataset.provenanceBinCount, "2");
+            const { left, width } = bin().style;
             await mounted.publish([origin + 5000, origin + 7000]);
-            assert.equal(bins(), 1);
+            assert.equal(bin().dataset.provenanceBinCount, "1");
+            assert.equal(bin().style.left, left);
+            assert.equal(bin().style.width, width);
+            assert.equal(bin().style.height, "50%");
             await mounted.publish(null);
-            assert.equal(bins(), 2);
+            assert.equal(bin().dataset.provenanceBinCount, "2");
             if (Widget === SingleSelectDropdown) {
+                const prior = mounted.registry().registrations.get("w3").getValue();
+                await act(async () => bin().click());
+                assert.equal(mounted.registry().registrations.get("w3").getValue(), prior);
                 const row = [...scope.querySelectorAll(".p-dropdown-item")].find(option => option.querySelector('[data-provenance-option="a"]'));
                 assert.ok(row);
                 await act(async () => row.click());
@@ -700,7 +707,7 @@ for (const [name, Widget] of [["radio group", RadioGroup], ["single-select dropd
 }
 
 for (const [widgetType, Widget] of [["checkbox-group", CheckboxGroup], ["multiselect", MultiSelectDropdown]]) {
-    for (const mode of ["interaction", "time"]) test(widgetType + " " + mode + " bins restore the entire multi-selection", async () => {
+    for (const mode of ["interaction", "time"]) test(widgetType + " " + mode + " bins count each selected row but do not restore history", async () => {
         const category = fixture("w3", [1, 2, 3, 4], widgetType, mode);
         const states = [[], ["a", "b"], ["b"], [], ["a"]];
         category.data.forEach((record, i) => { record.value = states[i]; });
@@ -711,17 +718,17 @@ for (const [widgetType, Widget] of [["checkbox-group", CheckboxGroup], ["multise
         } });
         try {
             const bins = key => [...document.querySelectorAll(`[data-provenance-bin-count][data-provenance-temporal-value="${key}"]`)];
-            assert.deepEqual(bins("a").map(el => el.dataset.provenanceBinCount), ["1", "1"]);
+            assert.deepEqual(bins("a").map(el => el.dataset.provenanceBinCount), ["2"]);
             assert.deepEqual(bins("b").map(el => el.dataset.provenanceBinCount), ["2"]);
             await mounted.publish([origin + 2000, origin + 2500]);
             assert.equal(bins("a").length, 0);
             assert.equal(bins("b")[0].dataset.provenanceBinCount, "1");
             await mounted.publish(null);
+            const previous = mounted.registry().registrations.get("w3").getValue();
             await act(async () => bins("b")[0].click());
-            assert.equal(bins("b").length, 2);
+            assert.equal(bins("b").length, 1);
             assert.equal(mounted.changes.length, 0);
-            await act(async () => bins("b")[0].click());
-            assert.deepEqual(mounted.registry().registrations.get("w3").getValue(), ["a", "b"]);
+            assert.deepEqual(mounted.registry().registrations.get("w3").getValue(), previous);
         } finally { await mounted.close(); }
     });
 }
@@ -791,10 +798,10 @@ test("text smoothing connects submissions without icons and respects cross-filte
 });
 
 for (const mode of ["interaction", "time"]) {
-    test("text binning groups repeated submissions in " + mode + " mode with optional restore", async () => {
+    test("text bins remain read-only in " + mode + " mode even when raw history can restore", async () => {
         const text = fixture("text", [1, 2, 3, 4], "input-text", mode);
         text.data[2].value = "query-1";
-        const scalability = { temporal_view: { strategy: "binning", binning_options: { auto_binning: true } } };
+        const scalability = { temporal_view: { strategy: "binning" } };
         const mounted = await mount({ mode, text, freeze: false, textProps: { scalability } });
         try {
             const scope = mounted.container.querySelector('[data-text-mode="binning"]');
@@ -802,15 +809,16 @@ for (const mode of ["interaction", "time"]) {
             const bins = () => row().querySelectorAll("[data-provenance-bin-count]");
             assert.equal(bins()[0].dataset.provenanceBinCount, "2");
             await act(async () => bins()[0].click());
-            assert.equal(bins().length, 2);
-            assert.equal(bins()[0].tagName, "SPAN");
+            assert.equal(bins().length, 1);
+            assert.equal(bins()[0].hasAttribute("tabindex"), false);
             assert.equal(mounted.changes.length, 0);
             await mounted.render({ textProps: { temporalHistoryRestore: true, scalability: { temporal_view: {
                 strategy: "binning", binning_options: { algorithm: "defined_interval", defined_bin_interval: 1 },
             } } } });
             assert.equal(bins().length, 2);
+            const previous = mounted.registry().registrations.get("text").getValue();
             await act(async () => bins()[0].click());
-            assert.equal(mounted.registry().registrations.get("text").getValue(), "query-1");
+            assert.equal(mounted.registry().registrations.get("text").getValue(), previous);
         } finally { await mounted.close(); }
     });
 }
@@ -850,12 +858,7 @@ test("text bins and smoothing preserve the recency colors of the plain timeline"
         await mounted.render(props("binning"));
         const bins = () => [...row().querySelectorAll("[data-provenance-bin-count]")];
         assert.equal(bins().length, 2);
-        for (const [i, start, end] of [[0, 0, 2], [1, 3, 4]]) {
-            const gradient = bins()[i].style.backgroundImage;
-            assert.ok(gradient.includes("linear-gradient") && colors.slice(start, end + 1).every(color => gradient.includes(color)), gradient);
-        }
-        await act(async () => bins()[0].click());
-        assert.deepEqual(bins().slice(0, 3).map(bin => bin.style.backgroundColor), colors.slice(0, 3));
+        assert.deepEqual(bins().map(bin => bin.style.backgroundColor), [colors[3], colors[4]]);
         await mounted.render(props("smoothing"));
         const dots = [...mounted.container.querySelectorAll("[data-text-trajectory] g path")];
         assert.deepEqual(dots.filter((_, i) => i !== 3).map(dot => dot.getAttribute("stroke")), colors);
