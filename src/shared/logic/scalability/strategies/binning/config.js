@@ -10,20 +10,35 @@ export function withDefaultScalabilityView(scalability, view, fallback) {
 export const isBinning = view => view?.strategy === "binning";
 
 const positiveInteger = value => Number.isSafeInteger(value) && value >= 1;
+export const maxBins = 10000;
 export const binMethods = {
     defined_interval: "definedInterval",
     equal_interval: "equalInterval",
     geometric_interval: "geometricInterval",
+    exponential_interval: "exponentialBinSizes",
     quantile: "quantile",
     percentile: "percentile",
+    box_plot: "boxPlot",
+    standard_deviation: "standardDeviation",
+    maximum_breaks: "maximumBreaks",
+    pretty_breaks: "prettyBreaks",
+    ck_means: "ckMeans",
+    head_tail_breaks: "headTailBreaks",
+    fisher_jenks: "fisherJenks",
+    unclassed: "unclassed",
+    unique: "unique",
+    manual_interval: "manualInterval",
+    resiliency: "resiliency",
 };
 
 export function validBinOptions(options) {
-    const { algorithm, bin_count, bin_width, defined_bin_interval, gap_px, bin_starts } = options;
+    const { algorithm, bin_count, bin_width, defined_bin_interval, gap_px, bin_starts, bin_breaks } = options;
     return (algorithm === undefined || (typeof algorithm === "string" && Object.hasOwn(binMethods, algorithm))) &&
         (bin_count === undefined || (positiveInteger(bin_count) && bin_count <= 100)) &&
         [bin_width, defined_bin_interval, gap_px].every(value => value === undefined || positiveInteger(value)) &&
-        (bin_starts === undefined || (Array.isArray(bin_starts) && bin_starts.every(positiveInteger)));
+        (bin_starts === undefined || (Array.isArray(bin_starts) && bin_starts.every(positiveInteger))) &&
+        (algorithm !== "manual_interval" || (Array.isArray(bin_breaks) && bin_breaks.length < maxBins &&
+            Array.from(bin_breaks).every(Number.isSafeInteger)));
 }
 
 export function selectionBinConfig(scalability, mode) {

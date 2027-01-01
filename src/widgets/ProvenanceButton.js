@@ -12,6 +12,7 @@ import Chart from "./Chart.js"
 import useProvenance from '../provenance/hooks/useProvenance.js';
 import useWidgetColors from '../provenance/hooks/useWidgetColors.js';
 import useWidgetRegistry from '../provenance/hooks/useWidgetRegistry.js';
+import { useWidgetTemporalView } from '../provenance/TemporalViewContext.js';
 import {
     getProvenanceButtonState,
     getProvenanceButtonTooltip,
@@ -32,8 +33,7 @@ const footprintTooltipStyle = {
 };
 
 const ProvenanceButton = ({ target }) => {
-    const [isTemporalView, setIsTemporalView] = useState(false);
-    const [panelOpen, setPanelOpen] = useState(false);
+    const { open: isTemporalView, forcedOpen, setOpen: setIsTemporalView, panelOpen } = useWidgetTemporalView(target);
     const [registeredComponents] = useProvenance()
     const [widgetColors] = useWidgetColors()
     const { registrations } = useWidgetRegistry();
@@ -105,44 +105,16 @@ const ProvenanceButton = ({ target }) => {
         );
 
     const handleToggle = event => {
-        if (isDisabled) return;
+        if (isDisabled || forcedOpen) return;
         if (panelOpen) event.stopPropagation();
-        setIsTemporalView(previous => !previous);
+        setIsTemporalView(!isTemporalView);
     };
-    
-    useEffect(() => {
-        if (isSelectionGroup) {
-            const event = new CustomEvent('provenance-timeline-toggle', { 
-                detail: { target, open: isTemporalView }
-            });
-            window.dispatchEvent(event);
-        }
-    }, [isTemporalView, target, isSelectionGroup]);
-
-    useEffect(() => {
-        if (isDropdown) {
-            const event = new CustomEvent('provenance-dropdown-toggle', {
-                detail: { target, open: isTemporalView }
-            });
-            window.dispatchEvent(event);
-        }
-    }, [isTemporalView, target, isDropdown]);
-
-    // Panel visibility is separate from the aggregate/temporal view selection.
-    useEffect(() => {
-        setPanelOpen(false);
-        const handlePanelVisibility = event => {
-            if (event.detail?.target === target) setPanelOpen(Boolean(event.detail.open));
-        };
-        window.addEventListener("provenance-panel-visibility", handlePanelVisibility);
-        return () => window.removeEventListener("provenance-panel-visibility", handlePanelVisibility);
-    }, [target]);
 
     useEffect(() => {
         if (buttonState === "hidden" && isTemporalView) {
             setIsTemporalView(false);
         }
-    }, [buttonState, isTemporalView]);
+    }, [buttonState, isTemporalView, setIsTemporalView]);
 
     const getIcon = () => {
         if (buttonState === "disabled") {
@@ -203,7 +175,7 @@ const ProvenanceButton = ({ target }) => {
                             data-provenance-state={buttonState}
                             data-tooltip-id={(!isSelectionGroup && !isDropdown) ? "open-tooltip-" + target : clippingMessage ? viewTooltipId : undefined}
                             onClick={handleToggle}
-                            disabled={isDisabled}
+                            disabled={isDisabled || forcedOpen}
                             style={buttonStyle}
                             text
                             icon={(options) => (

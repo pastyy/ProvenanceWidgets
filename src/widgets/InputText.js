@@ -17,6 +17,7 @@ import {
 import useProvenanceController from "../provenance/hooks/useProvenanceController.js";
 import useRevertedValue from "../provenance/hooks/useRevertedValue.js";
 import useWidgetRegistry from "../provenance/hooks/useWidgetRegistry.js";
+import { useWidgetTemporalView } from "../provenance/TemporalViewContext.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import {
     getContrastColor,
@@ -61,7 +62,7 @@ const InputText = (props) => {
         notifyWidget,
     } = useWidgetRegistry();
     const [showSuggestions, setShowSuggestions] = useState(false);
-    const [isDropdownVisible, setDropdownVisible] = useState(false);
+    const { open: isDropdownVisible } = useWidgetTemporalView(id, "provenance-dropdown-toggle");
     const temporalView = props.scalability?.temporal_view;
     const showTracks = ["none", "smoothing", "binning"].includes(temporalView?.strategy);
     const elementRef = useRef(null);
@@ -262,20 +263,8 @@ const InputText = (props) => {
     ]);
 
     useEffect(() => {
-        const handleToggle = event => {
-            if (event.detail?.target !== id) return;
-            setDropdownVisible(Boolean(event.detail.open));
-            if (event.detail.open) setShowSuggestions(false);
-        };
-        window.addEventListener(
-            "provenance-dropdown-toggle",
-            handleToggle
-        );
-        return () => window.removeEventListener(
-            "provenance-dropdown-toggle",
-            handleToggle
-        );
-    }, [id]);
+        if (isDropdownVisible) setShowSuggestions(false);
+    }, [isDropdownVisible]);
 
     useEffect(() => {
         if (revertedValue === undefined) return;

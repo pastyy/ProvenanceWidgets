@@ -232,7 +232,7 @@ const TemporalBrush = ({
     const candidates = bins ? bins.map((bin, index) => ({
         position: bin.top,
         index,
-        label: mode === "time" ? formatTimeTick(bin.lower) : bin.lower + 1,
+        label: mode === "time" ? formatTimeTick(bin.lower) : Math.ceil(bin.lower) + 1,
     })) : mode === "time"
         ? buildTemporalTimeTicks(timeDomain, height).map(({ value, position }, index) => ({
             position, index, label: formatTimeTick(value),

@@ -18,6 +18,7 @@ import {
 import useProvenanceController from "../provenance/hooks/useProvenanceController.js";
 import useRevertedValue from "../provenance/hooks/useRevertedValue.js";
 import useWidgetRegistry from "../provenance/hooks/useWidgetRegistry.js";
+import { useWidgetTemporalView } from "../provenance/TemporalViewContext.js";
 import Checkbox from "./Checkbox.js";
 import CheckboxGroupContext, {
     useCheckboxGroup,
@@ -158,7 +159,7 @@ const CheckboxGroup = (props) => {
         notifyWidget,
         restoreWidgetValue,
     } = useWidgetRegistry();
-    const [showTimeline, setShowTimeline] = useState(false);
+    const { open: showTimeline } = useWidgetTemporalView(id, "provenance-timeline-toggle");
     const elementRef = useRef(null);
     const propsRef = useRef(props);
     const availableOptionsRef = useRef(availableOptions);
@@ -450,21 +451,6 @@ const CheckboxGroup = (props) => {
         visualize,
         provenanceMode,
     ]);
-
-    useEffect(() => {
-        const handleToggle = event => {
-            if (event.detail?.target !== id) return;
-            setShowTimeline(Boolean(event.detail.open));
-        };
-        window.addEventListener(
-            "provenance-timeline-toggle",
-            handleToggle
-        );
-        return () => window.removeEventListener(
-            "provenance-timeline-toggle",
-            handleToggle
-        );
-    }, [id]);
 
     useEffect(() => {
         if (revertedValue === undefined) return;

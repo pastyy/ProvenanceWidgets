@@ -3,18 +3,38 @@
 Binning groups recorded interactions for display without changing history.
 
 Set `strategy: "binning"` and choose a [BinGuru](https://github.com/exploropleth/binguru)
-algorithm in `binning_options`. All numeric options must be integers of at least 1.
+algorithm in `binning_options`. The same names work in all views that support
+binning, in both React and Web Components.
 
 | `algorithm` | Active parameter |
 | --- | --- |
 | `defined_interval` | `defined_bin_interval` (default 5) in slider units, interactions or seconds |
 | `equal_interval`, `geometric_interval`, `quantile` | `bin_count` (1–100, default 10) |
 | `percentile` | Fixed cuts at P1, P10, P50, P90 and P99 |
+| `exponential_interval`, `standard_deviation`, `maximum_breaks`, `pretty_breaks`, `ck_means`, `fisher_jenks`, `resiliency` | `bin_count` (1 to 100, default 10) |
+| `box_plot` | Quartiles and Tukey fences (1.5 times the IQR) |
+| `head_tail_breaks` | Recursively splits the upper tail at its mean |
+| `manual_interval` | `bin_breaks`: explicit integer cuts, e.g. `[-10, 0, 20]` |
+| `unique` | Separates distinct observed values or event positions |
+| `unclassed` | No interior cuts; one bin across the view axis |
 
-Defined and equal intervals use the full axis. The other algorithms use slider
-values, range endpoints or temporal event starts. BinGuru rounds cuts to integers.
-Repeated cuts collapse and empty bins are omitted, so fewer bins may appear.
-Original values and timestamps keep their precision.
+Defined, equal and manual intervals use the view axis. Distribution-based
+algorithms use slider values, range endpoints or temporal event starts. Cuts
+are sorted, deduplicated and clipped to the axis interior. Most algorithms
+round cuts to integers; `unique` uses midpoints (which may be fractional).
+Original values and timestamps keep their precision. Duplicate observations,
+small histories and axis limits can yield fewer bins than requested.
+
+Manual breaks use slider units in aggregate views and relative seconds or
+interaction positions in temporal views. SuperProvenance always uses merged
+interaction positions. The manual list can be empty and accepts at most 9,999 cuts.
+
+Exponential Interval fits the positive growth ratio numerically instead of
+calling BinGuru's symbolic solver in the render path. Resiliency votes across
+equal interval, quantile, maximum breaks and CKMeans. Fisher-Jenks uses at most
+512 evenly spaced sorted observations to compute cuts, and falls back to CKMeans
+if BinGuru cannot backtrack a valid partition. All observations still count toward
+the displayed bins. None of the algorithms needs a CDN.
 
 See [Composite scalability](../../COMPOSITE.md) for supported combinations
 and the order in which clipping, binning, zooming and scrolling apply.

@@ -8,7 +8,9 @@ import useWidgetRegistry from '../../provenance/hooks/useWidgetRegistry.js';
 import { scaleOrdinal } from 'd3-scale';
 import { schemeCategory10 } from 'd3-scale-chromatic';
 import ProvenanceContext from '../../provenance/ProvenanceContext.js';
+import { useTemporalViewControls } from '../../provenance/TemporalViewContext.js';
 import { useCrossFilterEnabled } from '../contexts/CrossFilterContext.js';
+import { hasStrategy, resolveScalability, strategyConfig } from '../logic/scalability/composite.js';
 import {
     buildSuperInteractionSequence,
     getSuperWidgetIds,
@@ -136,6 +138,12 @@ const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush, aggregate
         });
     }, [prov, registeredComponents, widgetColors, colorScale]);
 
+    const temporalScalability = useMemo(() => resolveScalability(scalability,
+        interactionSequence.map(interaction => ({ ...interaction, kind: "interaction" }))), [scalability, interactionSequence]);
+    const zoomAvailable = hasStrategy(temporalScalability, "temporal_view", "zoom_in") &&
+        strategyConfig(temporalScalability, "temporal_view", "zoom_in")?.zoom_in_options?.visibility !== "off";
+    const controls = useTemporalViewControls(zoomAvailable);
+
     const temporalWidgetIds = useMemo(
         () => getSuperWidgetIds(prov),
         [prov, registeredComponents]
@@ -221,7 +229,7 @@ const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush, aggregate
                     )}
                 </div>
             </div>
-            {(open || (crossFilterEnabled && hasOpened)) && <div hidden={!open}>
+            {hasOpened && <div hidden={!open}>
                 <div
                     style={{
                         position: 'absolute',
@@ -239,12 +247,22 @@ const SuperProvenanceButton = ({ id, prov, scalability, temporalBrush, aggregate
                         flexDirection: 'column',
                         gap: '0.5rem'
                     }}>
+                    {controls && <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem 1rem" }}>
+                        {zoomAvailable && <label>
+                            <input type="checkbox" checked={crossFilterEnabled}
+                                onChange={event => controls.setCrossFilterEnabled(event.currentTarget.checked)} /> Enable cross filtering
+                        </label>}
+                        <label>
+                            <input type="checkbox" checked={controls.openAll}
+                                onChange={event => controls.setOpenAll(event.currentTarget.checked)} /> Open all widget temporal views
+                        </label>
+                    </div>}
                     <SuperTemporalView
                         id={id}
                         interactions={interactionSequence}
                         widgetIds={temporalWidgetIds}
                         onRestore={handleInteractionClick}
-                        scalability={scalability}
+                        scalability={temporalScalability}
                         temporalBrush={temporalBrush}
                         onClippingMessageChange={setTemporalClippingMessage}
                     />

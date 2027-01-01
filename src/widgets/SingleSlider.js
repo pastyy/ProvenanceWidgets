@@ -16,6 +16,7 @@ import {
 import useProvenanceController from "../provenance/hooks/useProvenanceController.js";
 import useRevertedValue from "../provenance/hooks/useRevertedValue.js";
 import useWidgetRegistry from "../provenance/hooks/useWidgetRegistry.js";
+import { useWidgetTemporalView } from "../provenance/TemporalViewContext.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import useClippingBadge from "../shared/hooks/useClippingBadge.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
@@ -84,7 +85,7 @@ const Singleslider = (props) => {
         registerWidget,
         notifyWidget,
     } = useWidgetRegistry();
-    const [isDropdownVisible, setDropdownVisible] = useState(false);
+    const { open: isDropdownVisible } = useWidgetTemporalView(props.id, "provenance-dropdown-toggle");
     const [hasOpenedTemporalView, setHasOpenedTemporalView] = useState(false);
     const [measureContainer, { width: containerWidth }] = useElementSize();
     const elementRef = useRef(null);
@@ -297,20 +298,8 @@ const Singleslider = (props) => {
     ]);
 
     useEffect(() => {
-        const handleToggle = event => {
-            if (event.detail?.target !== props.id) return;
-            if (event.detail.open) setHasOpenedTemporalView(true);
-            setDropdownVisible(Boolean(event.detail.open));
-        };
-        window.addEventListener(
-            "provenance-dropdown-toggle",
-            handleToggle
-        );
-        return () => window.removeEventListener(
-            "provenance-dropdown-toggle",
-            handleToggle
-        );
-    }, [props.id]);
+        if (isDropdownVisible) setHasOpenedTemporalView(true);
+    }, [isDropdownVisible]);
 
     useEffect(() => {
         if (revertedValue === undefined) return;

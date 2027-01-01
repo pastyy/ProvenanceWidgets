@@ -25,7 +25,7 @@ export default function SuperTemporalBins({ bins, widgetIds, onRestore }) {
                     const count = entries.length;
                     const open = count > 1 && expandedBin === bin && expanded.widgetId === widgetId;
                     const label = count === 1 ? interactionLabel(entries[0])
-                        : `${widgetId ?? "All widgets"} | ${count} interactions | Bin ${bin.lower + 1} to ${bin.upper}`;
+                        : `${widgetId ?? "All widgets"} | ${count} interactions | Bin ${Math.ceil(bin.lower) + 1} to ${Math.ceil(bin.upper)}`;
                     const groups = widgetId == null ? bin.widgets.values() : [entries];
                     return <button key={bin.lower} type="button" disabled={count === 1 && !onRestore}
                         data-provenance-super-bin={bin.lower} data-provenance-bin-count={count}

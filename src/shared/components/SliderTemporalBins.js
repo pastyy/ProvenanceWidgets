@@ -7,7 +7,7 @@ import {
 const formatValue = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 8, useGrouping: false });
 const formatBinTooltip = (bin, mode, range) => {
     const interval = mode === "time" ? `Time: ${bin.lower}–${bin.upper}s`
-        : `Interactions: ${bin.lower + 1}–${bin.upper}`;
+        : `Interactions: ${Math.ceil(bin.lower) + 1}–${Math.ceil(bin.upper)}`;
     const mean = range ? `${formatValue.format(bin.low)}–${formatValue.format(bin.high)}` : formatValue.format(bin.low);
     return `${interval}\nCount: ${bin.count}\nMean: ${mean}`;
 };

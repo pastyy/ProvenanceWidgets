@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
+import { binMethods } from "./strategies/binning/config.js";
 
 const dom = new JSDOM("<html><body></body></html>", { url: "http://localhost/", pretendToBeVisual: true });
 const browserWindow = dom.window;
@@ -104,6 +105,10 @@ const temporalBinTotal = () => [...document.querySelectorAll('[data-provenance-t
 const binnedTextValues = container => [...container.querySelectorAll('[data-text-mode="binning"] [data-provenance-bin-count]')]
     .map(mark => mark.dataset.provenanceTemporalValue);
 
+const algorithmBinning = algorithm => ({ strategy: "binning", binning_options: {
+    algorithm, bin_count: 3, defined_bin_interval: 5, bin_breaks: [2, 6, 30, 60],
+} });
+
 for (const [type, Widget, eventName] of [
     ["checkbox-group", CheckboxGroup, "provenance-timeline-toggle"],
     ["radio-group", RadioGroup, "provenance-timeline-toggle"],
@@ -112,6 +117,17 @@ for (const [type, Widget, eventName] of [
     ["input-text", InputText, "provenance-dropdown-toggle"],
 ]) {
     for (const mode of ["interaction", "time"]) {
+        test(`${type}/${mode}: every algorithm bins the selection timeline`, async () => {
+            const mounted = await mount(Widget, { id: "widget", options: ["a", "b"], mode, freeze: true,
+                provenance: fixture(type, mode), scalability: { temporal_view: binning } });
+            try {
+                await open(eventName);
+                for (const algorithm of Object.keys(binMethods)) {
+                    await mounted.render({ scalability: { temporal_view: algorithmBinning(algorithm) } });
+                    assert.equal(temporalBinTotal(), 12, algorithm);
+                }
+            } finally { await mounted.close(); }
+        });
         test(`${type}/${mode}: bin overview, binned zoom, clear, and disjoint clipping`, async () => {
             const mounted = await mount(Widget, { id: "widget", options: ["a", "b"], mode, freeze: true,
                 provenance: fixture(type, mode), scalability: config([binning, clipping, zoom], "temporal_view") }, { crossFilter: true });
@@ -288,6 +304,21 @@ test("SuperProvenance bins only the clipped and zoomed interactions", async () =
 
 for (const [type, Widget] of [["single-slider", Singleslider], ["range-slider", Rangeslider]]) {
     for (const mode of ["interaction", "time"]) {
+        test(`${type}/${mode}: every algorithm bins the aggregate and temporal views`, async () => {
+            const mounted = await mount(Widget, { id: "widget", min: 0, max: 100, mode, freeze: true,
+                provenance: fixture(type, mode), scalability: { temporal_view: binning, aggregate_view: binning } });
+            const selector = type === "single-slider" ? "[data-provenance-aggregate-bin]"
+                : "[data-provenance-aggregate-range][data-provenance-bin-count]";
+            try {
+                await open();
+                for (const algorithm of Object.keys(binMethods)) {
+                    const view = algorithmBinning(algorithm);
+                    await mounted.render({ scalability: { temporal_view: view, aggregate_view: view } });
+                    assert.ok(mounted.container.querySelector(selector), algorithm);
+                    assert.ok(mounted.container.querySelector("[data-provenance-temporal-bin-point]"), algorithm);
+                }
+            } finally { await mounted.close(); }
+        });
         for (const [view, combinations] of [
             ["temporal_view", [[clipping, zoom], [clipping, smoothing], [zoom, smoothing], [clipping, zoom, smoothing]]],
             ["aggregate_view", [[clipping, smoothing], [clipping, windowing], [smoothing, windowing], [clipping, smoothing, windowing]]],
@@ -476,6 +507,23 @@ test("SuperProvenance clips and smooths the same zoomable history", async () => 
         assert.equal(mounted.container.querySelectorAll("[data-provenance-super-interaction]").length, 6);
         assert.ok(mounted.container.querySelector("[data-provenance-super-smoothing]"));
         await select(mounted.container);
+    } finally { await mounted.close(); }
+});
+
+test("SuperProvenance bins the overview and each widget row with every algorithm", async () => {
+    const interactions = fixture("single-slider", "interaction").data.slice(1).map((record, index) =>
+        ({ widgetId: index % 2 ? "b" : "a", time: new Date(record.timestamp), index }));
+    const mounted = await mount(SuperTemper, { id: "widget", interactions, widgetIds: ["a", "b"],
+        scalability: { temporal_view: binning } });
+    const count = selector => [...mounted.container.querySelectorAll(selector)]
+        .reduce((sum, element) => sum + Number(element.dataset.provenanceBinCount), 0);
+    try {
+        for (const algorithm of Object.keys(binMethods)) {
+            await mounted.render({ scalability: { temporal_view: algorithmBinning(algorithm) } });
+            assert.equal(count("[data-provenance-super-bin]"), 24, algorithm);
+            assert.equal(count('[data-provenance-super-track="a"] [data-provenance-super-bin]'), 6, algorithm);
+            assert.equal(count('[data-provenance-super-track="b"] [data-provenance-super-bin]'), 6, algorithm);
+        }
     } finally { await mounted.close(); }
 });
 

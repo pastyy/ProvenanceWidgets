@@ -34,9 +34,11 @@ const compiled = await build({
         'export { default as MultiSelectDropdown } from "./src/widgets/MultiSelectDropdown.js";' +
         'export { default as CheckboxGroup } from "./src/widgets/CheckboxGroup.js";' +
         'export { default as ProvenanceProvider } from "./src/provenance/ProvenanceProvider.js";' +
+        'export { default as ProvenanceButton } from "./src/widgets/ProvenanceButton.js";' +
+        'export { default as SuperProvenanceWidget } from "./src/widgets/SuperProvenanceWidget.js";' +
         'export { default as SuperTemper } from "./src/shared/components/SuperTemper.js";' +
         'export { default as useWidgetRegistry } from "./src/provenance/hooks/useWidgetRegistry.js";' +
-        'export { useCrossFilterSource, useLinkedSelection } from "./src/shared/contexts/CrossFilterContext.js";',
+        'export { useCrossFilterEnabled, useCrossFilterSource, useLinkedSelection } from "./src/shared/contexts/CrossFilterContext.js";',
         resolveDir: process.cwd() },
     bundle: true, write: false, platform: "node", format: "cjs", loader: { ".js": "jsx" }, jsx: "automatic",
     external: ["react", "react-dom", "react-dom/client"],
@@ -44,6 +46,7 @@ const compiled = await build({
 const componentModule = { exports: {} };
 new Function("require", "module", "exports", compiled.outputFiles[0].text)(createRequire(import.meta.url), componentModule, componentModule.exports);
 const { Singleslider, Rangeslider, InputText, CheckboxGroup, RadioGroup, SingleSelectDropdown, MultiSelectDropdown, ProvenanceProvider, SuperTemper, useWidgetRegistry, useCrossFilterSource, useLinkedSelection } = componentModule.exports;
+const { ProvenanceButton, SuperProvenanceWidget, useCrossFilterEnabled } = componentModule.exports;
 after(() => browserWindow.close());
 const origin = Date.UTC(2026, 0, 1);
 const stamp = index => new Date(origin + index * 1000).toISOString();
@@ -310,6 +313,177 @@ const compositeZoom = (actions = [zoom.temporal_view], fallback = []) => ({ temp
     strategy: "composite", rules: [{ when: { interactions: { eq: 3 } }, apply: actions }], default: fallback,
 } });
 const timelineBins = { strategy: "binning", binning_options: { algorithm: "defined_interval", defined_bin_interval: 10 } };
+
+async function mountTemporalControls(initial = {}) {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    let config = { primary: zoom, secondary: zoom, times: [1, 3, 5], ...initial };
+    let enabled;
+    let linked;
+    function Probe() {
+        enabled = useCrossFilterEnabled();
+        linked = useLinkedSelection();
+        return null;
+    }
+    const widget = (Widget, id, type, times, props = {}) => {
+        const provenance = fixture(id, times, type);
+        const values = {
+            "range-slider": [[0, 30], [10, 30], [10, 40], [20, 40]],
+            "radio-group": ["a", "b", "a", "b"],
+            dropdown: ["a", "b", "a", "b"],
+            multiselect: [["a"], ["b"], ["a", "b"], ["a"]],
+        }[type];
+        if (values) provenance.data.forEach((record, index) => { record.value = values[index]; });
+        return element("div", { key: id, "data-test-widget": id },
+            element(ProvenanceButton, { target: id }),
+            element(Widget, { id, provenance, freeze: true, scalability: zoom, options: ["a", "b"], ...props }));
+    };
+    const groups = () => [
+        widget(Rangeslider, "range", "range-slider", [2, 4, 7]),
+        widget(InputText, "text", "input-text", [2, 4, 7]),
+        widget(CheckboxGroup, "checkboxes", "checkbox-group", [2, 4, 7]),
+        widget(RadioGroup, "radio", "radio-group", [2, 4, 7]),
+        widget(SingleSelectDropdown, "dropdown", "dropdown", [2, 4, 7]),
+        widget(MultiSelectDropdown, "multiple", "multiselect", [2, 4, 7]),
+        widget(Singleslider, "hidden", "single-slider", [2, 4, 7], { visualize: false }),
+        widget(Singleslider, "empty", "single-slider", config.newHistory ? [2, 4, 7] : []),
+    ];
+    const render = async extra => {
+        config = { ...config, ...extra };
+        await act(async () => root.render(element(StrictMode, null,
+            element(ProvenanceProvider, { crossFilter: config.enabled },
+                element(Probe),
+                element("div", { "data-test-super": "primary" }, element(SuperProvenanceWidget,
+                    { id: "primary", components: ["w1"], default: true, scalability: config.primary })),
+                config.secondary && element("div", { "data-test-super": "secondary" }, element(SuperProvenanceWidget,
+                    { id: "secondary", components: ["w2"], default: true, scalability: config.secondary })),
+                widget(Singleslider, "w1", "single-slider", config.times),
+                widget(Singleslider, "w2", "single-slider", [2, 4, 7]),
+                ...(config.groups ? groups() : []),
+                config.late && widget(Singleslider, "late", "single-slider", [2, 4, 7]),
+                element("div", { "data-test-isolated": "true" }, element(ProvenanceProvider, null,
+                    widget(Singleslider, "w1", "single-slider", [2, 4, 7])))))));
+    };
+    await render();
+    const supers = (id = "primary") => container.querySelector('[data-test-super="' + id + '"]');
+    const toggle = (id, isolated = false) => (isolated ? container.querySelector("[data-test-isolated]") : container)
+        .querySelector('[aria-label="Toggle provenance view for ' + id + '"]');
+    const control = (label, id) => [...supers(id).querySelectorAll("label")].find(node => node.textContent.trim() === label)
+        ?.querySelector('input[type="checkbox"]');
+    return { container, render, toggle, enabled: () => enabled, linked: () => linked,
+        cross: id => control("Enable cross filtering", id), all: id => control("Open all widget temporal views", id),
+        openSuper: async id => click(supers(id).querySelector('[aria-label="Toggle SuperProvenance temporal view"]')),
+        close: async () => { await act(async () => root.unmount()); container.remove(); } };
+}
+
+const click = async node => act(async () => node.click());
+
+test("Super Temporal controls synchronize the Provider brush without clearing the source range", async () => {
+    const mounted = await mountTemporalControls();
+    try {
+        await mounted.openSuper();
+        await mounted.openSuper("secondary");
+        assert.equal(mounted.cross().checked, false);
+        assert.equal(mounted.all().checked, false);
+        await click(mounted.all());
+        await click(mounted.cross());
+        assert.equal(mounted.cross("secondary").checked, true);
+        assert.equal(mounted.all("secondary").checked, true);
+        const fullCount = points(mounted, "w1").length;
+        await emit(brush(mounted, "w2").querySelector(".overlay"), "mousedown", -10, 155, 1);
+        await emit(window, "mousemove", -10, 238, 1);
+        await emit(window, "mouseup", -10, 238);
+        assert.equal(mounted.linked()?.sourceId, "w2");
+        assert.ok(points(mounted, "w1").length < fullCount);
+        const sourceValues = values(mounted, "w2");
+        await mounted.openSuper();
+        assert.equal(mounted.enabled(), true);
+        await mounted.openSuper();
+        assert.equal(mounted.cross().checked, true);
+        await click(mounted.cross("secondary"));
+        assert.equal(mounted.cross().checked, false);
+        assert.equal(mounted.linked(), null);
+        assert.equal(points(mounted, "w1").length, fullCount);
+        assert.deepEqual(values(mounted, "w2"), sourceValues);
+
+        await click(mounted.cross());
+        const superVisibleCount = () => mounted.container.querySelectorAll('[data-provenance-super-temporal="primary"] [data-provenance-super-interaction]').length;
+        const fullSuperCount = superVisibleCount();
+        await emit(brush(mounted, "primary").querySelector(".overlay"), "mousedown", 160, 12, 1);
+        await emit(window, "mousemove", 245, 12, 1);
+        await emit(window, "mouseup", 245, 12);
+        assert.equal(mounted.linked()?.sourceId, "primary");
+        const zoomedSuperCount = superVisibleCount();
+        assert.ok(zoomedSuperCount < fullSuperCount);
+        await mounted.openSuper();
+        await click(mounted.cross("secondary"));
+        assert.equal(mounted.linked(), null);
+        await mounted.openSuper();
+        assert.equal(superVisibleCount(), zoomedSuperCount);
+    } finally { await mounted.close(); }
+});
+
+test("Super cross filtering follows the active zoom action and restores the host setting", async () => {
+    const delayed = { ...zoom.temporal_view, zoom_in_options: { visibility: "after-trigger", trigger: { threshold: 100 } } };
+    const off = { ...zoom.temporal_view, zoom_in_options: { visibility: "off" } };
+    const mounted = await mountTemporalControls({ primary: compositeZoom([zoom.temporal_view]), secondary: null, times: [1, 3] });
+    try {
+        await mounted.openSuper();
+        assert.equal(mounted.cross(), undefined);
+        assert.equal(mounted.all().checked, false);
+        await mounted.render({ times: [1, 3, 5] });
+        assert.equal(mounted.cross().checked, false);
+        await click(mounted.cross());
+        assert.equal(mounted.enabled(), true);
+        await mounted.render({ times: [1, 3] });
+        assert.equal(mounted.cross(), undefined);
+        assert.equal(mounted.enabled(), false);
+        await mounted.render({ primary: { temporal_view: delayed } });
+        assert.equal(mounted.cross().checked, false);
+        assert.equal(brush(mounted, "primary"), null);
+        await mounted.render({ enabled: true });
+        assert.equal(mounted.cross().checked, true);
+        await click(mounted.cross());
+        assert.equal(mounted.enabled(), false);
+        await mounted.render({ primary: { temporal_view: off } });
+        assert.equal(mounted.cross(), undefined);
+        assert.equal(mounted.enabled(), true);
+    } finally { await mounted.close(); }
+});
+
+test("Super open all includes unlisted and newly eligible widgets, and closes previously manual views", async () => {
+    const mounted = await mountTemporalControls({ groups: true, secondary: null });
+    const ids = ["w1", "w2", "range", "text", "checkboxes", "radio", "dropdown", "multiple"];
+    const state = id => mounted.toggle(id)?.dataset.provenanceState;
+    const panel = id => mounted.container.querySelector('[data-provenance-temporal-panel="' + id + '"]');
+    const menu = id => mounted.container.querySelector('[data-test-widget="' + id + '"] [aria-expanded]');
+    try {
+        await click(mounted.toggle("w1"));
+        assert.equal(state("w1"), "temporal");
+        assert.equal(mounted.toggle("w1", true).dataset.provenanceState, "aggregate");
+        await mounted.openSuper();
+        await click(mounted.all());
+        for (const id of ids) assert.equal(state(id), "temporal", id);
+        assert.equal(panel("range").hidden, false);
+        assert.equal(panel("text").hidden, false);
+        for (const id of ["checkboxes", "radio", "dropdown", "multiple"]) {
+            assert.ok(mounted.container.querySelector('[data-test-widget="' + id + '"] [data-provenance-open="true"]'), id);
+        }
+        for (const id of ["dropdown", "multiple"]) assert.equal(menu(id).getAttribute("aria-expanded"), "true", id);
+        assert.equal(state("empty"), "disabled");
+        assert.equal(state("hidden"), undefined);
+        assert.equal(mounted.toggle("w1", true).dataset.provenanceState, "aggregate");
+        await mounted.render({ late: true, newHistory: true });
+        for (const id of ["late", "empty"]) assert.equal(state(id), "temporal", id);
+        await click(mounted.all());
+        for (const id of [...ids, "late", "empty"]) assert.equal(state(id), "aggregate", id);
+        for (const id of ["dropdown", "multiple"]) assert.equal(menu(id).getAttribute("aria-expanded"), "false", id);
+        await click(mounted.toggle("w1"));
+        assert.equal(state("w1"), "temporal");
+        assert.equal(mounted.all().checked, false);
+    } finally { await mounted.close(); }
+});
 
 for (const mode of ["interaction", "time"]) {
     for (const [id, type, provenanceKey, propsKey] of [

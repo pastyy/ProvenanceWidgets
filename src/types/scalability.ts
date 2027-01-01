@@ -161,8 +161,20 @@ export type BinningAlgorithm =
   | "defined_interval"
   | "equal_interval"
   | "geometric_interval"
+  | "exponential_interval"
   | "quantile"
-  | "percentile";
+  | "percentile"
+  | "box_plot"
+  | "standard_deviation"
+  | "maximum_breaks"
+  | "pretty_breaks"
+  | "ck_means"
+  | "head_tail_breaks"
+  | "fisher_jenks"
+  | "unclassed"
+  | "unique"
+  | "manual_interval"
+  | "resiliency";
 
 export interface BinningOptions {
   algorithm?: BinningAlgorithm;
@@ -172,6 +184,7 @@ export interface BinningOptions {
   defined_bin_interval?: number;
   /** Legacy positive integer width for sliders and gap-based timelines. */
   bin_width?: number;
+  bin_breaks?: readonly number[];
 }
 
 export interface TemporalBinningOptions extends BinningOptions {

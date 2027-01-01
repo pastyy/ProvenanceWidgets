@@ -23,6 +23,7 @@ import {
 import useProvenanceController from "../provenance/hooks/useProvenanceController.js";
 import useRevertedValue from "../provenance/hooks/useRevertedValue.js";
 import useWidgetRegistry from "../provenance/hooks/useWidgetRegistry.js";
+import { useTemporalDropdownPanel } from "../provenance/TemporalViewContext.js";
 import useElementSize from "../shared/hooks/useElementSize.js";
 import useProvenanceTooltip from "../provenance/hooks/useProvenanceTooltip.js";
 import TimelineVis from "./TimelineVis.js";
@@ -315,9 +316,9 @@ const SingleSelectDropdown = (props) => {
         notifyWidget,
         restoreWidgetValue,
     } = useWidgetRegistry();
-    const [showTimeline, setShowTimeline] = useState(false);
     const elementRef = useRef(null);
     const dropdownRef = useRef(null);
+    const { open: showTimeline, reportPanelOpen } = useTemporalDropdownPanel(id, dropdownRef);
     const propsRef = useRef(props);
     const optionsRef = useRef(options);
     const configRef = useRef(config);
@@ -569,25 +570,6 @@ const SingleSelectDropdown = (props) => {
     ]);
 
     useEffect(() => {
-        const handleToggle = event => {
-            if (event.detail?.target !== id) return;
-            const open = Boolean(event.detail.open);
-            setShowTimeline(open);
-            if (open) {
-                dropdownRef.current?.show?.();
-            }
-        };
-        window.addEventListener(
-            "provenance-dropdown-toggle",
-            handleToggle
-        );
-        return () => window.removeEventListener(
-            "provenance-dropdown-toggle",
-            handleToggle
-        );
-    }, [id]);
-
-    useEffect(() => {
         if (revertedValue === undefined) return;
         applyRegisteredValue(revertedValue, "history");
     }, [revertedValue, applyRegisteredValue]);
@@ -751,16 +733,12 @@ const SingleSelectDropdown = (props) => {
                 panelClassName={panelClassName}
                 onShow={event => {
                     if (clippedMenu) preferBelow(dropdownRef.current);
-                    window.dispatchEvent(new CustomEvent("provenance-panel-visibility", {
-                        detail: { target: id, open: true },
-                    }));
+                    reportPanelOpen(true);
                     primeProps.onShow?.(event);
                     dropdownProps.onShow?.(event);
                 }}
                 onHide={event => {
-                    window.dispatchEvent(new CustomEvent("provenance-panel-visibility", {
-                        detail: { target: id, open: false },
-                    }));
+                    reportPanelOpen(false);
                     primeProps.onHide?.(event);
                     dropdownProps.onHide?.(event);
                 }}

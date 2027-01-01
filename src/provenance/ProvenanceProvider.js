@@ -14,6 +14,7 @@ import {
     unregisterWidgetFromMap,
 } from '@provenance-widgets/core';
 import ProvenanceContext from "./ProvenanceContext.js";
+import { TemporalViewProvider } from "./TemporalViewContext.js";
 import { CrossFilterProvider } from "../shared/contexts/CrossFilterContext.js";
 
 const ProvenanceProvider = ({ children, crossFilter = false }) => {
@@ -270,7 +271,9 @@ const ProvenanceProvider = ({ children, crossFilter = false }) => {
 
     return (
         <ProvenanceContext.Provider value={value}>
-            <CrossFilterProvider enabled={crossFilter} registrations={widgetRegistrations}>{children}</CrossFilterProvider>
+            <TemporalViewProvider crossFilter={crossFilter}>
+                {enabled => <CrossFilterProvider enabled={enabled} registrations={widgetRegistrations}>{children}</CrossFilterProvider>}
+            </TemporalViewProvider>
             {activeTooltip && typeof document !== 'undefined' && createPortal(
                 <div
                     id={tooltipId}
