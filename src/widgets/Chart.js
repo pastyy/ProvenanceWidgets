@@ -33,6 +33,8 @@ import {
     normalizeTemporalBrush,
     TEMPORAL_LINE_COLOR,
     TEMPORAL_LINE_WIDTH,
+    TEMPORAL_POINT_DIAMETER,
+    TEMPORAL_POINT_BORDER_WIDTH,
     restoreTemporalPoint,
 } from '../shared/logic/sliderTemporal.js';
 import {
@@ -60,10 +62,12 @@ import {
     getSliderPosition,
 } from '../shared/logic/sliderTicks.js';
 import { projectTemporalSmoothing } from "../shared/logic/scalability/composite.js";
+import { binSliderTemporalHistory } from "../shared/logic/scalability/strategies/binning/sliderTemporal.js";
 import ZoomedRangeAxis, {
     ZOOM_AXIS_RIGHT_SPACE,
     ZOOM_AXIS_TOP_SPACE,
 } from '../shared/components/ZoomedRangeAxis.js';
+import SliderTemporalBins from '../shared/components/SliderTemporalBins.js';
 import SliderTemporalSmoothingCurve from '../shared/components/SliderTemporalSmoothingCurve.js';
 import {
     RectangleDerivedChart,
@@ -81,6 +85,7 @@ const formatTimeTick = value => `${value}s`;
 const TemporalBrush = ({
     height = TEMPORAL_BRUSH_HEIGHT,
     adaptiveLabels,
+    bins,
     interactionLabels,
     interactive = true,
     mode,
@@ -224,14 +229,23 @@ const TemporalBrush = ({
     }, [height, interactive, mode, positionsKey, syncRevision, timestampDomainKey, range?.[0], range?.[1], timeRange?.[0], timeRange?.[1]]);
 
     const tickStride = Math.max(1, Math.ceil(entryCount / 8));
-    const candidates = mode === "time"
+    const candidates = bins ? bins.map((bin, index) => ({
+        position: bin.top,
+        index,
+        label: mode === "time" ? formatTimeTick(bin.lower) : bin.lower + 1,
+    })) : mode === "time"
         ? buildTemporalTimeTicks(timeDomain, height).map(({ value, position }, index) => ({
             position, index, label: formatTimeTick(value),
         }))
         : positions
             .map((position, index) => ({ position, index, label: interactionLabels?.[index] }))
             .filter(({ index }) => index % tickStride === 0 || index === entryCount - 1);
-    const ticks = adaptiveLabels ? candidates.filter(({ position }, index) =>
+    let lastLabelPosition = -Infinity;
+    const ticks = bins ? candidates.filter(({ position }) => {
+        if (position - lastLabelPosition < 14) return false;
+        lastLabelPosition = position;
+        return true;
+    }) : adaptiveLabels ? candidates.filter(({ position }, index) =>
         !index || index === candidates.length - 1 ||
         (position - candidates[index - 1].position >= 14 && candidates.at(-1).position - position >= 14)
     ) : candidates;
@@ -274,19 +288,22 @@ const TemporalBrush = ({
                 <line
                     x1="58"
                     x2="58"
-                    y1="0"
-                    y2={height}
+                    y1={bins?.[0]?.top ?? 0}
+                    y2={bins?.length ? bins.at(-1).top + bins.at(-1).height : height}
                     stroke="#6c757d"
                 />
+                {bins && <path data-provenance-temporal-bin-boundaries="true"
+                    d={candidates.map(({ position }) => `M52 ${position}h6`).join(" ")}
+                    stroke="#6c757d" fill="none" />}
                 {ticks.map(({ position, index, label }) => (
                     <g key={index}>
-                        <line
+                        {!bins && <line
                             x1="52"
                             x2="58"
                             y1={position}
                             y2={position}
                             stroke="#6c757d"
-                        />
+                        />}
                         <text
                             x="49"
                             y={position}
@@ -1240,6 +1257,14 @@ const Chart = ({
         const temporalPlotHeight = brushEnabled
             ? TEMPORAL_BRUSH_HEIGHT
             : TEMPORAL_SLIDER_HEIGHT;
+        const temporalBins = chartData.isSingleSlider || chartData.isRangeSlider
+            ? binSliderTemporalHistory({
+                entries: allSortedEntries,
+                view: configuredScalability?.temporal_view,
+                mode: chartData.mode ?? mode,
+                height: temporalPlotHeight,
+                range: chartData.isRangeSlider,
+            }) : null;
         const clippedTimeRange = clipping.enabled && (chartData.mode ?? mode) === "time"
             ? [clipping.startTime, clipping.latest]
             : null;
@@ -1442,7 +1467,7 @@ const Chart = ({
                 0.3 + ((index / (temporalSmoothing.samples.length - 1 || 1)) * 0.7)
             ),
         }));
-        const temporalSliderConnections = buildTemporalSliderConnections({
+        const temporalSliderConnections = temporalBins ? [] : buildTemporalSliderConnections({
             entries: sortedEntries,
             yPositions: temporalYPositions,
             domainMin: valueDomainMin,
@@ -1451,7 +1476,7 @@ const Chart = ({
         });
 
         const rectanglePointData = [];
-        if (chartData.isRangeSlider || chartData.isSingleSlider) {
+        if (!temporalBins && (chartData.isRangeSlider || chartData.isSingleSlider)) {
             sortedEntries.forEach(([label, records], entryIndex) => {
                 records.forEach(record => {
                     if (!record?.select) return;
@@ -1710,6 +1735,7 @@ const Chart = ({
                  {showInteractionAxis && (
                      <TemporalBrush
                          adaptiveLabels={temporalZoom.enabled && !isCompositeView(scalability)}
+                         bins={temporalBins}
                          interactionLabels={allSortedEntries.map(([, records]) => records[0]?.sequenceIndex)}
                          height={temporalPlotHeight}
                          interactive={brushEnabled}
@@ -1821,7 +1847,7 @@ const Chart = ({
                            width: '100%',
                            height: `${temporalPlotHeight}px`,
                            minHeight: `${temporalPlotHeight}px`,
-                           overflow: valueBrushRange ? 'hidden' : 'visible',
+                           overflow: valueBrushRange || temporalBins ? 'hidden' : 'visible',
                            order: 1,
                            cursor: rectangleToolEnabled
                                ? rectangleDragMode === 'move' ? 'move' : 'crosshair'
@@ -1836,7 +1862,19 @@ const Chart = ({
                             height={temporalPlotHeight}
                             style={{ position: 'absolute', top: 0, left: '6px', width: 'calc(100% - 12px)', height: `${temporalPlotHeight}px`, overflow: 'visible', pointerEvents: 'none', zIndex: 0 }}
                         >
-                            {temporalSmoothing.active ? (
+                             {temporalBins ? (
+                                 <SliderTemporalBins
+                                     bins={temporalBins}
+                                     mode={chartData.mode ?? mode}
+                                     range={chartData.isRangeSlider}
+                                     min={valueDomainMin}
+                                     max={valueDomainMax}
+                                     tooltip={tooltipId}
+                                     onRestore={record => restoreTemporalPoint({
+                                         restoreWidgetValue, target, record, range: chartData.isRangeSlider,
+                                     })}
+                                 />
+                             ) : temporalSmoothing.active ? (
                                 <SliderTemporalSmoothingCurve
                                     samples={temporalSmoothingSamples}
                                     method={temporalSmoothing.method}
@@ -1862,11 +1900,11 @@ const Chart = ({
                             ))}
                          </svg>
 
-                          <div style={{
-                              position: 'relative',
-                              height: `${temporalPlotHeight}px`,
-                         }}>
-                              {!temporalSmoothing.active && sortedEntries.map(([label, records], index) => {
+                          {!temporalBins && <div style={{
+                               position: 'relative',
+                               height: `${temporalPlotHeight}px`,
+                          }}>
+                               {!temporalSmoothing.active && sortedEntries.map(([label, records], index) => {
                                   const totalRows = sortedEntries.length;
                                   const relativeIndex = index / (totalRows - 1 || 1);
                                   const color = d3.interpolateOranges(0.3 + (relativeIndex * 0.7));
@@ -1989,11 +2027,12 @@ const Chart = ({
                                                                     position: 'absolute',
                                                                     left: '4px',
                                                                     top: '4px',
-                                                                    width: '8px',
-                                                                    height: '8px',
+                                                                    width: TEMPORAL_POINT_DIAMETER,
+                                                                    height: TEMPORAL_POINT_DIAMETER,
+                                                                    boxSizing: 'border-box',
                                                                     borderRadius: '50%',
                                                                     backgroundColor: color,
-                                                                    border: `1px solid ${TEMPORAL_LINE_COLOR}`,
+                                                                    border: `${TEMPORAL_POINT_BORDER_WIDTH}px solid ${TEMPORAL_LINE_COLOR}`,
                                                                     pointerEvents: 'none',
                                                                 }}
                                                             />
@@ -2058,11 +2097,12 @@ const Chart = ({
                                                                        position: 'absolute',
                                                                        left: '4px',
                                                                        top: '4px',
-                                                                       width: '8px',
-                                                                       height: '8px',
+                                                                       width: TEMPORAL_POINT_DIAMETER,
+                                                                       height: TEMPORAL_POINT_DIAMETER,
+                                                                       boxSizing: 'border-box',
                                                                        borderRadius: '50%',
                                                                        backgroundColor: color,
-                                                                       border: `1px solid ${TEMPORAL_LINE_COLOR}`,
+                                                                       border: `${TEMPORAL_POINT_BORDER_WIDTH}px solid ${TEMPORAL_LINE_COLOR}`,
                                                                        pointerEvents: 'none',
                                                                    }}
                                                                />
@@ -2074,7 +2114,7 @@ const Chart = ({
                                       </div>
                                   </div>
                               )})}
-                          </div>
+                          </div>}
                           {rectangleToolEnabled && rectangleSelection && (
                               <div
                                   data-provenance-rectangle-selection="true"

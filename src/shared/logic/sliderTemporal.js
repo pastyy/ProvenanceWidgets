@@ -5,6 +5,8 @@ const clamp = (value, min, max) =>
 
 export const TEMPORAL_LINE_COLOR = "#495057";
 export const TEMPORAL_LINE_WIDTH = 1;
+export const TEMPORAL_POINT_DIAMETER = 8;
+export const TEMPORAL_POINT_BORDER_WIDTH = 1;
 
 export const normalizeTemporalBrush = value => value === true;
 

@@ -1,6 +1,7 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { interpolateOranges } from "d3";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 
@@ -26,6 +27,7 @@ const { createElement: element, act, StrictMode } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const compiled = await build({
     stdin: { contents: 'export { default as Singleslider } from "./src/widgets/SingleSlider.js";' +
+        'export { default as Rangeslider } from "./src/widgets/RangeSlider.js";' +
         'export { default as InputText } from "./src/widgets/InputText.js";' +
         'export { default as RadioGroup } from "./src/widgets/RadioGroup.js";' +
         'export { default as SingleSelectDropdown } from "./src/widgets/SingleSelectDropdown.js";' +
@@ -41,7 +43,7 @@ const compiled = await build({
 });
 const componentModule = { exports: {} };
 new Function("require", "module", "exports", compiled.outputFiles[0].text)(createRequire(import.meta.url), componentModule, componentModule.exports);
-const { Singleslider, InputText, CheckboxGroup, RadioGroup, SingleSelectDropdown, MultiSelectDropdown, ProvenanceProvider, SuperTemper, useWidgetRegistry, useCrossFilterSource, useLinkedSelection } = componentModule.exports;
+const { Singleslider, Rangeslider, InputText, CheckboxGroup, RadioGroup, SingleSelectDropdown, MultiSelectDropdown, ProvenanceProvider, SuperTemper, useWidgetRegistry, useCrossFilterSource, useLinkedSelection } = componentModule.exports;
 after(() => browserWindow.close());
 const origin = Date.UTC(2026, 0, 1);
 const stamp = index => new Date(origin + index * 1000).toISOString();
@@ -74,7 +76,7 @@ async function mount(initial = {}) {
     const render = async extra => {
         configuration = { ...configuration, ...extra };
         await act(async () => root.render(element(StrictMode, null, element(ProvenanceProvider, { crossFilter: configuration.enabled },
-            element(Probe), widget(Singleslider, "w1", configuration.first), widget(Singleslider, "w2", configuration.second),
+            element(Probe), widget(configuration.firstWidget ?? Singleslider, "w1", configuration.first), widget(Singleslider, "w2", configuration.second),
             widget(configuration.categoryWidget ?? CheckboxGroup, "w3", configuration.category), widget(InputText, "text", configuration.text, configuration.textProps),
             configuration.super && element(SuperTemper, { id: "super", interactions: configuration.super, widgetIds: ["w1", "w2", "w3"], scalability: zoom, onRestore: () => {} }),
             configuration.isolated && element(ProvenanceProvider, { crossFilter: true }, widget(Singleslider, "isolated", configuration.isolated))))));
@@ -429,6 +431,70 @@ test("default slider bins coexist with a composite temporal view", async () => {
         await mounted.publish(interactionSelection("w2", 2, 3));
         assert.deepEqual(values(mounted, "w1"), [30]);
         assert.ok(mounted.container.querySelector('[data-provenance-aggregate-bin]'));
+    } finally { await mounted.close(); }
+});
+
+test("SingleSlider bins replace the original marks, connect centers and restore the latest real value", async () => {
+    const binning = { strategy: "binning", binning_options: { defined_bin_interval: 2 } };
+    const mounted = await mount({ first: fixture("w1", [1, 2, 3, 4, 5]), second: null, category: null,
+        freeze: false, scalability: { temporal_view: binning } });
+    try {
+        const marks = [...mounted.container.querySelectorAll("[data-provenance-temporal-bin-point]")];
+        const bubbles = [...mounted.container.querySelectorAll("[data-provenance-temporal-bin-bubble]")];
+        const lines = [...mounted.container.querySelectorAll("[data-provenance-temporal-line]")];
+        assert.equal(points(mounted, "w1").length, 0);
+        assert.deepEqual(marks.map(mark => mark.getAttribute("cx")), ["15%", "35%", "50%"]);
+        const fills = [0.25, 0.75, 1].map(recency => interpolateOranges(0.3 + 0.7 * recency));
+        assert.deepEqual(marks.map(mark => mark.getAttribute("fill")), fills);
+        assert.ok(marks.every(mark => mark.getAttribute("stroke") === "#495057" && mark.getAttribute("stroke-width") === "1"));
+        assert.deepEqual(bubbles.map(bubble => bubble.getAttribute("fill")), fills);
+        assert.ok(bubbles.every(bubble => bubble.getAttribute("fill-opacity") === "0.2"));
+        assert.deepEqual([...brush(mounted, "w1").querySelectorAll("g text")].map(label => label.textContent), ["1", "3", "5"]);
+        assert.equal(lines.length, 2);
+        assert.equal(lines[0].getAttribute("y1"), marks[0].getAttribute("cy"));
+        assert.equal(lines[0].getAttribute("y2"), marks[1].getAttribute("cy"));
+        near(bubbles[0].getAttribute("r"), 46.8);
+        near(bubbles[2].getAttribute("r"), 23.4);
+        assert.equal(marks[0].ownerSVGElement.nextElementSibling, null);
+        await emit(marks[0], "mouseover", 100, 100);
+        assert.match(document.querySelector('[role="tooltip"]').textContent, /Interactions: 1.2\nCount: 2\nMean: 15/);
+        await emit(marks[0], "mouseout", 100, 100);
+        assert.equal(document.querySelector('[role="tooltip"]'), null);
+        await act(async () => marks[0].dispatchEvent(new browserWindow.KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+        assert.equal(mounted.registry().registrations.get("w1").getValue(), 20);
+        await mounted.render({ scalability: { temporal_view: { strategy: "composite", default: [binning] } } });
+        assert.equal(mounted.container.querySelectorAll("[data-provenance-temporal-bin-point]").length, 0);
+        const rawPoint = points(mounted, "w1")[0].querySelector("span");
+        assert.equal(rawPoint.style.boxSizing, "border-box");
+        assert.equal(2 * Number(marks[0].getAttribute("r")) + Number(marks[0].getAttribute("stroke-width")),
+            parseFloat(rawPoint.style.width));
+    } finally { await mounted.close(); }
+});
+
+test("RangeSlider time bins connect both endpoint means across empty bins", async () => {
+    const first = fixture("w1", [1, 2, 3, 8, 10], "range-slider", "time");
+    first.data = first.data.map(record => ({ ...record, value: [record.value, record.value + 20] }));
+    const mounted = await mount({ first, firstWidget: Rangeslider, second: null, category: null, mode: "time",
+        scalability: { temporal_view: { strategy: "binning", binning_options: { defined_bin_interval: 4 } } } });
+    try {
+        const marks = [...mounted.container.querySelectorAll("[data-provenance-temporal-bin-point]")];
+        const bubbles = [...mounted.container.querySelectorAll("[data-provenance-temporal-bin-bubble]")];
+        assert.deepEqual(marks.map(mark => mark.getAttribute("cx")), ["20%", "40%", "45%", "65%"]);
+        const fills = [0.65, 0.65, 1, 1].map(interpolateOranges);
+        assert.deepEqual(marks.map(mark => mark.getAttribute("fill")), fills);
+        assert.deepEqual(bubbles.map(bubble => bubble.getAttribute("fill")), fills);
+        const lines = [...mounted.container.querySelectorAll("[data-provenance-temporal-line]")];
+        assert.deepEqual(lines.map(line => line.dataset.provenanceTemporalLine), ["low", "high"]);
+        for (const [index, line] of lines.entries()) {
+            assert.deepEqual([line.getAttribute("x1"), line.getAttribute("y1")],
+                [marks[index].getAttribute("cx"), marks[index].getAttribute("cy")]);
+            assert.deepEqual([line.getAttribute("x2"), line.getAttribute("y2")],
+                [marks[index + 2].getAttribute("cx"), marks[index + 2].getAttribute("cy")]);
+        }
+        assert.deepEqual([...brush(mounted, "w1").querySelectorAll("g text")].map(label => label.textContent), ["0s", "4s", "8s"]);
+        near(bubbles[0].getAttribute("r"), 35.1);
+        near(bubbles[2].getAttribute("r"), 23.4);
+        assert.match(marks[3].dataset.provenanceTooltipContent, /Time: 8.10s\nCount: 2\nMean: 45.65/);
     } finally { await mounted.close(); }
 });
 

@@ -56,6 +56,28 @@ Use any of the algorithms above. The default is a fixed width of 5
 interactions; `defined_bin_interval` (or legacy `bin_width`) sets the width.
 The gap-based selection options do not apply to this shared axis.
 
+## Slider temporal binning
+
+Set `temporal_view: { strategy: "binning", binning_options: { defined_bin_interval: 5 } }`
+on SingleSlider or RangeSlider. The same algorithms and parameters above
+apply (including legacy `bin_width`). Width is measured in interactions or
+elapsed seconds. The gap-based selection options and composite combinations
+do not apply.
+
+Only interactions contribute to counts and means. In time mode, baseline and
+sample records can extend the axis. The vertical axis marks bin starts and a
+last partial bin ends at the end of history. Each bin's mean is centered
+vertically in its interval; RangeSlider averages the two endpoints separately.
+In time mode, straight lines connect occupied bins across empty intervals;
+empty bins have no points. In interaction mode, lines connect adjacent occupied bins.
+
+The translucent circle's diameter is proportional to count. The densest bin
+sets the scale so its circle fills the interval without crossing its bounds;
+in interaction mode every occupied bin fills its interval. Both circles use the
+same recency color based on the bin's latest interaction. Hover or focus the
+solid center for the interval, count and mean. Activating it restores the
+bin's latest real interaction, not its mean.
+
 ## Aggregate binning
 
 ```js
